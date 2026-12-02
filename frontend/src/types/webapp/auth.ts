@@ -46,4 +46,6 @@ export interface WebAppChangeResponse {
   ok: boolean;
   subscription_url?: string | null;
   error?: string | null;
+  /** Link to the bot, sent with errors the user fixes by starting it. */
+  bot_url?: string | null;
 }

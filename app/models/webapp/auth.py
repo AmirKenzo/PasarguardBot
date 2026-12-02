@@ -61,3 +61,6 @@ class WebAppChangeResponse(BaseModel):
     ok: bool
     subscription_url: str | None = None
     error: str | None = None
+    bot_url: str | None = Field(
+        None, description="Bot link to show with the error, e.g. when the user hasn't started the bot"
+    )

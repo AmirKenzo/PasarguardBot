@@ -57,9 +57,23 @@ from app.utils.security.webapp_auth import (
     parse_session_token_async,
     validate_webapp_data,
 )
+from app.utils.text.digits import to_ascii_digits
 
 logger = get_logger(__name__)
 router = APIRouter()
+
+
+_bot_username: str | None = None
+
+
+async def _bot_start_url() -> str | None:
+    """Link to this bot (from Telegram, never hardcoded) so the user can start it, or None if unknown."""
+    global _bot_username
+    if not _bot_username:
+        with contextlib.suppress(Exception):
+            me = await Kenzo.get_me()
+            _bot_username = getattr(me, "username", None) or None
+    return f"https://t.me/{_bot_username}" if _bot_username else None
 
 
 async def _send_telegram_code(user_id: int, code: str) -> None:
@@ -323,7 +337,11 @@ async def start_phone_login(req: PhoneLoginStartRequest, request: Request) -> We
         if not try_register_otp_start(key, f"otp-ip:{_client_ip(request)}"):
             return WebAppChangeResponse(ok=False, error=_OTP_THROTTLED_ERROR)
         if not user:
-            return WebAppChangeResponse(ok=False, error="شماره پیدا نشد یا کاربر ربات را شروع نکرده است")
+            return WebAppChangeResponse(
+                ok=False,
+                error="شماره پیدا نشد یا کاربر ربات را شروع نکرده است",
+                bot_url=await _bot_start_url(),
+            )
 
         await _ensure_not_banned(int(user.id))
 
@@ -366,7 +384,8 @@ async def verify_phone_login(req: PhoneLoginVerifyRequest) -> WebAppInfoResponse
             otp_sessions.pop(key, None)
             return WebAppInfoResponse(ok=False, error="تعداد تلاش‌ها زیاد است. دوباره تلاش کنید")
 
-        if not hmac.compare_digest(str(sess.get("code")).encode(), str(req.code).strip().encode()):
+        entered_code = "".join(to_ascii_digits(str(req.code)).split())
+        if not hmac.compare_digest(str(sess.get("code")).encode(), entered_code.encode()):
             sess["attempts"] = int(sess.get("attempts", 0)) + 1
             record_otp_failure(key)
             return WebAppInfoResponse(ok=False, error="کد وارد شده نادرست است")

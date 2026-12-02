@@ -37,6 +37,7 @@
     "changePhone": "Change Phone Number",
     "security": "🔒 Your data is encrypted and secure. We never store your Telegram credentials.",
     "invalidCode": "Invalid code",
+    "openBot": "Open the bot and press Start",
     "networkError": "Network error",
     "apiKeySignIn": "Enter your API key",
     "apiKeyLabel": "API key",
