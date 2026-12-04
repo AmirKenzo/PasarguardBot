@@ -4,6 +4,7 @@ import { Lock, Shield, ShoppingBag, Signal, Wallet } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { authApi } from "../../api/webapp";
+import { ApiError } from "../../api/webapp/client";
 import { Button, Input, MagicCard, SmokeyBackground, ShimmerButton, LanguageToggle } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 
@@ -15,6 +16,7 @@ export default function LoginPage() {
   const [apiKey, setApiKey] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [error, setError] = useState("");
+  const [botUrl, setBotUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const { setToken, setUser } = useAuth();
   const navigate = useNavigate();
@@ -22,12 +24,14 @@ export default function LoginPage() {
   async function handleOtpStart(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setBotUrl(null);
     setLoading(true);
     try {
       await authApi.otpStart({ phone: phone.trim() });
       setOtpSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.networkError"));
+      setBotUrl(err instanceof ApiError && err.botUrl?.startsWith("https://t.me/") ? err.botUrl : null);
     } finally {
       setLoading(false);
     }
@@ -36,6 +40,7 @@ export default function LoginPage() {
   async function handleOtpVerify(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setBotUrl(null);
     setLoading(true);
     try {
       const res = await authApi.otpVerify({ phone: phone.trim(), code: code.trim() });
@@ -56,6 +61,7 @@ export default function LoginPage() {
   async function handleApiKeyLogin(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setBotUrl(null);
     setLoading(true);
     try {
       const res = await authApi.apiKeyLogin({ api_key: apiKey.trim() });
@@ -75,6 +81,7 @@ export default function LoginPage() {
 
   function toggleLoginMode() {
     setError("");
+    setBotUrl(null);
     setLoginMode((mode) => (mode === "phone" ? "apiKey" : "phone"));
   }
 
@@ -130,6 +137,16 @@ export default function LoginPage() {
                 className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm font-medium text-danger"
               >
                 {error}
+                {botUrl && (
+                  <a
+                    href={botUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 block font-bold underline"
+                  >
+                    {t("auth.openBot")}
+                  </a>
+                )}
               </m.div>
             )}
 
@@ -201,6 +218,7 @@ export default function LoginPage() {
                         setOtpSent(false);
                         setCode("");
                         setError("");
+                        setBotUrl(null);
                       }}
                     >
                       {t("auth.changePhone")}

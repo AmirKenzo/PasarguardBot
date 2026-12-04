@@ -10,6 +10,7 @@ from app.db.base import AsyncSessionLocal as Session
 from app.db.models.services import Service
 from app.db.models.user import User
 from app.logger import get_logger
+from app.utils.text.digits import to_ascii_digits
 
 log = get_logger(__name__)
 
@@ -474,11 +475,17 @@ class UserCRUD:
         Tries common formats like 09XXXXXXXXX, +989XXXXXXXXX, 989XXXXXXXXX.
         Returns the first matching user or None.
         """
-        # Keep only digits
-        digits = re.sub(r"\D+", "", phone or "")
+        # Keep only digits; Persian/Arabic keyboards type ۰-۹ / ٠-٩
+        digits = re.sub(r"[^0-9]+", "", to_ascii_digits(phone))
         candidates = []
         if not digits:
             return None
+
+        # 00 international prefix (0098..., 00971...) is the same as +
+        if digits.startswith("00"):
+            digits = digits[2:]
+            if not digits:
+                return None
 
         # As-is
         candidates.append(digits)

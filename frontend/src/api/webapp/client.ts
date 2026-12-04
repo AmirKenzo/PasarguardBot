@@ -13,6 +13,8 @@ export interface ApiErrorInit {
   kind?: ApiErrorKind;
   status?: number;
   code?: string | null;
+  /** Bot link the backend sent with the error, if any. */
+  botUrl?: string | null;
 }
 
 export const SESSION_INVALID_CODE = "session_invalid";
@@ -21,6 +23,7 @@ export class ApiError extends Error {
   readonly kind?: ApiErrorKind;
   readonly status?: number;
   readonly code?: string | null;
+  readonly botUrl?: string | null;
 
   constructor(message: string, init: ApiErrorInit = {}) {
     super(message);
@@ -28,6 +31,7 @@ export class ApiError extends Error {
     this.kind = init.kind;
     this.status = init.status;
     this.code = init.code;
+    this.botUrl = init.botUrl;
   }
 }
 
@@ -70,7 +74,9 @@ export function apiErrorMessage(error: string | null | undefined, fallbackKey = 
   return key ? i18n.t(key) : error;
 }
 
-export function unwrap<T extends { ok: boolean; error?: string | null; error_code?: string | null }>(
+export function unwrap<
+  T extends { ok: boolean; error?: string | null; error_code?: string | null; bot_url?: string | null },
+>(
   payload: T,
   res: Response,
   fallbackKey?: string
@@ -81,6 +87,7 @@ export function unwrap<T extends { ok: boolean; error?: string | null; error_cod
       kind,
       status: res.status,
       code: "error_code" in payload ? (payload.error_code ?? null) : undefined,
+      botUrl: typeof payload.bot_url === "string" ? payload.bot_url : null,
     });
   }
   return payload;
