@@ -114,9 +114,14 @@ export default function DashboardPage() {
       <div className="mb-6 grid grid-cols-3 gap-2.5">
         {quickActions.map((action) => (
           <Link key={action.to} to={action.to} className="block">
-            <Card interactive className="flex items-center gap-2.5 p-3">
+            <Card
+              interactive
+              className="flex h-full flex-col items-center gap-2 p-3 text-center sm:flex-row sm:gap-2.5 sm:text-start"
+            >
               <IconBadge icon={action.icon} tone="primary" size="sm" />
-              <span className="truncate text-xs font-medium text-text">{t(action.labelKey)}</span>
+              <span className="min-w-0 text-xs font-medium leading-tight text-text sm:truncate">
+                {t(action.labelKey)}
+              </span>
             </Card>
           </Link>
         ))}
