@@ -41,7 +41,7 @@ UNIT = "USDT"
 
 
 def _price_line(settings) -> str:
-    return f"<b>📊 قیمت دلار:</b> <code>{settings.arz_usd:,}</code> هزارتومان"
+    return f"<b>📊 قیمت دلار:</b> <code>{settings.arz_usd:,}</code> تومان"
 
 
 def _parse_hex_or_int(value) -> int:

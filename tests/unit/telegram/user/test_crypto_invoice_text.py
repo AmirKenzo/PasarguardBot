@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from telethon.extensions import markdown
 
+from app.i18n import namespace
 from app.services.billing.direct_pay_flow import fill_placeholders
 from app.telegram.keyboards.texts import TEXT_KEYS_CONFIG
 from app.telegram.user.balance import messages, texts
-from app.utils.text.default_texts import default_bot_text
+from app.utils.text.default_texts import BOT_TEXTS_NAMESPACE, default_bot_text
 
 PLACEHOLDERS = {
     "coin": "USDT",
@@ -39,3 +42,11 @@ def test_invoice_default_renders(lang: str) -> None:
     assert "TWalletAddressExample" in rendered
     assert "هزار" not in rendered
     assert len(rendered) <= 1024  # sent as a photo caption
+
+
+@pytest.mark.parametrize("lang", ["fa", "en"])
+def test_no_default_labels_a_toman_placeholder_as_thousands(lang: str) -> None:
+    """Amounts filled into bot texts are full toman; "{price} هزار تومان" would read 1000x too high."""
+    pattern = re.compile(r"\{\w+\}`?\s*\**\s*(هزار\s?تومان|thousand Toman)")
+    offenders = [key for key, value in namespace(BOT_TEXTS_NAMESPACE, lang).items() if pattern.search(value)]
+    assert offenders == []
