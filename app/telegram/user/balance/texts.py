@@ -32,6 +32,8 @@ CRYPTO_AMOUNT_RANGE_ERROR_DEFAULT = DEFAULT_BOT_TEXTS["crypto_amount_range_error
 
 CRYPTO_NUMERIC_ERROR_DEFAULT = DEFAULT_BOT_TEXTS["crypto_numeric_error"]
 
+CRYPTO_INVOICE_DEFAULT = DEFAULT_BOT_TEXTS["crypto_invoice"]
+
 STARS_AMOUNT_RANGE_ERROR_DEFAULT = (
     "⚠️ خطا ⚠️\n\n"
     "❌ مبلغ باید بین {min_amount} تا {max_amount} تومان باشد.\n\n"

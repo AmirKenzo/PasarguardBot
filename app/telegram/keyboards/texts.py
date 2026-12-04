@@ -365,6 +365,21 @@ TEXT_KEYS_CONFIG = {
             "title": "خطای ورودی غیرعددی",
             "placeholders": {},
         },
+        {
+            "key": "crypto_invoice",
+            "title": "متن فاکتور پرداخت ارزی",
+            "placeholders": {
+                "coin": "نام ارز (USDT، TRX، TON، POL)",
+                "network": "شبکه (TRC20، TON، BEP20، Polygon)",
+                "order_id": "شماره فاکتور",
+                "amount": "مبلغ فاکتور (تومان)",
+                "coin_rate": "قیمت هر واحد ارز (تومان)",
+                "usd_rate": "قیمت دلار (تومان)",
+                "crypto_amount": "مقدار دقیق ارز برای واریز",
+                "wallet": "آدرس کیف‌پول",
+                "minutes": "مهلت پرداخت (دقیقه)",
+            },
+        },
     ],
     "webhook": [
         {"key": "webhook_notification_data_exhausted", "title": "اطلاع‌رسانی اتمام حجم", "placeholders": {}},
