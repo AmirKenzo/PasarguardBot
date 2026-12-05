@@ -300,12 +300,14 @@ async def _buy_username_context(user_id: int):
 
 
 async def _buy_plan_locations(panel, plan) -> LocationsBlock | None:
-    """Invoice locations for the panel's mode; ``None`` hides the section."""
+    """Invoice locations for the panel's mode; ``None`` hides the section.
+
+    A panel login that may not list nodes already resolves to ``None``; never
+    stand in made-up locations for the ones the panel did not report.
+    """
     try:
         return await resolve_plan_locations(panel, plan)
-    except httpx.HTTPStatusError as e:
-        if e.response.status_code == 403:
-            return LocationsBlock("🇺🇸 🇹🇷 🇫🇮 🇩🇪 🇦🇲 ")
+    except httpx.HTTPStatusError:
         return LocationsBlock("❌ خطا در دریافت نودها، لطفاً دوباره تلاش کنید.")
 
 
