@@ -33,7 +33,7 @@ ALCHEMY_POLYGON_RPC = "https://polygon-mainnet.g.alchemy.com/v2/{api_key}"
 
 
 def _price_line(settings) -> str:
-    return f"<b>📊 قیمت POL:</b> <code>{settings.arz_pol:,}</code> هزارتومان"
+    return f"<b>📊 قیمت POL:</b> <code>{settings.arz_pol:,}</code> تومان"
 
 
 def _parse_transfer_timestamp(item: dict) -> int:

@@ -30,6 +30,7 @@ from app.db.crud.settings import SettingsManager
 from app.db.crud.transactions import TransactionCRUD
 from app.db.crud.user import UserCRUD
 from app.db.crud.wallets import WalletCRUD
+from app.jobs.payments.crypto_common import INVOICE_TTL_SECONDS
 from app.logger import LogType, get_logger
 from app.services.billing.direct_pay_flow import (
     DIRECT_PAY_RENEW_TOPUP_INTRO_DEFAULT,
@@ -723,19 +724,7 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
         uri = f"tron:{wallet_key}?amount={crypto_amount}"
         logo_path = "app/assets/tron.png"
         file_name = f"Tron_{order}.png"
-        message_text = (
-            f"<b>✅ فاکتور پرداخت ارزی TRX ایجاد شد.</b>\n"
-            f"- -\n"
-            f"➿ شماره فاکتور : <code>{order}</code>\n"
-            f"🕰 مهلت پرداخت : 30 دقیقه\n"
-            f"<b>💵 مبلغ فاکتور :</b> <code>{amount:,}</code> <b>هزارتومان</b>\n"
-            f"<b>📊 قیمت دلار:</b> <code>{settings.arz_usd:,}</code> <b>هزارتومان</b>\n"
-            f"<b>📊 قیمت ترون:</b> <code>{settings.arz_trx:,}</code> <b>هزارتومان</b>\n"
-            f"<b>🧬 شبکه:</b> <code>trc20</code>\n"
-            f"<b>💰 مبلغ </b> <code>{crypto_amount}</code> <b> ترون به ادرس کیف پول زیر واریز کنید </b>\n\n"
-            f"<code>{wallet_key}</code>\n\n"
-            f"🪩 همچنین میتونید کیو ار کد بالا رو اسکن کنید"
-        )
+        coin, network, coin_rate = "TRX", "TRC20", settings.arz_trx
         log_text = (
             "#فاکتور_جدید_ترون\n"
             f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
@@ -743,25 +732,14 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
             f"💡 شماره فاکتور: <code>{order}</code>\n"
             f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
             f"💰 مقدار ترون: <code>{crypto_amount}</code>\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> هزار تومان\n"
-            f"📊 قیمت ترون: <code>{settings.arz_trx:,}</code> هزار تومان"
+            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان\n"
+            f"📊 قیمت ترون: <code>{settings.arz_trx:,}</code> تومان"
         )
     elif arz_lower == "usdt":
         uri = f"tron:{wallet_key}?amount={crypto_amount}&token=TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
         logo_path = "app/assets/tron.png"
         file_name = f"USDT_{order}.png"
-        message_text = (
-            f"<b>✅ فاکتور پرداخت ارزی USDT ایجاد شد.</b>\n"
-            f"- -\n"
-            f"➿ شماره فاکتور : <code>{order}</code>\n"
-            f"🕰 مهلت پرداخت : 30 دقیقه\n"
-            f"<b>💵 مبلغ فاکتور :</b> <code>{amount:,}</code> <b>هزارتومان</b>\n"
-            f"<b>📊 قیمت دلار:</b> <code>{settings.arz_usd:,}</code> <b>هزارتومان</b>\n"
-            f"<b>🧬 شبکه:</b> <code>trc20</code>\n"
-            f"<b>💰 مبلغ </b> <code>{crypto_amount}</code> <b> USDT به ادرس کیف پول زیر واریز کنید </b>\n\n"
-            f"<code>{wallet_key}</code>\n\n"
-            f"🪩 همچنین میتونید کیو ار کد بالا رو اسکن کنید"
-        )
+        coin, network, coin_rate = "USDT", "TRC20", settings.arz_usd
         log_text = (
             "#فاکتور_جدید_USDT\n"
             f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
@@ -769,7 +747,7 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
             f"💡 شماره فاکتور: <code>{order}</code>\n"
             f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
             f"💰 مقدار USDT: <code>{crypto_amount}</code>\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> هزار تومان"
+            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
         )
     elif arz_lower == "usdt-ton":
         usdt_units = round(float(crypto_amount) * 1_000_000)
@@ -777,18 +755,7 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
         open_wallet_url = keyboards.tonkeeper_usdt_transfer_url(wallet_key, crypto_amount, USDT_TON_JETTON)
         logo_path = "app/assets/ton.png"
         file_name = f"USDT_TON_{order}.png"
-        message_text = (
-            f"<b>✅ فاکتور پرداخت ارزی USDT-TON ایجاد شد.</b>\n"
-            f"- -\n"
-            f"➿ شماره فاکتور : <code>{order}</code>\n"
-            f"🕰 مهلت پرداخت : 30 دقیقه\n"
-            f"<b>💵 مبلغ فاکتور :</b> <code>{amount:,}</code> <b>تومان</b>\n"
-            f"<b>📊 قیمت دلار:</b> <code>{settings.arz_usd:,}</code> <b>هزارتومان</b>\n"
-            f"<b>🧬 شبکه:</b> <code>{USDT_TON}</code>\n"
-            f"<b>💰 مبلغ </b> <code>{crypto_amount}</code> <b> USDT به آدرس کیف پول زیر واریز کنید </b>\n\n"
-            f"<code>{wallet_key}</code>\n\n"
-            f"🪩 همچنین میتونید کیو ار کد بالا رو اسکن کنید"
-        )
+        coin, network, coin_rate = "USDT", "TON", settings.arz_usd
         log_text = (
             "#فاکتور_جدید_USDT_TON\n"
             f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
@@ -797,33 +764,23 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
             f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
             f"💰 مقدار USDT: <code>{crypto_amount}</code>\n"
             f"🧬 شبکه: {USDT_TON}\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> هزار تومان"
+            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
         )
     elif arz_lower == "usdt-bep20":
         usdt_units = int(Decimal(str(crypto_amount)) * (Decimal(10) ** 18))
         uri = f"ethereum:{USDT_BEP20_CONTRACT}@56/transfer?address={wallet_key}&uint256={usdt_units}"
         logo_path = "app/assets/bsc.png"
         file_name = f"USDT_BEP20_{order}.png"
-        message_text = (
-            f"<b>✅ فاکتور پرداخت ارزی USDT-BEP20 ایجاد شد.</b>\n"
-            f"- -\n"
-            f"➿ شماره فاکتور : <code>{order}</code>\n"
-            f"🕰 مهلت پرداخت : 30 دقیقه\n"
-            f"<b>💵 مبلغ فاکتور :</b> <code>{amount:,}</code> <b>تومان</b>\n"
-            f"<b>📊 قیمت دلار:</b> <code>{settings.arz_usd:,}</code> <b>هزارتومان</b>\n"
-            f"<b>🧬 شبکه:</b> <code>{USDT_BEP20}</code>\n"
-            f"<b>💰 مبلغ </b> <code>{crypto_amount}</code> <b> USDT به آدرس کیف پول زیر واریز کنید </b>\n\n"
-            f"<code>{wallet_key}</code>\n\n"
-            f"🪩 همچنین میتونید کیو ار کد بالا رو اسکن کنید"
-        )
+        coin, network, coin_rate = "USDT", "BEP20 (BSC)", settings.arz_usd
         log_text = (
             "#فاکتور_جدید_USDT_BEP20\n"
             f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
             f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
-            f"💡 شماره فاکتور: <code>{amount:,}</code> تومان\n"
+            f"💡 شماره فاکتور: <code>{order}</code>\n"
+            f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
             f"💰 مقدار USDT: <code>{crypto_amount}</code>\n"
             f"🧬 شبکه: {USDT_BEP20}\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> هزار تومان"
+            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
         )
     elif arz_lower == "ton":
         nano_amount = int(float(crypto_amount) * 1e9)
@@ -831,18 +788,7 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
         open_wallet_url = keyboards.tonkeeper_transfer_url(wallet_key, crypto_amount)
         logo_path = "app/assets/ton.png"
         file_name = f"TON_{order}.png"
-        message_text = (
-            f"<b>✅ فاکتور پرداخت ارزی TON ایجاد شد.</b>\n"
-            f"- -\n"
-            f"➿ شماره فاکتور : <code>{order}</code>\n"
-            f"🕰 مهلت پرداخت : 30 دقیقه\n"
-            f"<b>💵 مبلغ فاکتور :</b> <code>{amount:,}</code> <b>تومان</b>\n"
-            f"<b>📊 قیمت TON:</b> <code>{settings.arz_ton:,}</code> <b>هزارتومان</b>\n"
-            f"<b>📊 قیمت دلار:</b> <code>{settings.arz_usd:,}</code> <b>هزارتومان</b>\n"
-            f"<b>💰 مبلغ </b> <code>{crypto_amount}</code> <b> TON به آدرس کیف پول زیر واریز کنید </b>\n\n"
-            f"<code>{wallet_key}</code>\n\n"
-            f"🪩 همچنین میتونید کیو ار کد بالا رو اسکن کنید"
-        )
+        coin, network, coin_rate = "TON", "TON", settings.arz_ton
         log_text = (
             "#فاکتور_جدید_TON\n"
             f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
@@ -850,27 +796,15 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
             f"💡 شماره فاکتور: <code>{order}</code>\n"
             f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
             f"💰 مقدار TON: <code>{crypto_amount}</code>\n"
-            f"📊 قیمت TON: <code>{settings.arz_ton:,}</code> هزار تومان\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> هزار تومان"
+            f"📊 قیمت TON: <code>{settings.arz_ton:,}</code> تومان\n"
+            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
         )
     elif arz_lower == "pol":
         pol_wei = int(Decimal(str(crypto_amount)) * (Decimal(10) ** 18))
         uri = f"ethereum:{wallet_key}@137?value={pol_wei}"
         logo_path = "app/assets/pol.png"
         file_name = f"POL_{order}.png"
-        message_text = (
-            f"<b>✅ فاکتور پرداخت ارزی POL ایجاد شد.</b>\n"
-            f"- -\n"
-            f"➿ شماره فاکتور : <code>{order}</code>\n"
-            f"🕰 مهلت پرداخت : 30 دقیقه\n"
-            f"<b>💵 مبلغ فاکتور :</b> <code>{amount:,}</code> <b>تومان</b>\n"
-            f"<b>📊 قیمت POL:</b> <code>{settings.arz_pol:,}</code> <b>هزارتومان</b>\n"
-            f"<b>📊 قیمت دلار:</b> <code>{settings.arz_usd:,}</code> <b>هزارتومان</b>\n"
-            f"<b>🧬 شبکه:</b> <code>Polygon</code>\n"
-            f"<b>💰 مبلغ </b> <code>{crypto_amount}</code> <b> POL به آدرس کیف پول زیر واریز کنید </b>\n\n"
-            f"<code>{wallet_key}</code>\n\n"
-            f"🪩 همچنین میتونید کیو ار کد بالا رو اسکن کنید"
-        )
+        coin, network, coin_rate = "POL", "Polygon", settings.arz_pol
         log_text = (
             "#فاکتور_جدید_POL\n"
             f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
@@ -878,11 +812,25 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
             f"💡 شماره فاکتور: <code>{order}</code>\n"
             f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
             f"💰 مقدار POL: <code>{crypto_amount}</code>\n"
-            f"📊 قیمت POL: <code>{settings.arz_pol:,}</code> هزار تومان\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> هزار تومان"
+            f"📊 قیمت POL: <code>{settings.arz_pol:,}</code> تومان\n"
+            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
         )
     else:
         return
+
+    invoice_template = await get_bot_text(key="crypto_invoice", default=texts.CRYPTO_INVOICE_DEFAULT, lang=lang)
+    message_text = fill_placeholders(
+        invoice_template,
+        coin=coin,
+        network=network,
+        order_id=str(order),
+        amount=amount,
+        coin_rate=int(coin_rate or 0),
+        usd_rate=int(settings.arz_usd or 0),
+        crypto_amount=str(crypto_amount),
+        wallet=wallet_key,
+        minutes=INVOICE_TTL_SECONDS // 60,
+    )
 
     qr_file = await asyncio.to_thread(_render_crypto_invoice_qr, uri, logo_path, file_name)
     logger.info("QR Code created in memory")
@@ -892,7 +840,6 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
         message_text,
         file=qr_file,
         buttons=keyboards.crypto_copy_markup(crypto_amount, wallet_key, open_url=open_wallet_url),
-        parse_mode="html",
     )
     await set_order_msg_id(order, invoice.id)
     if await is_direct_pay_active(event.sender_id) or await get_pending_for_user(event.sender_id):
