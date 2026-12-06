@@ -151,10 +151,30 @@ export default function LoginPage() {
             )}
 
             {loginMode === "apiKey" ? (
-              <form onSubmit={handleApiKeyLogin} className="mt-8 space-y-4">
+              <form onSubmit={handleApiKeyLogin} method="post" action="#" className="mt-8 space-y-4">
+                {/* Hidden username so password managers recognize this as a login form and can save the key. */}
+                <input
+                  type="text"
+                  name="username"
+                  autoComplete="username"
+                  value="api-key"
+                  readOnly
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  className="sr-only"
+                />
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-text">{t("auth.apiKeyLabel")}</label>
+                  <label htmlFor="login-api-key" className="mb-2 block text-sm font-medium text-text">
+                    {t("auth.apiKeyLabel")}
+                  </label>
                   <Input
+                    id="login-api-key"
+                    type="password"
+                    name="password"
+                    autoComplete="current-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={apiKey}
                     onChange={(e) => setApiKey(e.target.value)}
                     placeholder={t("auth.apiKeyPlaceholder")}
