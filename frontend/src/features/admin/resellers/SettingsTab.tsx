@@ -40,6 +40,12 @@ function normalizeSearch(value: string): string {
     .toLowerCase();
 }
 
+/** Days typed as "3, 1" (any digits, any separator) to unique 1–60 values, largest first, at most 5. */
+function parseReminderDays(value: string): number[] {
+  const days = (normalizeSearch(value).match(/\d+/g) ?? []).map(Number).filter((day) => day >= 1 && day <= 60);
+  return [...new Set(days)].sort((a, b) => b - a).slice(0, 5);
+}
+
 const allButtons = (value: boolean): Partial<PanelResellerButtons> =>
   Object.fromEntries(BUTTON_KEYS.map((key) => [key, value]));
 
@@ -55,10 +61,12 @@ export default function SettingsTab() {
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [openCode, setOpenCode] = useState<number | null>(null);
+  const [reminderDaysText, setReminderDaysText] = useState("");
 
   useEffect(() => {
     if (!query.data) return;
     setSettings(query.data.settings);
+    setReminderDaysText((query.data.settings.expiry_reminder_days ?? []).join(", "));
     setPanels(query.data.panels);
   }, [query.data]);
 
@@ -123,6 +131,29 @@ export default function SettingsTab() {
               "low_balance_hours",
               t("panel.resellerHub.settings.lowBalanceHours"),
               t("panel.resellerHub.settings.lowBalanceHoursHint")
+            )}
+          </div>
+          <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            <Toggle
+              checked={settings.expiry_reminder}
+              onChange={(expiry_reminder) => setSettings({ ...settings, expiry_reminder })}
+              label={t("panel.resellerHub.settings.expiryReminder")}
+              hint={t("panel.resellerHub.settings.expiryReminderHint")}
+            />
+            {settings.expiry_reminder && (
+              <div>
+                <Input
+                  label={t("panel.resellerHub.settings.expiryReminderDays")}
+                  inputMode="numeric"
+                  value={reminderDaysText}
+                  placeholder="3, 1"
+                  onChange={(event) => {
+                    setReminderDaysText(event.target.value);
+                    setSettings({ ...settings, expiry_reminder_days: parseReminderDays(event.target.value) });
+                  }}
+                />
+                <p className="mt-1 text-xs text-muted">{t("panel.resellerHub.settings.expiryReminderDaysHint")}</p>
+              </div>
             )}
           </div>
         </div>

@@ -180,6 +180,16 @@ TEXT_KEYS_CONFIG = {
         },
         {"key": "reseller_plan_guide_usage", "title": "راهنمای پلن مصرفی (خرید)", "placeholders": GUIDE_PLACEHOLDERS},
         {"key": "reseller_plan_guide_hourly", "title": "راهنمای پلن ساعتی (خرید)", "placeholders": GUIDE_PLACEHOLDERS},
+        {
+            "key": "reseller_expiry_reminder",
+            "title": "یادآوری قبل از انقضا",
+            "placeholders": {
+                "username": "نام کاربری نمایندگی",
+                "days": "روز باقی‌مانده",
+                "date": "تاریخ انقضا",
+                "grace": "روزهای مهلت قبل از حذف",
+            },
+        },
     ],
     "balance": [
         {"key": "add_balance_intro", "title": "متن معرفی افزایش موجودی", "placeholders": {}},

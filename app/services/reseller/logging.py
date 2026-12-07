@@ -33,6 +33,7 @@ EVENT_USAGE_CAP_SET = "usage_cap_set"
 EVENT_USAGE_CAP_HIT = "usage_cap_hit"
 EVENT_PASSWORD = "password"
 EVENT_LOW_BALANCE = "low_balance"
+EVENT_EXPIRY_REMINDER = "expiry_reminder"
 EVENT_EXPIRE = "expire"
 EVENT_PURGE = "purge"
 EVENT_DELETE = "delete"
@@ -70,6 +71,7 @@ EVENT_KINDS = (
     EVENT_PASSWORD,
     EVENT_LOW_BALANCE,
     EVENT_PRICE_CHANGE,
+    EVENT_EXPIRY_REMINDER,
     EVENT_EXPIRE,
     EVENT_PURGE,
     EVENT_DELETE,

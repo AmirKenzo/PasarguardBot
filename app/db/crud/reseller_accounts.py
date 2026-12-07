@@ -78,6 +78,23 @@ class ResellerAccountCRUD:
             log.error("Failed to list billable reseller accounts: %s", e)
             return []
 
+    async def get_accounts_expiring_between(self, now: int, until: int) -> list[ResellerAccount]:
+        """Accounts that still run (would auto-expire) and expire after ``now`` but by ``until``."""
+        try:
+            async with Session() as session:
+                result = await session.execute(
+                    select(ResellerAccount).where(
+                        ResellerAccount.expiration_time.is_not(None),
+                        ResellerAccount.expiration_time > now,
+                        ResellerAccount.expiration_time <= until,
+                        ResellerAccount.status.in_(AUTO_EXPIRE_STATUSES),
+                    )
+                )
+                return list(result.scalars().all())
+        except SQLAlchemyError as e:
+            log.error("Failed to list reseller accounts due for an expiry reminder: %s", e)
+            return []
+
     async def get_accounts_to_expire(self, now: int) -> list[ResellerAccount]:
         try:
             async with Session() as session:
