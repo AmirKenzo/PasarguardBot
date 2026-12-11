@@ -233,6 +233,16 @@ Tailing live logs so you can confirm it came up healthy — press Ctrl+C to stop
 
 مسیر کامل راه‌اندازی در [چک‌لیست راه‌اندازی](/docs/getting-started/first-setup) آمده است.
 
+<Callout type="warn" title="اگر ربات بالا نمی‌آید و تلگرام روی سرور فیلتر است">
+اگر سرور شما در کشوری است که **تلگرام سانسور شده** (مثلاً ایران)، ربات ممکن است در استارت به تلگرام وصل نشود و در لاگ‌ها خطای اتصال/تایم‌اوت ببینید. در این حالت یک پروکسی (SOCKS5 یا MTProxy) روی سرور یا شبکه‌ای در دسترس راه بیندازید و آدرسش را در `.env` بگذارید:
+
+```bash
+TELEGRAM_PROXY_URL=socks5://127.0.0.1:1080
+```
+
+سپس ربات را ری‌استارت کنید. جزئیات و همهٔ فرمت‌ها: [پروکسی اتصال تلگرام](/docs/getting-started/configuration#telegram-proxy).
+</Callout>
+
 ---
 
 ## آدرس وب‌هوک و phpMyAdmin

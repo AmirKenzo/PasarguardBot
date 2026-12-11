@@ -8,7 +8,8 @@ from telethon.tl.types import (
     MessageEntityTextUrl,
 )
 
-from config import API_HASH, API_ID, BOT_TOKEN, TELETHON_SESSION_PATH
+from app.utils.network.telegram_proxy import parse_telegram_proxy
+from config import API_HASH, API_ID, BOT_TOKEN, TELEGRAM_PROXY_URL, TELETHON_SESSION_PATH
 
 if not API_ID or not API_HASH or not BOT_TOKEN:
     raise ValueError("API_ID, API_HASH, and BOT_TOKEN are required!")
@@ -46,5 +47,8 @@ class CustomMarkdown:
         return markdown.unparse(text, entities)
 
 
-Kenzo = TelegramClient(TELETHON_SESSION_PATH, API_ID, API_HASH)
+# Parsed once at import time; ``None`` means a direct connection.
+TELEGRAM_PROXY = parse_telegram_proxy(TELEGRAM_PROXY_URL)
+
+Kenzo = TelegramClient(TELETHON_SESSION_PATH, API_ID, API_HASH, proxy=TELEGRAM_PROXY)
 Kenzo.parse_mode = CustomMarkdown()

@@ -1,0 +1,23 @@
+feat(telegram): add SOCKS5/MTProxy support for the Telethon connection
+
+Add optional proxy support for the bot's MTProto (Telethon) connection so
+the bot can operate on servers where Telegram is censored/filtered. Because
+the bot uses MTProto (no webhook), a single outbound proxy covers both
+sending and receiving.
+
+- Add TELEGRAM_PROXY_URL config option (empty = direct connection)
+- Add app/utils/network/telegram_proxy.py to parse and validate proxy URLs
+  (socks5, socks5h, socks4, http, https, mtproxy, and bare host:port)
+- Pass the parsed proxy to TelegramClient at construction time
+- Fail fast at startup if a SOCKS proxy is configured but python-socks is
+  missing, and log the connection mode without leaking credentials
+- Add python-socks[asyncio] dependency and update uv.lock with verified
+  PyPI hashes so `uv sync --frozen` works during install
+- Document TELEGRAM_PROXY_URL in .env.example and the configuration docs,
+  including a note for servers where Telegram is censored
+- Add unit tests for the proxy URL parser
+
+Supported examples:
+  socks5://user:pass@127.0.0.1:1080
+  socks5h://127.0.0.1:1080   (resolve DNS on the proxy side)
+  mtproxy://<secret>@127.0.0.1:443
