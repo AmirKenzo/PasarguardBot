@@ -1,20 +1,24 @@
 name: CI
 
-# Checks every pull request into dev and every push to dev/main. A push that
-# passes publishes an image (:dev for dev, :latest for main) plus :sha-<commit>,
-# which a release promotes. This fork builds main directly so a self-hosted
-# install can pull :latest without waiting for an upstream release.
+# Runs automatically on every push to dev, main or pasha, and on every pull
+# request into dev or main. A push that passes publishes an image:
+#   dev   -> :dev
+#   main  -> :latest   (this fork builds main directly, so a self-hosted
+#                       install can pull :latest without an upstream release)
+#   other -> :<branch> (e.g. pasha -> :pasha, for testing on a scratch server)
+# Every build also gets :sha-<commit>, which a release tag promotes.
 #
-# "Run workflow" on any branch builds a preview image tagged with the branch name,
-# e.g. feature/login -> :feature-login, for trying a feature on a test server.
+# "Run workflow" in the Actions tab builds a preview image for any branch.
 on:
   pull_request:
     branches:
       - dev
+      - main
   push:
     branches:
       - dev
       - main
+      - pasha
   workflow_dispatch:
 
 concurrency:
@@ -36,7 +40,7 @@ jobs:
 
   image:
     needs: [lint, tests, frontend]
-    # Pull requests are only checked; images come from dev or a manual run.
+    # Pull requests are only linted/tested; images come from a branch push.
     if: ${{ github.event_name != 'pull_request' }}
     permissions:
       contents: read
