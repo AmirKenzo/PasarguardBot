@@ -2,10 +2,19 @@
 
 Telethon accepts a ``proxy`` dict when the client is built::
 
-    TelegramClient(session, api_id, api_hash, proxy={
-        "proxy_type": "socks5", "addr": "127.0.0.1", "port": 1080,
-        "username": None, "password": None, "rdns": True,
-    })
+    TelegramClient(
+        session,
+        api_id,
+        api_hash,
+        proxy={
+            "proxy_type": "socks5",
+            "addr": "127.0.0.1",
+            "port": 1080,
+            "username": None,
+            "password": None,
+            "rdns": True,
+        },
+    )
 
 SOCKS support needs the optional ``python-socks[asyncio]`` package; MTProto
 proxies need only the secret. Everything is driven by ``TELEGRAM_PROXY_URL`` so
@@ -47,10 +56,7 @@ def parse_telegram_proxy(raw: str) -> dict | None:
     parsed = urlparse(raw if "://" in raw else f"socks5://{raw}")
     scheme = (parsed.scheme or "").lower()
     if scheme not in _SUPPORTED_SCHEMES:
-        raise ValueError(
-            f"TELEGRAM_PROXY_URL: unsupported scheme {scheme!r}; "
-            f"use one of {sorted(_SUPPORTED_SCHEMES)}"
-        )
+        raise ValueError(f"TELEGRAM_PROXY_URL: unsupported scheme {scheme!r}; use one of {sorted(_SUPPORTED_SCHEMES)}")
 
     host, port = parsed.hostname, parsed.port
     if not host or not port:
