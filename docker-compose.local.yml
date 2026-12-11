@@ -1,0 +1,15 @@
+# Local build override — build the bot image from this checkout instead of pulling
+# ghcr.io/sirpasha/pasarguardbot. Use it to try unmerged changes on a test server.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml logs -f bot
+#
+# The production install script rejects `build:` in docker-compose.yml, so this
+# override is kept in a separate file and never downloaded by the installer.
+services:
+  bot:
+    image: pasarguardbot:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: Dockerfile

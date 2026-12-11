@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/amirkenzo/pasarguardbot
+  IMAGE: ghcr.io/sirpasha/pasarguardbot
 
 jobs:
   promote:
@@ -41,15 +41,22 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Verify the commit was built on dev
+      - name: Verify the commit was built
         id: source
         run: |
           source="${IMAGE}:sha-${GITHUB_SHA::7}"
-          if ! docker buildx imagetools inspect "$source" > /dev/null 2>&1; then
-            echo "::error title=No tested image::${source} does not exist. Push ${GITHUB_SHA::7} to dev, wait for CI to pass, then tag it again."
-            exit 1
+          if docker buildx imagetools inspect "$source" > /dev/null 2>&1; then
+            echo "ref=$source" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          echo "ref=$source" >> "$GITHUB_OUTPUT"
+          # Fork builds main directly, so a tagged commit may only exist as :latest.
+          if docker buildx imagetools inspect "${IMAGE}:latest" > /dev/null 2>&1; then
+            echo "::warning title=Promoting :latest::${source} not found; promoting ${IMAGE}:latest instead."
+            echo "ref=${IMAGE}:latest" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::error title=No built image::Neither ${source} nor ${IMAGE}:latest exists. Push the commit to main or dev, wait for CI to pass, then tag it again."
+          exit 1
 
       - name: Release tags
         id: meta

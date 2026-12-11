@@ -30,7 +30,7 @@ icon: Download
 روی سرور اجرا کنید:
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/AmirKenzo/PasarguardBot/main/scripts/pasarguardbot.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/sirpasha/PasarguardBot/main/scripts/pasarguardbot.sh)
 ```
 
 اسکریپت این کارها را خودکار انجام می‌دهد:
@@ -195,7 +195,7 @@ Choice [1]: `}
 
 ### بالا آمدن سرویس‌ها
 
-اسکریپت فایل `docker-compose.yml` را از برنچ انتخابی دانلود و اعتبارسنجی می‌کند، ایمیج‌ها را از `ghcr.io/amirkenzo/pasarguardbot` می‌کشد و کانتینرها را بالا می‌آورد (تا ۹۰ ثانیه منتظر می‌ماند).
+اسکریپت فایل `docker-compose.yml` را از برنچ انتخابی دانلود و اعتبارسنجی می‌کند، ایمیج‌ها را از `ghcr.io/sirpasha/pasarguardbot` می‌کشد و کانتینرها را بالا می‌آورد (تا ۹۰ ثانیه منتظر می‌ماند).
 
 در اولین اجرا، ربات خودش جدول‌های دیتابیس را می‌سازد (`alembic upgrade head`).
 
@@ -295,7 +295,7 @@ TELEGRAM_PROXY_URL=socks5://127.0.0.1:1080
 
 | کانتینر | ایمیج | پورت |
 |---------|-------|------|
-| `pasarguardbot` | `ghcr.io/amirkenzo/pasarguardbot` | `6160` (همهٔ اینترفیس‌ها) |
+| `pasarguardbot` | `ghcr.io/sirpasha/pasarguardbot` | `6160` (همهٔ اینترفیس‌ها) |
 | `pasarguardbot-mariadb` | `mariadb:12` | `127.0.0.1:6162` |
 | `pasarguardbot-redis` | `redis:8-alpine` | `127.0.0.1:6161` |
 | `pasarguardbot-phpmyadmin` | `phpmyadmin:5-apache` | `6163` (همهٔ اینترفیس‌ها) |
