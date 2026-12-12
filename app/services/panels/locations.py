@@ -3,7 +3,10 @@
 Each panel picks a mode:
 
 * ``auto``   — the panel's nodes, filtered by the plan type's node prefixes (the
-  long-standing behaviour, and the default).
+  long-standing behaviour, and the default). Names come from PasarGuard's
+  lightweight node list (permission ``nodes.read_simple``), which carries no node
+  secrets. If the bot's panel login may not list nodes, the section is hidden
+  rather than filled with locations the panel never reported.
 * ``manual`` — a text the admin writes for that panel, placed on the invoice
   exactly as sent: it replaces the template's whole locations section, label
   included, so the admin decides the wording and layout. An empty text falls
@@ -21,8 +24,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import httpx
+
 from app import Kenzo
 from app.db.crud.bot_texts import BotTextCRUD, panel_locations_text_key
+from app.logger import get_logger
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.nodes import filter_nodes_by_plan_type, format_node_name_for_display
 from app.services.panels.settings import (
@@ -33,6 +39,8 @@ from app.services.panels.settings import (
     parse_locations_value,
     subscription_settings,
 )
+
+logger = get_logger(__name__)
 
 LOCATIONS_SEPARATOR = " ⌁ "
 LOCATIONS_PLACEHOLDER = "{locations}"
@@ -92,17 +100,56 @@ async def save_manual_locations_text(panel_code: int, text: str) -> bool:
     return await BotTextCRUD().set_text(key=key, value=text.strip(), lang=LOCATIONS_TEXT_LANG)
 
 
+# Statuses on the lightweight node list that mean "try the full list instead":
+# 403 for a role granted ``nodes.read`` but not ``nodes.read_simple``, 404 for a
+# panel too old to have the endpoint.
+_SIMPLE_LIST_FALLBACK_STATUSES = frozenset({403, 404})
+
+
+async def _list_panel_nodes(panel) -> list:
+    """The panel's nodes (anything with a ``name``), all statuses, as the full list returned them.
+
+    Prefers ``GET /api/nodes/simple`` (id, name, status only); the full
+    ``GET /api/nodes`` also returns each node's API key and certificate, which the
+    bot never needs.
+    """
+    api = PasarguardAPI(base_url=panel.base_url)
+    try:
+        return (await api.get_nodes_simple(token=panel.cookie, all=True)).nodes
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code not in _SIMPLE_LIST_FALLBACK_STATUSES:
+            raise
+    return (await api.get_nodes(token=panel.cookie)).nodes
+
+
 async def fetch_node_locations(panel, plan) -> list[str]:
     """Display names of the panel's nodes that serve this plan; raises if the panel cannot be reached."""
-    nodes_stats = await PasarguardAPI(base_url=panel.base_url).get_nodes(token=panel.cookie)
-    filtered_nodes = filter_nodes_by_plan_type(nodes_stats.nodes, plan, panel)
+    filtered_nodes = filter_nodes_by_plan_type(await _list_panel_nodes(panel), plan, panel)
     return [format_node_name_for_display(node.name, panel) for node in filtered_nodes if getattr(node, "name", None)]
+
+
+async def _auto_locations(panel, plan) -> LocationsBlock | None:
+    """Node names for the invoice, or ``None`` (hide) when the panel login may not list nodes."""
+    try:
+        names = await fetch_node_locations(panel, plan)
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code != 403:
+            raise
+        logger.warning(
+            "Panel %s (%s): the bot's panel admin may not list nodes, so invoice locations are hidden. "
+            "Grant its role nodes.read_simple in PasarGuard, or set this panel's invoice locations to manual.",
+            getattr(panel, "code", "?"),
+            getattr(panel, "name", "?"),
+        )
+        return None
+    return LocationsBlock(LOCATIONS_SEPARATOR.join(names))
 
 
 async def resolve_plan_locations(panel, plan) -> LocationsBlock | None:
     """The locations for ``plan`` on ``panel``; ``None`` means hide the section.
 
-    Only the node path talks to the panel, so it is the only one that can raise.
+    Only the node path talks to the panel, so it is the only one that can raise;
+    a login without permission to list nodes hides the section instead.
     """
     mode = panel_locations_mode(panel)
     if mode == LOCATIONS_MODE_HIDDEN:
@@ -111,7 +158,7 @@ async def resolve_plan_locations(panel, plan) -> LocationsBlock | None:
         manual = (await get_manual_locations_text(panel)).strip()
         if manual:
             return LocationsBlock(manual, custom=True)
-    return LocationsBlock(LOCATIONS_SEPARATOR.join(await fetch_node_locations(panel, plan)))
+    return await _auto_locations(panel, plan)
 
 
 def location_lines(block: LocationsBlock | None) -> list[str]:
