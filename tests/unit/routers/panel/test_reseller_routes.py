@@ -313,6 +313,16 @@ async def test_global_settings_are_clamped_when_read():
     assert result.low_balance_hours == 720
     assert result.min_wallet_balance == 100000
     assert result.usage_debt is False
+    # Reminder settings default on, at 3 and 1 days before expiry.
+    assert result.expiry_reminder is True
+    assert result.expiry_reminder_days == [3, 1]
+
+
+async def test_expiry_reminder_days_are_normalised():
+    setting = SimpleNamespace(reseller_expiry_reminder=False, reseller_expiry_reminder_days=[1, 3, 3, 0, 90])
+    result = reseller_settings._global_settings(setting)
+    assert result.expiry_reminder is False
+    assert result.expiry_reminder_days == [3, 1]
 
 
 # --------------------------------------------------------------------------- #

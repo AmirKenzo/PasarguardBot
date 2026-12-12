@@ -73,6 +73,7 @@
     "bot_reseller_unfrozen": "✅ Wallet topped up; {count} users are back on.",
     "bot_reseller_suspended": "⛔️ Your bot reseller account was suspended by the admin and {count} users were switched off.",
     "bot_reseller_low_balance": "⚠️ **Reseller balance is low**\n\n💳 Balance: `{balance}`\nAt the current usage it runs out in about {hours} hours and all your users will be switched off.",
+    "reseller_expiry_reminder": "⏳ **Reseller account `{username}` expires in {days} days.**\n\n⏰ Expiry: {date}\nAt expiry the panel admin is switched off, and if it isn't renewed within {grace} days the admin and all its users are deleted.\n\nRenew before it expires so your users stay connected.",
     "bot_reseller_home": "**🤖 Bot reseller** {status}\n\n💳 Wallet balance: `{balance}`\n📦 Services: {services}\n👥 Users: {users}\n📊 Last 24h: {today}"
   },
   "buttons": {

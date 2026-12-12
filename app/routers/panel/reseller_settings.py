@@ -25,6 +25,7 @@ from app.services.panels.settings import (
     panel_reseller_capacity_settings,
     panel_reseller_sale_flag,
 )
+from app.services.reseller.reminders import normalize_reminder_days
 
 router = APIRouter()
 
@@ -35,6 +36,8 @@ GLOBAL_KEYS: dict[str, str] = {
     "grace_days": "reseller_grace_days",
     "low_balance_hours": "reseller_low_balance_hours",
     "usage_debt": "reseller_usage_debt",
+    "expiry_reminder": "reseller_expiry_reminder",
+    "expiry_reminder_days": "reseller_expiry_reminder_days",
 }
 
 
@@ -57,6 +60,8 @@ def _global_settings(setting) -> PanelResellerGlobalSettings:
         grace_days=_clamp(stored("grace_days"), 7, 1, 365),
         low_balance_hours=_clamp(stored("low_balance_hours"), 6, 1, 720),
         usage_debt=bool(stored("usage_debt")),
+        expiry_reminder=bool(stored("expiry_reminder")),
+        expiry_reminder_days=normalize_reminder_days(stored("expiry_reminder_days")),
     )
 
 

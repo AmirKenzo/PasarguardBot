@@ -115,6 +115,8 @@ DEFAULT_RESELLER_SETTINGS: dict[str, Any] = {
     "reseller_min_wallet_balance": 100000,
     "reseller_grace_days": 7,
     "reseller_low_balance_hours": 6,
+    "reseller_expiry_reminder": True,
+    "reseller_expiry_reminder_days": [3, 1],
     "reseller_usage_debt": True,
     "bot_reseller_sale_mode": True,
 }

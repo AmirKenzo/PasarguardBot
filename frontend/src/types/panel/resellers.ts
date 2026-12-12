@@ -273,6 +273,8 @@ export interface PanelResellerGlobalSettings {
   grace_days: number;
   low_balance_hours: number;
   usage_debt: boolean;
+  expiry_reminder: boolean;
+  expiry_reminder_days: number[];
 }
 
 export interface PanelResellerButtons {

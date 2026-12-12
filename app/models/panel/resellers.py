@@ -1,10 +1,11 @@
 """Admin panel DTOs: reseller overview, accounts, billing ledger, events, settings and plans."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.models.panel.common import EmojiId, PagedRequest, PageMeta, PanelRequest, PanelResponse
 from app.models.panel.plans import BUTTON_STYLE_VALUES
 from app.models.panel.services import PanelPanelOption
+from app.services.reseller.reminders import normalize_reminder_days
 
 RESELLER_STATUSES = ("active", "paused", "suspended", "usage_capped", "admin_paused", "expired")
 
@@ -276,6 +277,14 @@ class PanelResellerGlobalSettings(BaseModel):
     grace_days: int = Field(7, ge=1, le=365)
     low_balance_hours: int = Field(6, ge=1, le=720)
     usage_debt: bool = True
+    expiry_reminder: bool = True
+    # Days before expiry to remind a reseller, e.g. [3, 1]; normalised to unique values, largest first.
+    expiry_reminder_days: list[int] = Field(default_factory=lambda: [3, 1])
+
+    @field_validator("expiry_reminder_days")
+    @classmethod
+    def _clean_reminder_days(cls, value: list[int]) -> list[int]:
+        return normalize_reminder_days(value)
 
 
 class PanelResellerButtons(BaseModel):
