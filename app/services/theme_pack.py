@@ -143,7 +143,9 @@ def button_customized(row: KeyboardButton | None) -> bool:
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 _SENSITIVE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("card_number", re.compile(r"(?<!\d)(?:\d[ -]?){15}\d(?!\d)")),
-    ("phone", re.compile(r"(?<!\d)(?:\+98|0098|0)9\d{9}(?!\d)")),
+    # Any country code: a leading + with 8-15 digits, or 10-15 bare digits.
+    # Kept above the card pattern's 16 digits so a card is not also flagged.
+    ("phone", re.compile(r"(?<!\d)(?:\+\d{8,15}|\d{10,15})(?!\d)")),
     ("link", re.compile(r"(?:https?://|(?<![\w.])t\.me/|telegram\.me/)\S+", re.IGNORECASE)),
     ("username", re.compile(r"(?<![\w@/])@[A-Za-z][A-Za-z0-9_]{3,31}")),
 )

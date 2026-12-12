@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/amirkenzo/pasarguardbot
+  IMAGE: ghcr.io/sirpasha/pasarguardbot
 
 jobs:
   build:

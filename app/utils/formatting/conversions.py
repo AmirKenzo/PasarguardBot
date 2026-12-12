@@ -7,19 +7,32 @@ from datetime import UTC, datetime, timedelta
 
 
 def normalise_phone_number(raw: str | None) -> str | None:
-    """Return an Iranian mobile number as +98XXXXXXXXXX, or None if unusable.
+    """Return an E.164-style number (``+<digits>``), or ``None`` if unusable.
 
-    Accepts what people actually type — 0912…, 98912…, +98 912…, or the bare
-    ten digits — so the bot and the web panel agree on what ends up in the
-    database no matter which one recorded it.
+    Any country code is accepted: a leading ``+`` (or ``00``) is preserved and
+    the digits are kept as typed, so the bot and the web panel store the same
+    value no matter which one recorded it. Only the Iranian local form
+    ``09xxxxxxxxx`` is expanded to ``+989xxxxxxxxx`` so rows written by older
+    versions still match. Nothing is forced to ``+98``.
     """
-    digits = re.sub(r"\D+", "", raw or "")
-    if digits.startswith("0") and len(digits) == 11:
+    text = (raw or "").strip()
+    if not text:
+        return None
+
+    international = text.startswith("+") or text.startswith("00")
+    digits = re.sub(r"\D+", "", text)
+    if text.startswith("00"):
+        digits = digits[2:]
+    if not digits:
+        return None
+
+    # Iranian local mobile: 09xxxxxxxxx -> +989xxxxxxxxx (legacy rows).
+    if not international and digits.startswith("0") and len(digits) == 11:
         return "+98" + digits[1:]
-    if digits.startswith("98") and len(digits) >= 12:
+    if international:
         return "+" + digits
     if len(digits) >= 10:
-        return "+98" + digits[-10:]
+        return "+" + digits
     return None
 
 

@@ -55,6 +55,59 @@ Restart the bot? (Y/n):
 
 ---
 
+## پروکسی اتصال تلگرام [#telegram-proxy]
+
+اگر سرور شما در کشوری است که **تلگرام سانسور/فیلتر شده** (مثلاً ایران)، ربات نمی‌تواند مستقیم به سرورهای تلگرام وصل شود و در لاگ‌ها خطای اتصال/تایم‌اوت می‌بینید. با ست کردن `TELEGRAM_PROXY_URL` ربات از طریق یک پروکسی به تلگرام وصل می‌شود.
+
+<Callout type="info" title="یک پروکسی، هم ارسال و هم دریافت">
+ربات از پروتکل **MTProto** (کتابخانهٔ Telethon) استفاده می‌کند و **وب‌هوک ندارد**؛ یعنی همهٔ ارتباط با تلگرام از یک اتصال خروجی انجام می‌شود. پس همین یک پروکسی، هم پیام‌های ورودی و هم خروجی را پوشش می‌دهد و نیازی به تنظیم جداگانه نیست.
+</Callout>
+
+| متغیر | پیش‌فرض | توضیح |
+|-------|---------|-------|
+| `TELEGRAM_PROXY_URL` | خالی | آدرس پروکسی برای اتصال ربات به تلگرام. **خالی = اتصال مستقیم**. فرمت‌های پشتیبانی‌شده در ادامه |
+
+فرمت‌های پشتیبانی‌شده:
+
+```bash
+# SOCKS5 با یوزر/پسورد
+TELEGRAM_PROXY_URL=socks5://user:pass@127.0.0.1:1080
+
+# SOCKS5 بدون احراز هویت
+TELEGRAM_PROXY_URL=socks5://127.0.0.1:1080
+
+# socks5h = حل DNS سمت پروکسی (وقتی DNS هم فیلتر است توصیه می‌شود)
+TELEGRAM_PROXY_URL=socks5h://127.0.0.1:1080
+
+# SOCKS4 / HTTP / HTTPS
+TELEGRAM_PROXY_URL=socks4://127.0.0.1:1080
+TELEGRAM_PROXY_URL=http://127.0.0.1:8080
+
+# MTProxy (پروکسی رسمی تلگرام)
+TELEGRAM_PROXY_URL=mtproxy://<secret>@127.0.0.1:443
+
+# فقط host:port بدون طرح = SOCKS5
+TELEGRAM_PROXY_URL=127.0.0.1:1080
+```
+
+<Callout type="warn" title="پروکسی باید از سمت سرور در دسترس باشد">
+پروکسی باید روی همان سرور یا شبکه‌ای باشد که سرور به آن دسترسی دارد (مثلاً `127.0.0.1` اگر پروکسی روی خود سرور نصب است). آدرس `127.0.0.1` یعنی «همین سرور»؛ اگر پروکسی روی ماشین دیگری است، IP آن را بگذارید.
+</Callout>
+
+<Callout type="info" title="پشتیبانی SOCKS از قبل نصب می‌شود">
+بستهٔ لازم (`python-socks`) در وابستگی‌های پروژه هست و هنگام نصب خودکار نصب می‌شود؛ نیازی به کار دستی نیست. اگر پروکسی SOCKS ست کنید ولی این بسته نبود، ربات در استارت با پیام واضح متوقف می‌شود تا مشکل پنهان نماند.
+</Callout>
+
+بعد از تغییر، ربات را ری‌استارت کنید. در لاگ‌ها یک خط می‌بینید که حالت اتصال را نشان می‌دهد (بدون لو دادن یوزر/پسورد):
+
+```text
+Connecting via socks5 proxy 127.0.0.1:1080
+# یا اگر پروکسی ست نشده باشد:
+Connecting directly (no proxy configured)
+```
+
+---
+
 ## وب‌سرور و HTTPS [#web]
 
 وب‌سرور داخلی (FastAPI) وب‌هوک پنل، وب‌اپ، پنل تحت وب و کال‌بک TonPays را سرو می‌کند.
@@ -220,6 +273,8 @@ SSL_KEYFILE=/var/lib/pasarguardbot/certs/bot.example.com/privkey.pem
 REDIS_URL=redis://redis:6379/0
 REDIS_NAMESPACE_PREFIX=pasarguardbot:mainbot
 TELETHON_SESSION_PATH=sessions/KenzoSession
+# اگر تلگرام روی سرور فیلتر است (خالی = اتصال مستقیم):
+# TELEGRAM_PROXY_URL=socks5://127.0.0.1:1080
 LOG_DIR=./logs
 LOG_TO_FILE=true
 LOG_LEVEL=INFO
@@ -232,4 +287,4 @@ PASARGUARDBOT_IMAGE_TAG=latest
 PASARGUARDBOT_CONFIG_DIR=/opt/pasarguardbot
 ```
 
-فایل کامل با کامنت‌ها در ریپو: [`.env.example`](https://github.com/AmirKenzo/PasarguardBot/blob/main/.env.example)
+فایل کامل با کامنت‌ها در ریپو: [`.env.example`](https://github.com/sirpasha/PasarguardBot/blob/main/.env.example)

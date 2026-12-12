@@ -9,7 +9,7 @@ const vazirmatn = Vazirmatn({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://amirkenzo.github.io/PasarguardBot'),
+  metadataBase: new URL('https://sirpasha.github.io/PasarguardBot'),
   title: {
     default: 'PasarguardBot',
     template: '%s | PasarguardBot',

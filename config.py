@@ -30,6 +30,13 @@ API_ID = config("API_ID")
 API_HASH = config("API_HASH")
 BOT_TOKEN = config("BOT_TOKEN")
 TELETHON_SESSION_PATH = config("TELETHON_SESSION_PATH", default="KenzoSession")
+# --- Telegram connection proxy (SOCKS5 / SOCKS4 / HTTP / MTProxy) ---
+# Empty = direct connection. Applies to the whole Telethon/MTProto connection
+# (both sending and receiving). Examples:
+#   socks5://user:pass@127.0.0.1:1080
+#   socks5h://127.0.0.1:1080          (h = resolve DNS on the proxy side)
+#   mtproxy://<secret>@127.0.0.1:443
+TELEGRAM_PROXY_URL = config("TELEGRAM_PROXY_URL", default="").strip()
 ADMIN_ID: list = config("ADMIN_ID", cast=lambda v: [int(i) for i in v.split(",")])
 LOG_CHANNEL = config("LOG_CHANNEL", cast=optional_int, default=None)
 SQLALCHEMY_DATABASE_URL = config("SQLALCHEMY_DATABASE_URL")
