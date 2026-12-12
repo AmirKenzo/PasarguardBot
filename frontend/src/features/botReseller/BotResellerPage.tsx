@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, animate, m } from "framer-motion";
 import { Link } from "react-router-dom";
 import QRCode from "qrcode";
@@ -1415,6 +1415,11 @@ function UserSheet({ id, onClose, services, blocked }: { id: number | null; onCl
   const revoke = useBotResellerMutation(botResellerApi.revokeLink);
   const reset = useBotResellerMutation(botResellerApi.resetUsage);
   const remove = useBotResellerMutation(botResellerApi.deleteUser);
+  // Stable ref callback: runs only when a panel or confirm box mounts, so the sheet scrolls it into view.
+  const reveal = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    requestAnimationFrame(() => el.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  }, []);
 
   const user = detail.data?.user;
   const service = services.find((s) => s.id === user?.service_id);
@@ -1528,12 +1533,14 @@ function UserSheet({ id, onClose, services, blocked }: { id: number | null; onCl
           </div>
 
           {confirming && (
-            <ConfirmBox action={confirming} name={user.username || user.name} loading={confirmLoading} onConfirm={runConfirmed} onCancel={() => setConfirming(null)} />
+            <div key={confirming} ref={reveal} className="scroll-mb-4">
+              <ConfirmBox action={confirming} name={user.username || user.name} loading={confirmLoading} onConfirm={runConfirmed} onCancel={() => setConfirming(null)} />
+            </div>
           )}
 
           <AnimatePresence initial={false} mode="wait">
             {panel && (
-              <m.div key={panel} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
+              <m.div key={panel} ref={reveal} className="scroll-mb-4" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
                 {panel === "renew" && <RenewPanel user={user} service={service} now={now} onDone={() => setPanel(null)} />}
                 {panel === "edit" && <EditPanel user={user} service={service} now={now} onDone={() => setPanel(null)} />}
                 {panel === "qr" && detail.data?.subscription_url && <SubscriptionQr url={detail.data.subscription_url} />}
