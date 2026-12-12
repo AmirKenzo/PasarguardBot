@@ -58,6 +58,7 @@ from app.telegram.shared.utils.maintenance import bot_is_offline
 from app.telegram.state import clear_user, get_data, get_step, set_data, set_step
 from app.telegram.user.balance import keyboards, states, texts
 from app.telegram.user.payment import send_star_invoice
+from app.utils.formatting.conversions import normalise_phone_number
 from app.utils.formatting.dates import Time_Date
 from app.utils.text.bot_texts import get_bot_text
 from config import LOG_CHANNEL
@@ -1194,17 +1195,18 @@ async def balance_phone_verify_handler(event: Message):
         await send_log_message(LogType.OTHER, message=log_message)
         raise events.StopPropagation
 
-    if phone_number.startswith("+98") or phone_number.startswith("98"):
+    stored_number = normalise_phone_number(phone_number)
+    if stored_number:
         log_message = (
             f"🔐 احراز هویت جدیدی انجام شد.\n\n"
             f"▪️ آیدی عددی : {user_id}\n"
             f"❕ نام پروفایل : {full_name}\n"
             f"☎️ یوزرنیم : @{username}\n"
-            f"☎️ شماره تلفن : {phone_number}"
+            f"☎️ شماره تلفن : {stored_number}"
         )
         await send_log_message(LogType.OTHER, message=log_message)
 
-        success = await UserCRUD().update_user(user_id=user_id, number=phone_number)
+        success = await UserCRUD().update_user(user_id=user_id, number=stored_number)
         if success:
             await event.respond(texts.PHONE_VERIFY_SUCCESS, buttons=await bhome_buttons(user_id, lang))
             await set_step(user_id=user_id, step=states.STEP_START)

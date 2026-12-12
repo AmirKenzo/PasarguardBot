@@ -469,45 +469,31 @@ class UserCRUD:
             return result.scalar() or 0
 
     async def get_user_by_phone(self, phone: str):
-        """Find user by phone number with basic normalization.
+        """Find a user by phone number, accepting any country code.
 
-        Tries common formats like 09XXXXXXXXX, +989XXXXXXXXX, 989XXXXXXXXX.
-        Returns the first matching user or None.
+        Builds the shapes a number may have been stored in — as typed, with and
+        without ``+``, with and without a leading ``0`` — and returns the first
+        match. Iranian numbers keep their legacy ``98``/``0`` variants so rows
+        written before the country-code fix still resolve.
         """
-        # Keep only digits
         digits = re.sub(r"\D+", "", phone or "")
-        candidates = []
         if not digits:
             return None
 
-        # As-is
-        candidates.append(digits)
-
-        # 09xxxxxxxxx
+        candidates: list[str] = [digits, "+" + digits, "0" + digits]
+        if len(digits) >= 10:
+            last10 = digits[-10:]
+            candidates += [last10, "+" + last10, "0" + last10, "98" + last10, "+98" + last10]
         if digits.startswith("98") and len(digits) >= 12:
-            candidates.append("0" + digits[2:])
-        elif digits.startswith("9") and len(digits) == 10:
-            candidates.append("0" + digits)
-
-        # +98xxxxxxxxxx and 98xxxxxxxxxx
+            candidates += ["0" + digits[2:], "+" + digits]
         if digits.startswith("0") and len(digits) >= 11:
-            candidates.append("98" + digits[1:])
-        if not digits.startswith("98") and len(digits) >= 10:
-            candidates.append("98" + digits)
+            candidates += [digits[1:], "98" + digits[1:], "+98" + digits[1:]]
 
-        # With plus variant
-        candidates += ["+" + c for c in list(candidates)]
-
-        # Deduplicate while preserving order
-        seen = set()
-        norm_candidates = []
-        for c in candidates:
-            if c and c not in seen:
-                seen.add(c)
-                norm_candidates.append(c)
+        seen: set[str] = set()
+        ordered = [c for c in candidates if c and not (c in seen or seen.add(c))]
 
         async with Session() as session:
-            for cand in norm_candidates:
+            for cand in ordered:
                 result = await session.execute(select(User).filter_by(number=cand))
                 user = result.scalars().first()
                 if user:

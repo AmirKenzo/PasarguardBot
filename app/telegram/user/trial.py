@@ -37,7 +37,12 @@ from app.telegram.shared.utils.logging import send_log_message
 from app.telegram.shared.utils.maintenance import bot_is_offline
 from app.telegram.shared.utils.media import respond_with_photo_and_text
 from app.telegram.state import get_step, set_step
-from app.utils.formatting.conversions import convert_storage, day_to_timestamp, gigabytes_to_bytes
+from app.utils.formatting.conversions import (
+    convert_storage,
+    day_to_timestamp,
+    gigabytes_to_bytes,
+    normalise_phone_number,
+)
 from app.utils.formatting.dates import Time_Date
 from app.utils.media.qrcode import create_qr_code
 from app.utils.text.bot_texts import get_bot_text
@@ -165,9 +170,8 @@ async def free_trial_handler(event: Message):
         tested = await UserCRUD().read_user(user_id=user_id)
 
         test_phone_verify = getattr(paneltest, "test_phone_verify", True) and not unlimited
-        if test_phone_verify and (
-            not tested.number or not (tested.number.startswith("+98") or tested.number.startswith("98"))
-        ):
+        # Any stored number counts, whatever its country code.
+        if test_phone_verify and not (tested.number or "").strip():
             await event.respond(
                 "🔐 برای دریافت تست رایگان، ابتدا باید شماره تلفن خود را تایید کنید.\n\n"
                 "👈 لطفاً شماره تماس مرتبط با اکانت خود را از طریق دکمه زیر به اشتراک بگذارید.\n\n"
@@ -230,17 +234,18 @@ async def trial_phone_verify_handler(event: Message):
         await send_log_message(LogType.OTHER, message=log_message)
         raise events.StopPropagation
 
-    if phone_number.startswith("+98") or phone_number.startswith("98"):
+    stored_number = normalise_phone_number(phone_number)
+    if stored_number:
         log_message = (
             f"🔐 احراز هویت جدیدی انجام شد.\n\n"
             f"▪️ آیدی عددی : {user_id}\n"
             f"❕ نام پروفایل : {full_name}\n"
             f"☎️ یوزرنیم : @{username}\n"
-            f"☎️ شماره تلفن : {phone_number}"
+            f"☎️ شماره تلفن : {stored_number}"
         )
         await send_log_message(LogType.OTHER, message=log_message)
 
-        success = await UserCRUD().update_user(user_id=user_id, number=phone_number)
+        success = await UserCRUD().update_user(user_id=user_id, number=stored_number)
         if success:
             txt = (
                 "✅ شماره تلفن شما با موفقیت ثبت شد.\n"
@@ -266,8 +271,7 @@ async def trial_phone_verify_handler(event: Message):
             await send_log_message(LogType.OTHER, message=log_message)
     else:
         await event.respond(
-            "🚫 فقط شماره‌هایی که با پیش‌شماره +98 شروع می‌شوند قابل پذیرش هستند.\n"
-            "👈 لطفاً یک شماره معتبر ایرانی وارد کنید."
+            "🚫 این شماره قابل پذیرش نیست.\n👈 لطفاً یک شماره تلفن معتبر ارسال کنید."
         )
         log_message = (
             f"❌ شماره تایید نشد\n\n"
