@@ -406,7 +406,7 @@ async def confirm_priced_payment(payment, settings, tx_details: dict, *, tx_hash
             asset_lines=[
                 f"💎 <b>مقدار {notice.amount_label}:</b> <code>{paid.amount}</code> {notice.unit}",
                 *(
-                    f"📊 <b>قیمت {row.label}:</b> <code>{row.value(settings)}</code> هزارتومان"
+                    f"📊 <b>قیمت {row.label}:</b> <code>{row.value(settings)}</code> تومان"
                     for row in notice.confirm_prices
                 ),
             ],
@@ -421,7 +421,7 @@ async def confirm_priced_payment(payment, settings, tx_details: dict, *, tx_hash
             asset_lines=[
                 f"<b>💎 مقدار {notice.amount_label}:</b> <code>{paid.amount}</code> {notice.unit}",
                 *(
-                    f"<b>📊 قیمت {row.label}:</b> <code>{row.value(settings)}</code> هزارتومان"
+                    f"<b>📊 قیمت {row.label}:</b> <code>{row.value(settings)}</code> تومان"
                     for row in notice.confirm_prices
                 ),
             ],
@@ -451,7 +451,7 @@ async def expire_priced_payment(payment, settings, *, notice: PricedNotice) -> N
             [
                 f"<b>💰 مقدار {notice.amount_label}:</b> <code>{payment.amount}</code> {notice.unit}",
                 *(
-                    f"<b>📊 قیمت {row.label}:</b> <code>{row.value(settings)}</code> <b>هزارتومان</b>"
+                    f"<b>📊 قیمت {row.label}:</b> <code>{row.value(settings)}</code> <b>تومان</b>"
                     for row in notice.expire_prices
                 ),
             ],
