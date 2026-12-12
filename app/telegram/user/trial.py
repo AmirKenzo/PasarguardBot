@@ -270,9 +270,7 @@ async def trial_phone_verify_handler(event: Message):
             )
             await send_log_message(LogType.OTHER, message=log_message)
     else:
-        await event.respond(
-            "🚫 این شماره قابل پذیرش نیست.\n👈 لطفاً یک شماره تلفن معتبر ارسال کنید."
-        )
+        await event.respond("🚫 این شماره قابل پذیرش نیست.\n👈 لطفاً یک شماره تلفن معتبر ارسال کنید.")
         log_message = (
             f"❌ شماره تایید نشد\n\n"
             f"▪️ آیدی عددی : {user_id}\n"
