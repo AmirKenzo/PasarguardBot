@@ -40,6 +40,7 @@ const labels = (t: TFunction): Record<string, string> => ({
   single_panel_buy_mode: t("panel.settings.singlePanelPurchase"),
   channel_lock: t("panel.settings.channelLock"),
   games_mode: t("panel.settings.gamesMode"),
+  language_choice_mode: t("panel.settings.languageChoiceMode"),
   miniapp_mode: t("panel.settings.miniappMode"),
   start_reaction_emoji: t("panel.settings.startReactionEmoji"),
   start_effect_id: t("panel.settings.startEffectId"),

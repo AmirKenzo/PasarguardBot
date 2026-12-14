@@ -18,6 +18,7 @@ from app.services.billing.referral_rewards import (
     describe_referral_bonus,
     referral_side_mode,
 )
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.home import bhome_buttons
 from app.telegram.shared.guards.channel_gate import (
     build_channel_join_buttons,
@@ -42,7 +43,7 @@ async def start_command_handler(event: Message):
     cleared_status = await clear_reactivatable_status(event.sender_id)
     if cleared_status:
         logger.info("User %s returned — cleared DB status %s", event.sender_id, cleared_status)
-    lang = await helpers.get_user_lang(event.sender_id)
+    lang = await get_user_language(event.sender_id)
     info = await UserCRUD().read_user(event.sender_id)
 
     logger.info("handling /start with param=%s", param)
@@ -181,7 +182,7 @@ async def _home_back_filter(event: Message) -> bool:
 
 @bot_is_offline
 async def home_back_handler(event: Message):
-    lang = await helpers.get_user_lang(event.sender_id)
+    lang = await get_user_language(event.sender_id)
     await set_step(user_id=event.sender_id, step="home")
     await Kenzo.send_message(
         entity=event.sender_id,

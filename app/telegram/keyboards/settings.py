@@ -70,6 +70,7 @@ SETTINGS_MENU_SECTIONS = (
             SettingsMenuItem("خرید تک‌پنل", "single_panel_buy_mode"),
             SettingsMenuItem("قفل کانال", "channel_lock"),
             SettingsMenuItem("بازیها", "games_mode", default=True),
+            SettingsMenuItem("انتخاب زبان توسط کاربر", "language_choice_mode", wide=True),
             SettingsMenuItem("ری‌اکشن استارت", "start_reaction", default=True, wide=True),
         ),
         separate_page=False,

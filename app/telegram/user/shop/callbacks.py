@@ -12,6 +12,7 @@ from app.db.crud.settings import SettingsManager
 from app.logger import get_logger
 from app.services.billing.sticky_discount import discounted_price, get_sticky_discount
 from app.services.panels.settings import is_custom_buy_ready, panel_custom_buy_settings
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.buy import (
     build_buy_username_prompt_rows,
     buy_back_button,
@@ -34,7 +35,6 @@ from app.telegram.user.shop.helpers import (
     _format_bot_text,
     _load_purchase_context,
     _show_buy_username_prompt,
-    _user_lang,
     clear_custom_buy_session,
     generate_volume_buttons,
     resolve_buy_plan_from_session,
@@ -71,7 +71,7 @@ async def back_to_panels_callback(event: events.CallbackQuery.Event):
     if setting and not setting.sale_mode:
         await event.answer("⛔️ فروش توسط ادمین بسته است.", alert=True)
         raise events.StopPropagation
-    await show_buy_service_selection(event, lang=await _user_lang(event.sender_id), use_panel_rows=True)
+    await show_buy_service_selection(event, lang=await get_user_language(event.sender_id), use_panel_rows=True)
     raise events.StopPropagation
 
 
@@ -84,7 +84,9 @@ async def buy_vpn_panel_callback(event: events.CallbackQuery.Event):
         await event.answer("❌ پنل یافت نشد!", alert=True)
         raise events.StopPropagation
 
-    await show_buy_vpn_plans(event, selected_panel, lang=await _user_lang(event.sender_id), back_data="backtopanels")
+    await show_buy_vpn_plans(
+        event, selected_panel, lang=await get_user_language(event.sender_id), back_data="backtopanels"
+    )
     raise events.StopPropagation
 
 
@@ -103,7 +105,7 @@ async def select_duration_group_for_buy_callback(event: events.CallbackQuery.Eve
     panel_volume_text = await get_bot_text(
         key="buy_select_panel_volume_message",
         default=DEFAULT_BOT_TEXTS["buy_select_panel_volume_message"],
-        lang=await _user_lang(event.sender_id),
+        lang=await get_user_language(event.sender_id),
     )
     formatted_message = panel_volume_text.replace("{panel_name}", selected_panel.name)
 
@@ -139,7 +141,7 @@ async def select_plan_for_buy_callback(event: events.CallbackQuery.Event):
     username_message = await get_bot_text(
         key="enter_username_message",
         default=DEFAULT_BOT_TEXTS["enter_username_message"],
-        lang=await _user_lang(event.sender_id),
+        lang=await get_user_language(event.sender_id),
     )
     await event.edit(
         username_message,
@@ -194,7 +196,7 @@ async def custom_buy_callback(event: events.CallbackQuery.Event):
     gb_prompt = await _format_bot_text(
         key="custom_buy_enter_gb_message",
         default=DEFAULT_BOT_TEXTS["custom_buy_enter_gb_message"],
-        lang=await _user_lang(event.sender_id),
+        lang=await get_user_language(event.sender_id),
         panel_name=panel.name,
         price_per_gb=f"{settings['price_per_gb']:,}",
         price_per_day=f"{settings['price_per_day']:,}",
@@ -236,7 +238,7 @@ async def confirm_discounted_buy_callback(event: events.CallbackQuery.Event):
     if plan is None or new_price is None or code_takhfif is None:
         await event.edit(
             "خطا: اطلاعات مورد نیاز پیدا نشد.",
-            buttons=await bhome_buttons(event.sender_id, await _user_lang(event.sender_id)),
+            buttons=await bhome_buttons(event.sender_id, await get_user_language(event.sender_id)),
         )
         raise events.StopPropagation
     try:
@@ -246,7 +248,8 @@ async def confirm_discounted_buy_callback(event: events.CallbackQuery.Event):
     status, _res = await DiscountCodeManager().validate_discount_code(code=code_takhfif, user_id=event.sender_id)
     if not status:
         await event.edit(
-            "کد تخفیف معتبر نیست.", buttons=await bhome_buttons(event.sender_id, await _user_lang(event.sender_id))
+            "کد تخفیف معتبر نیست.",
+            buttons=await bhome_buttons(event.sender_id, await get_user_language(event.sender_id)),
         )
         raise events.StopPropagation
     await _complete_vpn_purchase(event, amount=new_price, discount_code=code_takhfif)
@@ -262,7 +265,7 @@ async def confirm_buy_callback(event: events.CallbackQuery.Event):
     if plan is None:
         await event.edit(
             "خطا: اطلاعات مورد نیاز پیدا نشد.",
-            buttons=await bhome_buttons(event.sender_id, await _user_lang(event.sender_id)),
+            buttons=await bhome_buttons(event.sender_id, await get_user_language(event.sender_id)),
         )
         raise events.StopPropagation
     sticky = await get_sticky_discount(event.sender_id)

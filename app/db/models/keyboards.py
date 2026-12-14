@@ -10,6 +10,8 @@ class KeyboardButton(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     button_key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     button_text: Mapped[str] = mapped_column(Text, nullable=False)
+    # English label; null means the packaged translation. Colour, icon and place are shared.
+    button_text_en: Mapped[str | None] = mapped_column(Text, nullable=True)
     button_style: Mapped[str | None] = mapped_column(String(20), nullable=True)
     button_icon: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)

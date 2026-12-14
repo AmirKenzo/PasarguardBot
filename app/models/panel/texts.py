@@ -30,6 +30,8 @@ class PanelTextSection(BaseModel):
 
 class PanelTextsRequest(PanelRequest):
     q: str = Field("", max_length=64)
+    # Language to list the overrides and defaults of; empty keeps one row per key, Persian first.
+    lang: str = Field("", max_length=10)
 
 
 class PanelTextsResponse(PanelResponse):

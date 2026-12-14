@@ -80,7 +80,7 @@ export function styleDraftOf(button: PanelKeyboardButton): string {
 }
 
 export function isCustomized(button: PanelKeyboardButton): boolean {
-  return Boolean(button.text) || button.style != null || button.icon != null;
+  return Boolean(button.text) || Boolean(button.text_en) || button.style != null || button.icon != null;
 }
 
 export function ButtonChip({

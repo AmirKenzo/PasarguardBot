@@ -97,7 +97,7 @@ async def _create_and_send(event, user_id: int, amount: int) -> None:
     except TonPaysError as e:
         await event.respond(f"❌ {e.message}", buttons=await balance_flow_cancel_rows())
         return
-    await event.respond("⏳", buttons=await bhome_buttons(user_id, "fa"))
+    await event.respond("⏳", buttons=await bhome_buttons(user_id))
     message = await event.respond(invoice_text(invoice), buttons=invoice_buttons(invoice), parse_mode="html")
     await TonPaysInvoiceCRUD().update(invoice.id, message_id=message.id)
     if await is_direct_pay_active(user_id) or await get_pending_for_user(user_id):
@@ -250,7 +250,7 @@ async def tonpays_receipt_handler(event: Message):
     await set_step(event.sender_id, states.STEP_HOME)
     await event.respond(
         "✅ فیش ارسال شد و در انتظار تأیید است. پس از تأیید، موجودی شما خودکار شارژ می‌شود.",
-        buttons=await bhome_buttons(event.sender_id, "fa"),
+        buttons=await bhome_buttons(event.sender_id),
     )
     raise events.StopPropagation
 

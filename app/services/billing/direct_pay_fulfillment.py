@@ -6,9 +6,11 @@ from typing import Any
 
 from app import Kenzo
 from app.db.crud.user import UserCRUD
+from app.i18n import use_language
 from app.logger import get_logger
 from app.services.billing import direct_pay_store
 from app.services.billing.direct_pay_renew import create_vpn_renew_for_user
+from app.services.users.language import get_user_language
 from app.telegram.user.reseller.helpers import create_reseller_purchase_for_user
 from app.telegram.user.shop.helpers import create_vpn_purchase_for_user
 from app.utils.text.bot_texts import get_bot_text
@@ -28,13 +30,13 @@ async def _notify_fulfill_failed(user_id: int, balance: int, *, renew: bool = Fa
         text = await get_bot_text(
             key="direct_pay_renew_fulfill_failed",
             default=RENEW_FULFILL_FAILED_DEFAULT,
-            lang="fa",
+            lang=await get_user_language(user_id),
         )
     else:
         text = await get_bot_text(
             key="direct_pay_fulfill_failed",
             default=FULFILL_FAILED_DEFAULT,
-            lang="fa",
+            lang=await get_user_language(user_id),
         )
     message = text.replace("{balance}", f"{int(balance):,}")
     try:
@@ -47,7 +49,7 @@ async def notify_direct_pay_cancelled(user_id: int) -> None:
     text = await get_bot_text(
         key="direct_pay_cancelled",
         default=DIRECT_PAY_CANCELLED_DEFAULT,
-        lang="fa",
+        lang=await get_user_language(user_id),
     )
     try:
         await Kenzo.send_message(int(user_id), text)
@@ -57,6 +59,12 @@ async def notify_direct_pay_cancelled(user_id: int) -> None:
 
 async def fulfill_pending_record(record: dict[str, Any]) -> bool:
     """Create product or renew for a claimed pending record. Returns True on success."""
+    # Runs from jobs, webhooks and the admin's approval, so the customer's language is set here.
+    with use_language(await get_user_language(int(record["user_id"]))):
+        return await _fulfill_pending_record(record)
+
+
+async def _fulfill_pending_record(record: dict[str, Any]) -> bool:
     user_id = int(record["user_id"])
     kind = record.get("kind")
     amount = int(record.get("amount") or 0)

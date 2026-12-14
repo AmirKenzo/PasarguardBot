@@ -137,7 +137,7 @@ def button_customized(row: KeyboardButton | None) -> bool:
     text = unglass_text(row.button_text or "")
     default = KEYBOARD_BUTTON_DEFAULTS.get(row.button_key)
     custom_text = bool(text) and (default is None or row.button_text != default)
-    return custom_text or row.button_style is not None or row.button_icon is not None
+    return custom_text or bool(row.button_text_en) or row.button_style is not None or row.button_icon is not None
 
 
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
@@ -356,18 +356,20 @@ def _parse_buttons(buttons: dict[str, Any]) -> list[PackItem]:
         if key not in known:
             item.status = STATUS_UNKNOWN
             continue
-        if not isinstance(entry, dict) or not ({"text", "style", "icon"} & entry.keys()):
+        if not isinstance(entry, dict) or not ({"text", "text_en", "style", "icon"} & entry.keys()):
             item.status, item.errors = STATUS_INVALID, ["malformed"]
             continue
         data: dict[str, Any] = {}
-        if "text" in entry:
-            text = entry["text"]
+        for name in ("text", "text_en"):
+            if name not in entry:
+                continue
+            text = entry[name]
             if not isinstance(text, str) or not unglass_text(text).strip():
                 item.errors.append("empty")
             elif len(unglass_text(text)) > MAX_BUTTON_TEXT_LENGTH:
                 item.errors.append("too_long")
             else:
-                data["text"] = text
+                data[name] = text if name == "text" else unglass_text(text)
                 item.warnings.extend(f"sensitive_{code}" for code in sensitive_hints(text))
         if "style" in entry:
             style = entry["style"]
@@ -387,10 +389,14 @@ def _parse_buttons(buttons: dict[str, Any]) -> list[PackItem]:
             label = unglass_text(data["text"])
             data["text"] = glass_text(label) if data["style"] == GLASS_STYLE else label
         item.data = data
-        item.incoming = data.get("text")
+        item.incoming = _labels_summary(data.get("text"), data.get("text_en"))
         if item.errors:
             item.status = STATUS_INVALID
     return items
+
+
+def _labels_summary(text: str | None, text_en: str | None) -> str | None:
+    return "\n".join(label for label in (text, text_en) if label) or None
 
 
 def _parse_layout(layout: dict[str, Any]) -> PackItem:
@@ -536,6 +542,8 @@ async def build_pack(
         if row is not None and button_customized(row):
             if row.button_text:
                 entry["text"] = row.button_text
+            if row.button_text_en:
+                entry["text_en"] = row.button_text_en
             if row.button_style is not None:
                 entry["style"] = row.button_style or "none"
             if include_icons and row.button_icon:
@@ -579,13 +587,20 @@ def pack_to_json(pack: dict[str, Any]) -> str:
 def _button_snapshot(row: KeyboardButton | None) -> dict[str, Any] | None:
     if row is None:
         return None
-    return {"button_text": row.button_text, "button_style": row.button_style, "button_icon": row.button_icon}
+    return {
+        "button_text": row.button_text,
+        "button_text_en": row.button_text_en,
+        "button_style": row.button_style,
+        "button_icon": row.button_icon,
+    }
 
 
 def _button_matches(row: KeyboardButton | None, data: dict[str, Any]) -> bool:
     if row is None:
         return False
     if "text" in data and row.button_text != data["text"]:
+        return False
+    if "text_en" in data and row.button_text_en != data["text_en"]:
         return False
     if "style" in data and row.button_style != ("" if data["style"] == "none" else data["style"]):
         return False
@@ -609,8 +624,9 @@ async def preview(raw: Any) -> ParsedPack:
                 item.status = STATUS_SAME if row.value == item.data["value"] else STATUS_CHANGED
         elif item.kind == KIND_BUTTON:
             row = buttons.get(item.key)
-            item.current = (row.button_text if row and row.button_text else None) or KEYBOARD_BUTTON_DEFAULTS.get(
-                item.key
+            item.current = _labels_summary(
+                (row.button_text if row else None) or KEYBOARD_BUTTON_DEFAULTS.get(item.key),
+                row.button_text_en if row else None,
             )
             if item.status in (STATUS_INVALID, STATUS_UNKNOWN):
                 continue
@@ -705,7 +721,7 @@ async def apply(
                 if key in pack_buttons or not button_customized(row):
                     continue
                 backup["buttons"].append({"key": key, "row": _button_snapshot(row)})
-                row.button_text, row.button_style, row.button_icon = "", None, None
+                row.button_text, row.button_text_en, row.button_style, row.button_icon = "", None, None, None
                 reset += 1
 
         for item in text_items:
@@ -736,6 +752,8 @@ async def apply(
             row = ensure_button(item.key)
             if "text" in item.data:
                 row.button_text = item.data["text"]
+            if "text_en" in item.data:
+                row.button_text_en = item.data["text_en"]
             if "style" in item.data:
                 row.button_style = "" if item.data["style"] == "none" else item.data["style"]
             if "icon" in item.data:
@@ -858,6 +876,8 @@ async def undo_last_import() -> int | None:
             row, old = button_rows.get(entry["key"]), entry.get("row")
             if row is not None and old is not None:
                 row.button_text = old["button_text"]
+                # Backups made before English labels existed do not have this field.
+                row.button_text_en = old.get("button_text_en")
                 row.button_style = old["button_style"]
                 row.button_icon = old["button_icon"]
         layout = backup.get("layout")
@@ -892,7 +912,7 @@ def pack_from_items(parsed: ParsedPack, *, name: str | None = None) -> dict[str,
         if item.kind == KIND_TEXT and item.lang:
             texts.setdefault(item.key, {})[item.lang] = {"value": item.data["value"]}
         elif item.kind == KIND_BUTTON:
-            entry = {name_: item.data[name_] for name_ in ("text", "style") if name_ in item.data}
+            entry = {name_: item.data[name_] for name_ in ("text", "text_en", "style") if name_ in item.data}
             if "icon" in item.data:
                 entry["icon"] = str(item.data["icon"])
             buttons[item.key] = entry

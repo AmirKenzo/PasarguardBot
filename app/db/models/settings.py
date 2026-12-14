@@ -28,6 +28,8 @@ DEFAULT_CORE_SETTINGS: dict[str, Any] = {
     "start_reaction_emoji": "🔥",
     "start_effect_id": 5046509860389126442,
     "games_mode": True,
+    # Lets users pick the bot's language: new ones are asked on their first message.
+    "language_choice_mode": False,
     "backup_interval_hours": 24,
     "api_key_login_mode": "none",
     "pwa_app_name": "PasarguardBot WebApp",

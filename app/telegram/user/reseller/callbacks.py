@@ -52,6 +52,7 @@ from app.services.reseller.addons import ADDON_LOCK, ADDON_MAX_QUANTITY, buy_add
 from app.services.reseller.plan_rules import ADDON_DAYS, ADDON_USERS, ADDON_VOLUME, addon_price
 from app.services.reseller.purchase import buy_reseller_open, reseller_sale_open
 from app.services.reseller.usage_cap import parse_usage_cap_gb, set_reseller_usage_cap, usage_cap_menu_text
+from app.services.users.language import get_user_language
 from app.telegram.keyboards import reseller as rs_buttons
 from app.telegram.keyboards.home import bhome_buttons
 from app.telegram.shared.reseller_plan_guides import (
@@ -75,7 +76,6 @@ from app.telegram.state.lock import acquire_user_lock, release_user_lock
 from app.telegram.user.reseller.bot_reseller import my_rows as bot_reseller_my_rows
 from app.telegram.user.reseller.helpers import (
     _complete_reseller_purchase,
-    _user_lang,
     apply_discount_amount,
     build_reseller_account_detail_text,
     build_reseller_confirm_text,
@@ -424,7 +424,7 @@ async def reseller_buy_callback(event: events.CallbackQuery.Event):
     if data == "ResellerBuy_cancel":
         await _clear_reseller_discount(user_id)
         await clear_user(user_id)
-        lang = await _user_lang(user_id)
+        lang = await get_user_language(user_id)
         txt = await fetch_welcome_text(lang)
         await set_step(user_id, "home")
         await event.delete()

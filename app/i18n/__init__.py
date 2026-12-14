@@ -9,6 +9,9 @@ Catalogs are grouped by namespace (``bot_texts``, ``buttons``, ...). A key is ad
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import cache
 from pathlib import Path
 
@@ -19,6 +22,29 @@ logger = get_logger(__name__)
 LOCALES_DIR = Path(__file__).resolve().parent / "locales"
 DEFAULT_LANGUAGE = "fa"
 SUPPORTED_LANGUAGES: tuple[str, ...] = ("fa", "en")
+
+
+# Language of the user being answered. The Telegram middleware sets it for every update; code that
+# writes to somebody else (jobs, webhooks, admin actions) wraps the message in ``use_language``.
+_current_language: ContextVar[str] = ContextVar("bot_language", default=DEFAULT_LANGUAGE)
+
+
+def current_language() -> str:
+    return _current_language.get()
+
+
+def set_current_language(lang: str | None) -> None:
+    _current_language.set(normalize_language(lang))
+
+
+@contextmanager
+def use_language(lang: str | None) -> Iterator[None]:
+    """Answer in ``lang`` inside the block, whatever the surrounding update uses."""
+    token = _current_language.set(normalize_language(lang))
+    try:
+        yield
+    finally:
+        _current_language.reset(token)
 
 
 def normalize_language(lang: str | None) -> str:
@@ -58,6 +84,12 @@ def lookup(key: str, lang: str | None = None) -> str | None:
     return None
 
 
+def translation(key: str, lang: str | None) -> str | None:
+    """The entry of ``key`` in exactly this language, without falling back to the default one."""
+    ns, _, name = key.partition(".")
+    return _catalog(normalize_language(lang)).get(ns, {}).get(name)
+
+
 def t(key: str, lang: str | None = None, **placeholders: object) -> str:
     """Translate ``key``; ``{name}`` placeholders are replaced only when passed, others stay as-is."""
     text = lookup(key, lang)
@@ -72,8 +104,12 @@ def t(key: str, lang: str | None = None, **placeholders: object) -> str:
 __all__ = [
     "DEFAULT_LANGUAGE",
     "SUPPORTED_LANGUAGES",
+    "current_language",
     "lookup",
     "namespace",
     "normalize_language",
+    "set_current_language",
     "t",
+    "translation",
+    "use_language",
 ]

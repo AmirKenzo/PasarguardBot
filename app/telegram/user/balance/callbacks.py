@@ -301,7 +301,6 @@ async def manual_card_send_photo_callback(event: events.CallbackQuery.Event):
     receipt_request_text = await get_bot_text(
         key="manual_card_receipt_request",
         default=texts.MANUAL_CARD_RECEIPT_REQUEST_DEFAULT,
-        lang="fa",
     )
     await event.edit(
         receipt_request_text.format(**ph),

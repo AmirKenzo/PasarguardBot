@@ -16,6 +16,7 @@ from app.services.billing.renewal import (
     require_panel_userid,
 )
 from app.services.panels.api_client import PasarguardAPI
+from app.services.users.language import get_user_language
 from app.telegram.shared.utils.logging import send_log_message
 from app.telegram.state import clear_user
 from app.utils.formatting.conversions import convert_storage
@@ -108,7 +109,7 @@ async def create_vpn_renew_for_user(
     success_text_template = await get_bot_text(
         key="renewal_success_text",
         default=RENEWAL_SUCCESS_DEFAULT,
-        lang="fa",
+        lang=await get_user_language(user_id),
     )
     expiration_date_text = f"{plan.duration} روز دیگر"
     txt = (

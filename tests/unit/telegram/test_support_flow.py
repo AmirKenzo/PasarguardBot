@@ -184,12 +184,12 @@ async def test_text_is_accepted_only_inside_the_support_flow(monkeypatch):
 
         return _get_step
 
-    async def _button_text(key, default):
-        return default
+    async def _button_labels(key, default):
+        return {default}
 
     event = SimpleNamespace(sender_id=1, message=SimpleNamespace(text="سلام، مشکلی دارم"))
 
-    monkeypatch.setattr(user_support, "get_button_text", _button_text)
+    monkeypatch.setattr(user_support, "get_button_labels", _button_labels)
 
     monkeypatch.setattr(user_support, "get_step", _step("support"))
     assert await user_support.is_support_message(event) is True
@@ -212,11 +212,11 @@ async def test_menu_labels_are_not_taken_as_support_text(monkeypatch):
 
         return _get_step
 
-    async def _button_text(key, default):
-        return default
+    async def _button_labels(key, default):
+        return {default}
 
     monkeypatch.setattr(user_support, "get_step", _step("support_pick"))
-    monkeypatch.setattr(user_support, "get_button_text", _button_text)
+    monkeypatch.setattr(user_support, "get_button_labels", _button_labels)
 
     for text in ("🔑 سرویس های من", "☎️ پشتیبانی", "/start", "☎️ هر چیزی"):
         event = SimpleNamespace(sender_id=1, message=SimpleNamespace(text=text))
@@ -597,10 +597,10 @@ async def test_pending_screen_text_is_explained_not_filed(monkeypatch):
 
         return _get_step
 
-    async def _button_text(key, default):
-        return default
+    async def _button_labels(key, default):
+        return {default}
 
-    monkeypatch.setattr(user_support, "get_button_text", _button_text)
+    monkeypatch.setattr(user_support, "get_button_labels", _button_labels)
     event = SimpleNamespace(sender_id=1, message=SimpleNamespace(text="سلام، مشکل دارم"))
 
     monkeypatch.setattr(user_support, "get_step", _step("support_status"))
