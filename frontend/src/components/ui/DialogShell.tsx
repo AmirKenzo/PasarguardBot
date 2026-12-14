@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AnimatePresence, m } from "framer-motion";
+import { AnimatePresence, m, useDragControls } from "framer-motion";
 import { X } from "lucide-react";
 import { useDialogLayer } from "../../hooks/useDialogLayer";
 
@@ -7,6 +7,9 @@ const SPRING_CENTER = { type: "spring", stiffness: 380, damping: 30 } as const;
 const SPRING_BOTTOM = { type: "spring", stiffness: 340, damping: 34 } as const;
 const SPRING_RESPONSIVE = { type: "spring", stiffness: 380, damping: 32 } as const;
 const DRAG_DISMISS_OFFSET = 120;
+
+/** Mark an element inside a bottom dialog with this attribute to make it the drag-to-dismiss handle. */
+export const DRAG_HANDLE_ATTR = "data-dialog-drag-handle";
 
 export type DialogPlacement = "center" | "bottom" | "responsive";
 
@@ -28,6 +31,7 @@ export function DialogShell({
   children,
 }: DialogShellProps) {
   useDialogLayer(open, onClose);
+  const dragControls = useDragControls();
 
   if (placement === "responsive") {
     if (!open) return null;
@@ -77,7 +81,13 @@ export function DialogShell({
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={SPRING_BOTTOM}
+              // Drag only starts from the handle so touches on the content scroll it natively.
               drag="y"
+              dragListener={false}
+              dragControls={dragControls}
+              onPointerDown={(event) => {
+                if (event.target instanceof Element && event.target.closest(`[${DRAG_HANDLE_ATTR}]`)) dragControls.start(event);
+              }}
               dragConstraints={{ top: 0, bottom: 0 }}
               dragElastic={{ top: 0, bottom: 0.4 }}
               onDragEnd={(_, info) => {
