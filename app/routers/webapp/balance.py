@@ -51,7 +51,7 @@ from app.services.payments.tonpays_config import (
 )
 from app.services.pricing.crypto_amounts import crypto_amount_picker
 from app.services.send_queue import enqueue
-from app.telegram.admin.settings_payment.texts import is_auto_card_visible
+from app.telegram.admin.settings_payment.texts import is_auto_card_visible, is_manual_card_visible
 from app.telegram.state import set_step
 from app.telegram.user.balance import states
 from app.telegram.user.balance.keyboards import transaction_review_buttons
@@ -97,9 +97,11 @@ async def get_balance_methods(request: BalanceMethodsRequest) -> BalanceMethodsR
             return BalanceMethodsResponse(ok=False, error="تنظیمات یافت نشد")
         user = await UserCRUD().read_user(user_id)
         phone_verify_required = _phone_verify_required(settings, user)
+        manual_card_visible = is_manual_card_visible(settings, user)
+        auto_card_visible = is_auto_card_visible(settings, user)
         card_number = None
         card_name = None
-        if settings.pay_mode and not phone_verify_required:
+        if manual_card_visible and not phone_verify_required:
             cards = await ManualCardManager().get_all_cards()
             if settings.manual_card_random_mode and cards:
                 card = random.choice(cards)
@@ -112,10 +114,10 @@ async def get_balance_methods(request: BalanceMethodsRequest) -> BalanceMethodsR
                     card_name = getattr(active, "name", None)
         return BalanceMethodsResponse(
             ok=True,
-            pay_mode=bool(settings.pay_mode),
+            pay_mode=manual_card_visible,
             arz_mode=bool(settings.arz_mode),
             cart_sta=bool(getattr(settings, "cart_sta", False)),
-            auto_cart=is_auto_card_visible(settings, user),
+            auto_cart=auto_card_visible,
             manual_deposit_min=int(settings.manual_deposit_min or 0),
             manual_deposit_max=int(settings.manual_deposit_max or 0),
             auto_deposit_min=int(getattr(settings, "auto_deposit_min", 0) or 0),
@@ -124,8 +126,8 @@ async def get_balance_methods(request: BalanceMethodsRequest) -> BalanceMethodsR
             crypto_deposit_max=int(settings.crypto_deposit_max or 0),
             card_number=card_number,
             card_name=card_name,
-            auto_card_number=getattr(settings, "cart_num", None),
-            auto_card_name=getattr(settings, "cart_name", None),
+            auto_card_number=getattr(settings, "cart_num", None) if auto_card_visible else None,
+            auto_card_name=getattr(settings, "cart_name", None) if auto_card_visible else None,
             manual_bonus_percent=int(getattr(settings, "manual_bonus_percent", 0) or 0),
             crypto_bonus_percent=int(getattr(settings, "crypto_bonus_percent", 0) or 0),
             auto_bonus_percent=int(getattr(settings, "auto_bonus_percent", 0) or 0)
@@ -192,9 +194,9 @@ async def deposit_manual(request: BalanceDepositManualRequest) -> BalanceDeposit
             session_token=request.session_token,
         )
         settings = await SettingsManager().get_settings()
-        if not settings or not settings.pay_mode:
-            return BalanceDepositManualResponse(ok=False, error="پرداخت کارت به کارت غیرفعال است")
         user = await UserCRUD().read_user(user_id)
+        if not is_manual_card_visible(settings, user):
+            return BalanceDepositManualResponse(ok=False, error="پرداخت کارت به کارت غیرفعال است")
         if _phone_verify_required(settings, user):
             return BalanceDepositManualResponse(ok=False, error="ابتدا باید شماره تلفن خود را تایید کنید.")
         amount = request.amount
