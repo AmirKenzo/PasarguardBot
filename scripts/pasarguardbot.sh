@@ -8,7 +8,7 @@
 set -euo pipefail
 
 # ── Paths & constants ──────────────────────────────────────────────────────────
-readonly SCRIPT_VERSION="1.3.2"
+readonly SCRIPT_VERSION="1.3.3"
 readonly CONFIG_DIR="/opt/pasarguardbot"
 readonly COMPOSE_FILE="${CONFIG_DIR}/docker-compose.yml"
 readonly ENV_FILE="${CONFIG_DIR}/.env"
@@ -2694,8 +2694,20 @@ run_update_for_branch() {
         docker) action_update_docker "$branch" ;;
         *) die "Unknown install mode. Reinstall or set ${INSTALL_MODE_FILE}." ;;
     esac
+    refresh_autossl_if_used
     show_live_logs_after
     pause
+}
+
+# When the bot serves HTTPS and AutoSSL is installed, update AutoSSL and make
+# sure its renewal timer exists, so certificates renew with no manual step.
+refresh_autossl_if_used() {
+    command -v autossl &>/dev/null || return 0
+    [[ -n "$(get_env_value SSL_CERTFILE "$ENV_FILE" 2>/dev/null)" ]] || return 0
+    info "Updating AutoSSL and its auto-renewal timer..."
+    autossl update >/dev/null 2>&1 || warn "AutoSSL update failed — run: autossl update"
+    autossl schedule >/dev/null 2>&1 || warn "AutoSSL auto-renewal setup failed — run: autossl schedule"
+    return 0
 }
 
 action_update() {
@@ -2985,6 +2997,8 @@ action_ssl() {
     fi
 
     if command -v autossl &>/dev/null; then
+        # Older AutoSSL builds lack auto-renewal and copy renewed certs to the wrong folder.
+        autossl update || warn "AutoSSL update failed — continuing with the installed version."
         autossl issue || true
     else
         warn "AutoSSL command still not found after install. Run it manually with:"
