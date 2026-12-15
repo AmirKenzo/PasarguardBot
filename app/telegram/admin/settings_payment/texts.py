@@ -143,7 +143,7 @@ def is_auto_card_visible(settings, user) -> bool:
     if not settings or not settings.auto_cart:
         return False
     if auto_card_visibility_mode(settings) == MANUAL_CARD_VISIBILITY_SAFE_MODE:
-        return user is not None and bool(getattr(user, "safe", False))
+        return user is not None and getattr(user, "safe_mode", None) is True
     return True
 
 
