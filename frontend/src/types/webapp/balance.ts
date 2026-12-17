@@ -25,6 +25,8 @@ export interface BalanceMethodsResponse {
   auto_deposit_max: number;
   crypto_deposit_min: number;
   crypto_deposit_max: number;
+  /** Coins with a registered wallet, in the bot's menu order; empty when crypto is off. */
+  crypto_currencies: CryptoCurrency[];
   card_number?: string | null;
   card_name?: string | null;
   auto_card_number?: string | null;

@@ -251,7 +251,16 @@
     "amountPlaceholder": "مثال: 50000",
     "createInvoice": "ایجاد فاکتور",
     "amountRangeError": "مبلغ بین {{min}} تا {{max}} تومان وارد کنید.",
-    "genericError": "خطا"
+    "genericError": "خطا",
+    "noWallet": "هیچ کیف پول ارزی ثبت نشده است.",
+    "currency": {
+      "trx": "TRX",
+      "usdt": "USDT (TRC20)",
+      "usdt-ton": "USDT (TON)",
+      "usdt-bep20": "USDT (BEP20)",
+      "ton": "TON",
+      "pol": "POL"
+    }
   },
   "manualDeposit": {
     "title": "کارت به کارت",
