@@ -1,5 +1,5 @@
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from pasarguard import ConfigFormat
 
@@ -88,13 +88,29 @@ def safe_display_text(value: Any) -> str:
     return text.encode("utf-8", "surrogatepass").decode("utf-8", errors="replace")
 
 
+def telegram_proxy_open_url(link: str) -> str | None:
+    """t.me form of a Telegram proxy link (adds it in one tap); None for any other link."""
+    text = link.strip()
+    if text.lower().startswith(("tg://proxy?", "tg://socks?")):
+        return "https://t.me/" + text[len("tg://") :]
+    if text.lower().startswith(("tg://webproxy?", "https://t.me/proxy?", "https://t.me/socks?")):
+        return text
+    return None
+
+
 def config_link_display_name(link: str, index: int) -> str:
     try:
         if "#" in link:
-            raw = link.rsplit("#", 1)[-1]
-            name = unquote(raw, errors="replace").strip()
+            name = unquote(link.rsplit("#", 1)[-1], errors="replace").strip()
             if name:
                 return safe_display_text(name)
+        if telegram_proxy_open_url(link):
+            # Telegram proxy links carry no remark; label them by server instead of "Config N".
+            query = parse_qs(urlsplit(link).query)
+            server = (query.get("server") or [""])[0]
+            port = (query.get("port") or [""])[0]
+            target = f"{server}:{port}" if server and port else server
+            return safe_display_text(f"Telegram Proxy ({target})" if target else "Telegram Proxy")
     except Exception:
         pass
     return f"Config {index + 1}"

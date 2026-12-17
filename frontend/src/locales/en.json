@@ -482,7 +482,8 @@
     "hint": "Tap any config to copy its link",
     "noLinks": "No links found",
     "copied": "Copied ✓",
-    "clickToCopy": "Tap to copy link"
+    "clickToCopy": "Tap to copy link",
+    "tapToAddProxy": "Tap to add proxy to Telegram"
   },
   "clients": {
     "title": "Subscription Clients",
