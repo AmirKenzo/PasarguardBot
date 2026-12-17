@@ -1,3 +1,6 @@
+import base64
+import binascii
+import json
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -116,7 +119,27 @@ def config_link_display_name(link: str, index: int) -> str:
     return f"Config {index + 1}"
 
 
-async def fetch_user_config_links(panel, panel_userid: int | None) -> list[str]:
+def drop_placeholder_links(links: list[str]) -> list[str]:
+    """Drop panel notice links (days left, usage, version) that point at a dummy local address.
+
+    The list is kept as is when nothing else would remain, so an expired user still sees the notice.
+    """
+
+    def host(link: str) -> str:
+        try:
+            if link.lower().startswith("vmess://"):
+                raw = link[len("vmess://") :].split("#", 1)[0]
+                data = json.loads(base64.b64decode(raw + "=" * (-len(raw) % 4)))
+                return str(data.get("add") or "") if isinstance(data, dict) else ""
+            return urlsplit(link).hostname or ""
+        except ValueError, binascii.Error:
+            return ""
+
+    real_links = [link for link in links if host(link).strip("[]") not in {"0.0.0.0", "127.0.0.1", "::", "::1"}]
+    return real_links or links
+
+
+async def fetch_user_config_links(panel, panel_userid: int | None, *, hide_placeholders: bool = False) -> list[str]:
     if panel_userid is None:
         return []
 
@@ -130,7 +153,8 @@ async def fetch_user_config_links(panel, panel_userid: int | None) -> list[str]:
         logger.warning("Could not fetch config links for panel=%s user=%s: %s", panel.code, panel_userid, exc)
         return []
 
-    return normalize_config_links_response(response)
+    links = normalize_config_links_response(response)
+    return drop_placeholder_links(links) if hide_placeholders else links
 
 
 async def fetch_service_config_links(service: Any, panel: Any) -> list[str]:
@@ -159,13 +183,13 @@ async def fetch_service_config_links(service: Any, panel: Any) -> list[str]:
     if panel_userid is None:
         raise ValueError("آیدی کاربر پنل یافت نشد. لطفاً سینک کاربران پنل را انجام دهید.")
 
-    links = await fetch_user_config_links(panel, panel_userid)
+    links = await fetch_user_config_links(panel, panel_userid, hide_placeholders=True)
     if links:
         return [safe_display_text(link) for link in links if safe_display_text(link)]
 
     try:
         user = await api.get_user_by_id(user_id=panel_userid, token=panel.cookie)
-        raw_links = getattr(user, "links", None) if user else None
+        raw_links = drop_placeholder_links(list(getattr(user, "links", None) or [])) if user else []
         if raw_links:
             return [safe_display_text(link) for link in raw_links if safe_display_text(link)]
     except Exception as exc:

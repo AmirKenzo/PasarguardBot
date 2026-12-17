@@ -813,7 +813,9 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                     await event.answer("❌ پنل یافت نشد!", alert=True)
                     return
 
-                links = await fetch_user_config_links(info_panel, require_panel_userid(serv_msg))
+                links = await fetch_user_config_links(
+                    info_panel, require_panel_userid(serv_msg), hide_placeholders=True
+                )
 
                 if 0 <= index < len(links):
                     page = index // SUB_LINKS_PAGE_LIMIT + 1
@@ -840,7 +842,7 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
 
             await event.answer("⏳ در حال دریافت لینک‌های کانفیگ...")
 
-            links = await fetch_user_config_links(info_panel, require_panel_userid(serv_msg))
+            links = await fetch_user_config_links(info_panel, require_panel_userid(serv_msg), hide_placeholders=True)
 
             if not links:
                 await event.respond("❌ هیچ لینکی برای این سرویس پیدا نشد.")

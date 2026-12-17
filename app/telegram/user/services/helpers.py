@@ -503,7 +503,7 @@ async def display_subscription_links(
             await event.answer("❌ پنل یافت نشد!", alert=True)
             return
 
-        links = await fetch_user_config_links(info_panel, require_panel_userid(serv_msg))
+        links = await fetch_user_config_links(info_panel, require_panel_userid(serv_msg), hide_placeholders=True)
 
         if not links:
             await event.edit("❌ هیچ لینکی برای این سرویس پیدا نشد.")

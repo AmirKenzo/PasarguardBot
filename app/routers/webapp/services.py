@@ -216,7 +216,7 @@ async def _build_service_detail(service: Any, panel: Any) -> dict[str, Any]:
         try:
             single_links = await fetch_service_config_links(service, panel)
         except ValueError:
-            single_links = await fetch_user_config_links(panel, getattr(user, "id", None))
+            single_links = await fetch_user_config_links(panel, getattr(user, "id", None), hide_placeholders=True)
 
         return {
             "code": str(service.code),
