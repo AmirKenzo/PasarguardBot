@@ -43,6 +43,7 @@ from app.models.webapp import (
 )
 from app.routers.webapp.auth import authenticate_user
 from app.routers.webapp.errors import internal_error
+from app.services.log_language import CAPTION_LIMIT, LogText, join_log, lt, render_log_text
 from app.services.payments.ir_gateways import config as ir_gateway_config
 from app.services.payments.tonpays_config import (
     deposit_limits as tonpays_limits,
@@ -327,18 +328,26 @@ async def _log_duplicate_receipt(user_id: int, amount: int, content: bytes, file
     if not target:
         return
     user_record = await UserCRUD().read_user(user_id)
-    lines = [f"{DUPLICATE_RECEIPT_LOG_HEADER}👤 **شناسه کاربر:** `{user_id}` {WEBAPP_RECEIPT_TAG}"]
+    lines: list[LogText | str] = [
+        DUPLICATE_RECEIPT_LOG_HEADER
+        + lt(
+            f"👤 **شناسه کاربر:** `{user_id}` {WEBAPP_RECEIPT_TAG}",
+            f"👤 **User ID:** `{user_id}` {WEBAPP_RECEIPT_TAG}",
+        )
+    ]
     if user_record and getattr(user_record, "number", None):
-        lines.append(f"🔢 **شماره تلفن:** {user_record.number}")
-    lines.append(f"🛡️ **مبلغ وارد شده** `{int(amount):,}` تومان")
-    lines.append("❌ **وضعیت:** رسید تکراری (hash قبلاً ثبت شده)")
+        lines.append(lt(f"🔢 **شماره تلفن:** {user_record.number}", f"🔢 **Phone:** {user_record.number}"))
+    lines.append(lt(f"🛡️ **مبلغ وارد شده** `{int(amount):,}` تومان", f"🛡️ **Amount entered** `{int(amount):,}` toman"))
+    lines.append(
+        lt("❌ **وضعیت:** رسید تکراری (hash قبلاً ثبت شده)", "❌ **Status:** duplicate receipt (hash already on file)")
+    )
     photo_buf = BytesIO(content)
     photo_buf.name = filename or "receipt.jpg"
     try:
         await Kenzo.send_file(
             target["chat_id"],
             photo_buf,
-            caption="\n".join(lines),
+            caption=await render_log_text(join_log(lines, "\n"), CAPTION_LIMIT),
             force_document=False,
             reply_to=target.get("topic_id"),
         )
@@ -414,17 +423,25 @@ async def deposit_manual_receipt(
             auto_approve_at=getattr(tx, "auto_approve_at", None),
             successful_count=successful_count,
         )
-        user_info = f"👤 **شناسه کاربر:** `{user_id}`"
+        user_info = lt(f"👤 **شناسه کاربر:** `{user_id}`", f"👤 **User ID:** `{user_id}`")
         if user_record:
             if getattr(user_record, "number", None):
-                user_info += f"\n🔢 **شماره تلفن:** {user_record.number}"
-            user_info += f"\n💰 **موجودی:** `{int(getattr(user_record, 'amount', 0) or 0):,}` تومان"
-        user_info += f"\n🛡️ **مبلغ واریزی:** `{amount:,}` تومان"
-        user_info += f"\n{auto_status}"
+                user_info += lt(f"\n🔢 **شماره تلفن:** {user_record.number}", f"\n🔢 **Phone:** {user_record.number}")
+            wallet_balance = int(getattr(user_record, "amount", 0) or 0)
+            user_info += lt(
+                f"\n💰 **موجودی:** `{wallet_balance:,}` تومان", f"\n💰 **Balance:** `{wallet_balance:,}` toman"
+            )
+        user_info += lt(f"\n🛡️ **مبلغ واریزی:** `{amount:,}` تومان", f"\n🛡️ **Amount paid:** `{amount:,}` toman")
+        user_info += "\n" + auto_status
         if duplicate_check_failed:
-            user_info += f"\n{DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE}"
-        user_info += f"\n📊 **دستی:** تایید `{manual_approved}` | رد `{manual_rejected}`"
-        log_message = f"💳 #کارت_به_کارت {WEBAPP_RECEIPT_TAG}\n{user_info}"
+            user_info += "\n" + DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE
+        user_info += lt(
+            f"\n📊 **دستی:** تایید `{manual_approved}` | رد `{manual_rejected}`",
+            f"\n📊 **Manual:** approved `{manual_approved}` | rejected `{manual_rejected}`",
+        )
+        log_message = (
+            lt(f"💳 #کارت_به_کارت {WEBAPP_RECEIPT_TAG}\n", f"💳 #card_to_card {WEBAPP_RECEIPT_TAG}\n") + user_info
+        )
         buttons = transaction_review_buttons(tx.id)
         target = await LogChannelManager().get_log_channel_destination(LogType.MANUAL_CARD.value)
         if target:
@@ -434,7 +451,7 @@ async def deposit_manual_receipt(
             message = await Kenzo.send_file(
                 chat_id,
                 photo_buf,
-                caption=log_message,
+                caption=await render_log_text(log_message, CAPTION_LIMIT),
                 buttons=buttons,
                 force_document=False,
                 reply_to=topic_id,
@@ -507,12 +524,17 @@ async def deposit_crypto(request: BalanceDepositCryptoRequest) -> BalanceDeposit
         amount_crypto = saved["record"]["amount"]
 
         await enqueue(
-            message=(
+            message=lt(
                 f"#فاکتور_جدید_{currency.upper()} (وب‌اپ)\n"
                 f"👤 شناسه کاربر: `{user_id}`\n"
                 f"💡 شماره فاکتور: `{order_id}`\n"
                 f"💵 مبلغ فاکتور: `{amount:,}` تومان\n"
-                f"💰 مقدار {currency.upper()}: `{amount_crypto}`"
+                f"💰 مقدار {currency.upper()}: `{amount_crypto}`",
+                f"#new_invoice_{currency.upper()} (web app)\n"
+                f"👤 User ID: `{user_id}`\n"
+                f"💡 Invoice no.: `{order_id}`\n"
+                f"💵 Invoice amount: `{amount:,}` toman\n"
+                f"💰 Amount of {currency.upper()}: `{amount_crypto}`",
             ),
             log_type=LogType.CRYPTO,
         )

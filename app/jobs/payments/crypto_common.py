@@ -26,6 +26,7 @@ from app.services.billing.direct_pay_fulfillment import (
     try_fulfill_after_crypto_credit,
 )
 from app.services.billing.payment_bonus import calculate_payment_bonus
+from app.services.log_language import LogText
 from app.telegram.shared.utils.logging import send_log_message
 
 logger = get_logger(__name__)
@@ -37,6 +38,7 @@ TX_TIME_TOLERANCE_SECONDS = 2 * 60
 _MS_THRESHOLD = 10_000_000_000
 
 TextRenderer = Callable[[Any, int, int, Any], str]
+LogRenderer = Callable[[Any, int, int, Any], LogText]
 
 
 def amount_matches(payment_amount, received: Decimal | float) -> bool:
@@ -136,7 +138,7 @@ async def _credit_and_notify(
     name: str,
     log: logging.Logger,
     user_text: TextRenderer,
-    log_text: TextRenderer,
+    log_text: LogRenderer,
 ) -> None:
     """Credit the invoice once, then notify the user (unless direct-pay took over) and the log channel."""
     bonus = await calculate_payment_bonus(
@@ -167,7 +169,7 @@ async def _expire_and_notify(
     payment,
     *,
     user_text: Callable[[], str],
-    log_text: Callable[[], str],
+    log_text: Callable[[], LogText],
     on_failure: Callable[[Exception], None],
 ) -> None:
     if not await CryptoPaymentsCRUD().expire_payment(payment.order_id):
@@ -219,6 +221,55 @@ def _credit_user_text(payment, new_amount, *, bonus_lines: list[str], asset_line
     )
 
 
+# The crypto log texts below are assembled from fixed labels (and coin names), never from user
+# input, so their English is made by swapping those labels, longest first.
+_CRYPTO_LOG_EN: tuple[tuple[str, str], ...] = tuple(
+    sorted(
+        (
+            ("#فاکتور_ارزی", "#crypto_invoice"),
+            ("#فاکتور_منقضی", "#invoice_expired"),
+            ("✅ فاکتور ارزی کاربر با موفقیت پرداخت شد", "✅ User's crypto invoice paid"),
+            ("🔗 جزئیات تراکنش بلاکچین:", "🔗 Blockchain transaction:"),
+            ("شناسه کاربری", "User ID"),
+            ("شناسه کاربر", "User ID"),
+            ("پروفایل کاربر", "User profile"),
+            ("شماره فاکتور", "Invoice no."),
+            ("مبلغ فاکتور", "Invoice amount"),
+            ("موجودی جدید کاربر", "User's new balance"),
+            ("هش تراکنش", "Tx hash"),
+            ("از آدرس", "From"),
+            ("به آدرس", "To"),
+            ("زمان تراکنش", "Tx time"),
+            ("شماره بلاک", "Block"),
+            ("بلاک/LT", "Block/LT"),
+            ("وضعیت", "Status"),
+            ("در انتظار تایید", "pending"),
+            ("تایید شده", "confirmed"),
+            ("بونوس", "Bonus"),
+            ("مجموع", "Total"),
+            ("مقدار ", "Amount of "),
+            ("قیمت ", "Rate of "),
+            ("دلار", "USD"),
+            ("ترون", "TRX"),
+            ("شبکه", "Network"),
+            ("مشاهده در ", "View on "),
+            ("🔗 مشاهده:", "🔗 View:"),
+            ("لینک تراکنش", "transaction link"),
+            ("هزار تومان", "toman"),
+            ("تومان", "toman"),
+        ),
+        key=lambda pair: -len(pair[0]),
+    )
+)
+
+
+def _crypto_log(fa: str) -> LogText:
+    en = fa
+    for persian, english in _CRYPTO_LOG_EN:
+        en = en.replace(persian, english)
+    return LogText(fa, en)
+
+
 def _credit_log_text(
     payment,
     new_amount,
@@ -229,31 +280,33 @@ def _credit_log_text(
     tx_time: str,
     block_label: str,
     explorer_lines: list[str],
-) -> str:
-    return "\n".join(
-        [
-            "#فاکتور_ارزی",
-            "<b>✅ فاکتور ارزی کاربر با موفقیت پرداخت شد</b>",
-            "",
-            f"<b>👤 شناسه کاربری:</b> <code>{payment.user_id}</code> | "
-            f"<a href='tg://user?id={payment.user_id}'>پروفایل کاربر</a>",
-            f"<b>📋 شماره فاکتور:</b> <code>{payment.order_id}</code>",
-            f"<b>💵 مبلغ فاکتور:</b> <code>{int(payment.amount_irt):,}</code> تومان",
-            *bonus_lines,
-            *asset_lines,
-            f"<b>💳 موجودی جدید کاربر:</b> <code>{int(new_amount):,}</code> تومان",
-            "",
-            "<b>🔗 جزئیات تراکنش بلاکچین:</b>",
-            f"<b>📝 هش تراکنش:</b> <code>{tx_details.get('hash', 'N/A')}</code>",
-            f"<b>👤 از آدرس:</b> <code>{tx_details.get('from', 'N/A')}</code>",
-            f"<b>👥 به آدرس:</b> <code>{tx_details.get('to', 'N/A')}</code>",
-            f"<b>⏰ زمان تراکنش:</b> <code>{tx_time}</code>",
-            f"<b>📦 {block_label}:</b> <code>{tx_details.get('block', 'N/A')}</code>",
-            f"<b>✅ وضعیت:</b> {'تایید شده' if tx_details.get('confirmed', True) else 'در انتظار تایید'}",
-            *explorer_lines,
-            "",
-            f"<code>#{payment.arz}_{payment.order_id}</code>",
-        ]
+) -> LogText:
+    return _crypto_log(
+        "\n".join(
+            [
+                "#فاکتور_ارزی",
+                "<b>✅ فاکتور ارزی کاربر با موفقیت پرداخت شد</b>",
+                "",
+                f"<b>👤 شناسه کاربری:</b> <code>{payment.user_id}</code> | "
+                f"<a href='tg://user?id={payment.user_id}'>پروفایل کاربر</a>",
+                f"<b>📋 شماره فاکتور:</b> <code>{payment.order_id}</code>",
+                f"<b>💵 مبلغ فاکتور:</b> <code>{int(payment.amount_irt):,}</code> تومان",
+                *bonus_lines,
+                *asset_lines,
+                f"<b>💳 موجودی جدید کاربر:</b> <code>{int(new_amount):,}</code> تومان",
+                "",
+                "<b>🔗 جزئیات تراکنش بلاکچین:</b>",
+                f"<b>📝 هش تراکنش:</b> <code>{tx_details.get('hash', 'N/A')}</code>",
+                f"<b>👤 از آدرس:</b> <code>{tx_details.get('from', 'N/A')}</code>",
+                f"<b>👥 به آدرس:</b> <code>{tx_details.get('to', 'N/A')}</code>",
+                f"<b>⏰ زمان تراکنش:</b> <code>{tx_time}</code>",
+                f"<b>📦 {block_label}:</b> <code>{tx_details.get('block', 'N/A')}</code>",
+                f"<b>✅ وضعیت:</b> {'تایید شده' if tx_details.get('confirmed', True) else 'در انتظار تایید'}",
+                *explorer_lines,
+                "",
+                f"<code>#{payment.arz}_{payment.order_id}</code>",
+            ]
+        )
     )
 
 
@@ -267,8 +320,8 @@ def _expire_user_text(payment, asset_lines: list[str]) -> str:
     )
 
 
-def _expire_log_text(payment, asset_lines: list[str], tag: str) -> str:
-    return (
+def _expire_log_text(payment, asset_lines: list[str], tag: str) -> LogText:
+    return _crypto_log(
         "#فاکتور_منقضی\n"
         f"👤 شناسه کاربر: <code>{payment.user_id}</code> | "
         f"<a href='tg://user?id={payment.user_id}'>پروفایل کاربر</a>\n"
@@ -314,7 +367,7 @@ async def confirm_payment(payment, settings, tx_details: dict, *, unit: str, pri
             ],
         )
 
-    def log_text(paid, bonus, total_amount, new_amount) -> str:
+    def log_text(paid, bonus, total_amount, new_amount) -> LogText:
         explorer = tx_details.get("explorer_html") or ""
         return _credit_log_text(
             paid,
@@ -412,7 +465,7 @@ async def confirm_priced_payment(payment, settings, tx_details: dict, *, tx_hash
             ],
         )
 
-    def log_text(paid, bonus, total_amount, new_amount) -> str:
+    def log_text(paid, bonus, total_amount, new_amount) -> LogText:
         return _credit_log_text(
             paid,
             new_amount,

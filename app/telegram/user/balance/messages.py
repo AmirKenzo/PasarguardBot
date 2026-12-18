@@ -48,6 +48,7 @@ from app.services.billing.direct_pay_store import (
     link_crypto_order,
     link_transaction,
 )
+from app.services.log_language import LogText, lt
 from app.services.pricing.crypto_amounts import crypto_amount_picker
 from app.telegram.keyboards.balance import balance_flow_cancel_rows, create_inline_cartbcard
 from app.telegram.keyboards.common import is_keyboard_config_step
@@ -352,7 +353,7 @@ def _is_nav_command(msg: str) -> bool:
     )
 
 
-async def _build_user_info_log(user_id: int, reduser) -> str:
+async def _build_user_info_log(user_id: int, reduser) -> LogText:
     try:
         telegram_user = await Kenzo.get_entity(user_id)
         user_first_name = telegram_user.first_name or None
@@ -363,13 +364,16 @@ async def _build_user_info_log(user_id: int, reduser) -> str:
         user_last_name = None
         user_username = None
 
-    user_info_parts = [f"👤 **شناسه کاربر:** `{reduser.id}` | [پروفایل کاربر](tg://user?id={reduser.id})"]
+    user_info = lt(
+        f"👤 **شناسه کاربر:** `{reduser.id}` | [پروفایل کاربر](tg://user?id={reduser.id})",
+        f"👤 **User ID:** `{reduser.id}` | [User profile](tg://user?id={reduser.id})",
+    )
     if user_first_name or user_last_name:
         full_name = " ".join(filter(None, [user_first_name, user_last_name]))
-        user_info_parts.append(f"✏️ **نام:** {full_name}")
+        user_info += lt(f"\n✏️ **نام:** {full_name}", f"\n✏️ **Name:** {full_name}")
     if user_username:
-        user_info_parts.append(f"📱 **یوزرنیم:** @{user_username}")
-    return "\n".join(user_info_parts)
+        user_info += lt(f"\n📱 **یوزرنیم:** @{user_username}", f"\n📱 **Username:** @{user_username}")
+    return user_info
 
 
 async def menu_add_balance_filter(event):
@@ -544,14 +548,22 @@ async def mablagh_sharj_handler(event: Message):
                     user_info = await _build_user_info_log(event.sender_id, reduser)
 
                     log_message_dup = (
-                        f"{texts.DUPLICATE_RECEIPT_LOG_HEADER}"
-                        f"{user_info}\n"
-                        f"🔢 **شماره تلفن:** {reduser.number}\n"
-                        f"💰 **موجودی:** `{reduser.amount:,}` تومان\n"
-                        f"🛡️ **مبلغ وارد شده** `{int(mablagh):,}` تومان\n"
-                        f"📊 **دستی:** تایید `{manual_approved:,}` | رد `{manual_rejected:,}`\n"
-                        f"🤖 **خودکار:** تایید `{auto_approved:,}` | رد `{auto_rejected:,}`\n"
-                        f"❌ **وضعیت:** رسید تکراری (hash قبلاً ثبت شده)"
+                        texts.DUPLICATE_RECEIPT_LOG_HEADER
+                        + user_info
+                        + lt(
+                            f"\n🔢 **شماره تلفن:** {reduser.number}\n"
+                            f"💰 **موجودی:** `{reduser.amount:,}` تومان\n"
+                            f"🛡️ **مبلغ وارد شده** `{int(mablagh):,}` تومان\n"
+                            f"📊 **دستی:** تایید `{manual_approved:,}` | رد `{manual_rejected:,}`\n"
+                            f"🤖 **خودکار:** تایید `{auto_approved:,}` | رد `{auto_rejected:,}`\n"
+                            f"❌ **وضعیت:** رسید تکراری (hash قبلاً ثبت شده)",
+                            f"\n🔢 **Phone:** {reduser.number}\n"
+                            f"💰 **Balance:** `{reduser.amount:,}` toman\n"
+                            f"🛡️ **Amount entered** `{int(mablagh):,}` toman\n"
+                            f"📊 **Manual:** approved `{manual_approved:,}` | rejected `{manual_rejected:,}`\n"
+                            f"🤖 **Automatic:** approved `{auto_approved:,}` | rejected `{auto_rejected:,}`\n"
+                            f"❌ **Status:** duplicate receipt (hash already on file)",
+                        )
                     )
 
                     await send_log_message(
@@ -596,17 +608,26 @@ async def mablagh_sharj_handler(event: Message):
             successful_count=successful_count,
         )
         log_message = (
-            f"{texts.MANUAL_RECEIPT_LOG_HEADER}"
-            f"{user_info}\n"
-            f"🔢 **شماره تلفن:** {reduser.number}\n"
-            f"💰 **موجودی:** `{reduser.amount:,}` تومان\n"
-            f"🛡️ **مبلغ وارد شده** `{int(mablagh):,}` تومان\n"
-            f"{auto_status}\n"
-            f"📊 **دستی:** تایید `{manual_approved:,}` | رد `{manual_rejected:,}`\n"
-            f"🤖 **خودکار:** تایید `{auto_approved:,}` | رد `{auto_rejected:,}`\n"
+            texts.MANUAL_RECEIPT_LOG_HEADER
+            + user_info
+            + lt(
+                f"\n🔢 **شماره تلفن:** {reduser.number}\n"
+                f"💰 **موجودی:** `{reduser.amount:,}` تومان\n"
+                f"🛡️ **مبلغ وارد شده** `{int(mablagh):,}` تومان\n",
+                f"\n🔢 **Phone:** {reduser.number}\n"
+                f"💰 **Balance:** `{reduser.amount:,}` toman\n"
+                f"🛡️ **Amount entered** `{int(mablagh):,}` toman\n",
+            )
+            + auto_status
+            + lt(
+                f"\n📊 **دستی:** تایید `{manual_approved:,}` | رد `{manual_rejected:,}`\n"
+                f"🤖 **خودکار:** تایید `{auto_approved:,}` | رد `{auto_rejected:,}`\n",
+                f"\n📊 **Manual:** approved `{manual_approved:,}` | rejected `{manual_rejected:,}`\n"
+                f"🤖 **Automatic:** approved `{auto_approved:,}` | rejected `{auto_rejected:,}`\n",
+            )
         )
         if duplicate_check_failed:
-            log_message += f"{texts.DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE}\n"
+            log_message += texts.DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE + "\n"
 
         message = await send_log_message(
             log_type=LogType.MANUAL_CARD,
@@ -725,29 +746,52 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
         logo_path = "app/assets/tron.png"
         file_name = f"Tron_{order}.png"
         coin, network, coin_rate = "TRX", "TRC20", settings.arz_trx
-        log_text = (
-            "#فاکتور_جدید_ترون\n"
-            f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
-            f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
-            f"💡 شماره فاکتور: <code>{order}</code>\n"
-            f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
-            f"💰 مقدار ترون: <code>{crypto_amount}</code>\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان\n"
-            f"📊 قیمت ترون: <code>{settings.arz_trx:,}</code> تومان"
+        log_text = lt(
+            (
+                "#فاکتور_جدید_ترون\n"
+                f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
+                f"💡 شماره فاکتور: <code>{order}</code>\n"
+                f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
+                f"💰 مقدار ترون: <code>{crypto_amount}</code>\n"
+                f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان\n"
+                f"📊 قیمت ترون: <code>{settings.arz_trx:,}</code> تومان"
+            ),
+            (
+                "#new_invoice_TRX\n"
+                f"👤 User ID: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>User profile</a>\n"
+                f"💡 Invoice no.: <code>{order}</code>\n"
+                f"💵 Invoice amount: <code>{amount:,}</code> toman\n"
+                f"💰 TRX amount: <code>{crypto_amount}</code>\n"
+                f"📊 USD rate: <code>{settings.arz_usd:,}</code> toman\n"
+                f"📊 TRX rate: <code>{settings.arz_trx:,}</code> toman"
+            ),
         )
     elif arz_lower == "usdt":
         uri = f"tron:{wallet_key}?amount={crypto_amount}&token=TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
         logo_path = "app/assets/tron.png"
         file_name = f"USDT_{order}.png"
         coin, network, coin_rate = "USDT", "TRC20", settings.arz_usd
-        log_text = (
-            "#فاکتور_جدید_USDT\n"
-            f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
-            f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
-            f"💡 شماره فاکتور: <code>{order}</code>\n"
-            f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
-            f"💰 مقدار USDT: <code>{crypto_amount}</code>\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
+        log_text = lt(
+            (
+                "#فاکتور_جدید_USDT\n"
+                f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
+                f"💡 شماره فاکتور: <code>{order}</code>\n"
+                f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
+                f"💰 مقدار USDT: <code>{crypto_amount}</code>\n"
+                f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
+            ),
+            (
+                "#new_invoice_USDT\n"
+                f"👤 User ID: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>User profile</a>\n"
+                f"💡 Invoice no.: <code>{order}</code>\n"
+                f"💵 Invoice amount: <code>{amount:,}</code> toman\n"
+                f"💰 Amount of USDT: <code>{crypto_amount}</code>\n"
+                f"📊 USD rate: <code>{settings.arz_usd:,}</code> toman"
+            ),
         )
     elif arz_lower == "usdt-ton":
         usdt_units = round(float(crypto_amount) * 1_000_000)
@@ -756,15 +800,27 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
         logo_path = "app/assets/ton.png"
         file_name = f"USDT_TON_{order}.png"
         coin, network, coin_rate = "USDT", "TON", settings.arz_usd
-        log_text = (
-            "#فاکتور_جدید_USDT_TON\n"
-            f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
-            f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
-            f"💡 شماره فاکتور: <code>{order}</code>\n"
-            f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
-            f"💰 مقدار USDT: <code>{crypto_amount}</code>\n"
-            f"🧬 شبکه: {USDT_TON}\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
+        log_text = lt(
+            (
+                "#فاکتور_جدید_USDT_TON\n"
+                f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
+                f"💡 شماره فاکتور: <code>{order}</code>\n"
+                f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
+                f"💰 مقدار USDT: <code>{crypto_amount}</code>\n"
+                f"🧬 شبکه: {USDT_TON}\n"
+                f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
+            ),
+            (
+                "#new_invoice_USDT_TON\n"
+                f"👤 User ID: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>User profile</a>\n"
+                f"💡 Invoice no.: <code>{order}</code>\n"
+                f"💵 Invoice amount: <code>{amount:,}</code> toman\n"
+                f"💰 Amount of USDT: <code>{crypto_amount}</code>\n"
+                f"🧬 Network: {USDT_TON}\n"
+                f"📊 USD rate: <code>{settings.arz_usd:,}</code> toman"
+            ),
         )
     elif arz_lower == "usdt-bep20":
         usdt_units = int(Decimal(str(crypto_amount)) * (Decimal(10) ** 18))
@@ -772,15 +828,27 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
         logo_path = "app/assets/bsc.png"
         file_name = f"USDT_BEP20_{order}.png"
         coin, network, coin_rate = "USDT", "BEP20 (BSC)", settings.arz_usd
-        log_text = (
-            "#فاکتور_جدید_USDT_BEP20\n"
-            f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
-            f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
-            f"💡 شماره فاکتور: <code>{order}</code>\n"
-            f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
-            f"💰 مقدار USDT: <code>{crypto_amount}</code>\n"
-            f"🧬 شبکه: {USDT_BEP20}\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
+        log_text = lt(
+            (
+                "#فاکتور_جدید_USDT_BEP20\n"
+                f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
+                f"💡 شماره فاکتور: <code>{order}</code>\n"
+                f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
+                f"💰 مقدار USDT: <code>{crypto_amount}</code>\n"
+                f"🧬 شبکه: {USDT_BEP20}\n"
+                f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
+            ),
+            (
+                "#new_invoice_USDT_BEP20\n"
+                f"👤 User ID: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>User profile</a>\n"
+                f"💡 Invoice no.: <code>{order}</code>\n"
+                f"💵 Invoice amount: <code>{amount:,}</code> toman\n"
+                f"💰 Amount of USDT: <code>{crypto_amount}</code>\n"
+                f"🧬 Network: {USDT_BEP20}\n"
+                f"📊 USD rate: <code>{settings.arz_usd:,}</code> toman"
+            ),
         )
     elif arz_lower == "ton":
         nano_amount = int(float(crypto_amount) * 1e9)
@@ -789,15 +857,27 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
         logo_path = "app/assets/ton.png"
         file_name = f"TON_{order}.png"
         coin, network, coin_rate = "TON", "TON", settings.arz_ton
-        log_text = (
-            "#فاکتور_جدید_TON\n"
-            f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
-            f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
-            f"💡 شماره فاکتور: <code>{order}</code>\n"
-            f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
-            f"💰 مقدار TON: <code>{crypto_amount}</code>\n"
-            f"📊 قیمت TON: <code>{settings.arz_ton:,}</code> تومان\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
+        log_text = lt(
+            (
+                "#فاکتور_جدید_TON\n"
+                f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
+                f"💡 شماره فاکتور: <code>{order}</code>\n"
+                f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
+                f"💰 مقدار TON: <code>{crypto_amount}</code>\n"
+                f"📊 قیمت TON: <code>{settings.arz_ton:,}</code> تومان\n"
+                f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
+            ),
+            (
+                "#new_invoice_TON\n"
+                f"👤 User ID: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>User profile</a>\n"
+                f"💡 Invoice no.: <code>{order}</code>\n"
+                f"💵 Invoice amount: <code>{amount:,}</code> toman\n"
+                f"💰 Amount of TON: <code>{crypto_amount}</code>\n"
+                f"📊 Rate of TON: <code>{settings.arz_ton:,}</code> toman\n"
+                f"📊 USD rate: <code>{settings.arz_usd:,}</code> toman"
+            ),
         )
     elif arz_lower == "pol":
         pol_wei = int(Decimal(str(crypto_amount)) * (Decimal(10) ** 18))
@@ -805,15 +885,27 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
         logo_path = "app/assets/pol.png"
         file_name = f"POL_{order}.png"
         coin, network, coin_rate = "POL", "Polygon", settings.arz_pol
-        log_text = (
-            "#فاکتور_جدید_POL\n"
-            f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
-            f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
-            f"💡 شماره فاکتور: <code>{order}</code>\n"
-            f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
-            f"💰 مقدار POL: <code>{crypto_amount}</code>\n"
-            f"📊 قیمت POL: <code>{settings.arz_pol:,}</code> تومان\n"
-            f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
+        log_text = lt(
+            (
+                "#فاکتور_جدید_POL\n"
+                f"👤 شناسه کاربر: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>پروفایل کاربر</a>\n"
+                f"💡 شماره فاکتور: <code>{order}</code>\n"
+                f"💵 مبلغ فاکتور: <code>{amount:,}</code> تومان\n"
+                f"💰 مقدار POL: <code>{crypto_amount}</code>\n"
+                f"📊 قیمت POL: <code>{settings.arz_pol:,}</code> تومان\n"
+                f"📊 قیمت دلار: <code>{settings.arz_usd:,}</code> تومان"
+            ),
+            (
+                "#new_invoice_POL\n"
+                f"👤 User ID: <code>{event.sender_id}</code> | "
+                f"<a href='tg://user?id={event.sender_id}'>User profile</a>\n"
+                f"💡 Invoice no.: <code>{order}</code>\n"
+                f"💵 Invoice amount: <code>{amount:,}</code> toman\n"
+                f"💰 Amount of POL: <code>{crypto_amount}</code>\n"
+                f"📊 Rate of POL: <code>{settings.arz_pol:,}</code> toman\n"
+                f"📊 USD rate: <code>{settings.arz_usd:,}</code> toman"
+            ),
         )
     else:
         return
@@ -1131,23 +1223,33 @@ async def balance_phone_verify_handler(event: Message):
 
     if contact.user_id != user_id:
         await event.respond(texts.PHONE_VERIFY_WRONG_USER)
-        log_message = (
+        log_message = lt(
             f"❌ شماره تایید نشد\n\n"
             f"▪️ آیدی عددی : {user_id}\n"
             f"❕ نام پروفایل : {full_name}\n"
             f"☎️ یوزرنیم : @{username}\n"
-            f"☎️ شماره تلفن : {phone_number}"
+            f"☎️ شماره تلفن : {phone_number}",
+            f"❌ Phone number not verified\n\n"
+            f"▪️ User ID: {user_id}\n"
+            f"❕ Profile name: {full_name}\n"
+            f"☎️ Username: @{username}\n"
+            f"☎️ Phone: {phone_number}",
         )
         await send_log_message(LogType.OTHER, message=log_message)
         raise events.StopPropagation
 
     if phone_number.startswith("+98") or phone_number.startswith("98"):
-        log_message = (
+        log_message = lt(
             f"🔐 احراز هویت جدیدی انجام شد.\n\n"
             f"▪️ آیدی عددی : {user_id}\n"
             f"❕ نام پروفایل : {full_name}\n"
             f"☎️ یوزرنیم : @{username}\n"
-            f"☎️ شماره تلفن : {phone_number}"
+            f"☎️ شماره تلفن : {phone_number}",
+            f"🔐 New phone number verified.\n\n"
+            f"▪️ User ID: {user_id}\n"
+            f"❕ Profile name: {full_name}\n"
+            f"☎️ Username: @{username}\n"
+            f"☎️ Phone: {phone_number}",
         )
         await send_log_message(LogType.OTHER, message=log_message)
 
@@ -1157,23 +1259,34 @@ async def balance_phone_verify_handler(event: Message):
             await set_step(user_id=user_id, step=states.STEP_START)
         else:
             await event.respond(texts.PHONE_VERIFY_UPDATE_ERROR)
-            log_message = (
+            log_message = lt(
                 f"⛔ خطا\n\n"
                 f"▪️ آیدی عددی : {user_id}\n"
                 f"❕ نام پروفایل : {full_name}\n"
                 f"☎️ یوزرنیم : @{username}\n"
                 f"☎️ شماره تلفن : {phone_number}\n\n"
-                f"{texts.PHONE_VERIFY_UPDATE_ERROR}"
+                f"{texts.PHONE_VERIFY_UPDATE_ERROR}",
+                f"⛔ Error\n\n"
+                f"▪️ User ID: {user_id}\n"
+                f"❕ Profile name: {full_name}\n"
+                f"☎️ Username: @{username}\n"
+                f"☎️ Phone: {phone_number}\n\n"
+                "Could not save the phone number to the user.",
             )
             await send_log_message(LogType.OTHER, message=log_message)
     else:
         await event.respond(texts.PHONE_VERIFY_INVALID_PREFIX)
-        log_message = (
+        log_message = lt(
             f"❌ شماره تایید نشد\n\n"
             f"▪️ آیدی عددی : {user_id}\n"
             f"❕ نام پروفایل : {full_name}\n"
             f"☎️ یوزرنیم : @{username}\n"
-            f"☎️ شماره تلفن : {phone_number}"
+            f"☎️ شماره تلفن : {phone_number}",
+            f"❌ Phone number not verified\n\n"
+            f"▪️ User ID: {user_id}\n"
+            f"❕ Profile name: {full_name}\n"
+            f"☎️ Username: @{username}\n"
+            f"☎️ Phone: {phone_number}",
         )
         await send_log_message(LogType.OTHER, message=log_message)
 
