@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from app import Kenzo
 from app.logger import get_logger
+from app.services.log_language import render_log_kwargs
 from config import LOG_CHANNEL
 
 if TYPE_CHECKING:
@@ -19,9 +20,16 @@ async def _send_to_entity(**kwargs):
 
 
 async def send_log_message(log_type: str | LogType, **kwargs):
-    """Send a log message/file to the configured log destination."""
+    """Send a log message/file to the configured log destination.
+
+    ``message``/``caption`` may be a :class:`~app.services.log_language.LogText`; it is sent in
+    the admins' chosen log language.
+    """
     if hasattr(log_type, "value"):
         log_type = log_type.value
+
+    # A LogText (Persian + English) becomes the configured log language here.
+    await render_log_kwargs(kwargs)
 
     try:
         # Local import: avoids a circular import with app.db.crud.log_channels.
