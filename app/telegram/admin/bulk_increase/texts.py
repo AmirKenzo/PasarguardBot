@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any
 
+from app.services.log_language import LogText, en_value, lt
 from app.telegram.admin.bulk_increase import states
 from app.utils.formatting.traffic import format_size
 
@@ -266,8 +267,8 @@ def build_result_message(state: dict, issues: list[str]) -> str:
     return "\n".join(lines)
 
 
-def build_log_message(state: dict, admin_id: int) -> str:
-    return (
+def build_log_message(state: dict, admin_id: int) -> LogText:
+    return lt(
         f"📈 **تغییر حجم و زمان همگانی**\n\n"
         f"👤 ادمین: `{admin_id}`\n"
         f"📋 عملیات: تغییر حجم و/یا زمان سرویس‌ها\n"
@@ -281,5 +282,19 @@ def build_log_message(state: dict, admin_id: int) -> str:
         f"👥 تعداد کاربران: {len(state['affected_users'])}\n\n"
         f"📊 **آمار کل:**\n"
         f"📊 کل تغییر حجم: {format_signed_size_delta(state['total_volume_added'])}\n"
-        f"⏰ کل تغییر زمان: {format_signed_days_delta(state['total_time_added'])}"
+        f"⏰ کل تغییر زمان: {format_signed_days_delta(state['total_time_added'])}",
+        f"📈 **Bulk data and time change**\n\n"
+        f"👤 Admin: `{admin_id}`\n"
+        f"📋 Action: change the data and/or time of services\n"
+        f"📊 Data change set: {en_value(state['volume_text'])}\n"
+        f"⏰ Time change set: {en_value(state['time_text'])}\n"
+        f"🚀 Mode: {en_value(state['mode_text'])}\n"
+        f"🔄 Services in scope: {state['total']}\n"
+        f"✅ Succeeded: {state['success']}\n"
+        f"❌ Failed: {state['failed']}\n"
+        f"⚠️ Skipped: {state['skipped']}\n"
+        f"👥 Users affected: {len(state['affected_users'])}\n\n"
+        f"📊 **Totals:**\n"
+        f"📊 Total data change: {en_value(format_signed_size_delta(state['total_volume_added']))}\n"
+        f"⏰ Total time change: {en_value(format_signed_days_delta(state['total_time_added']))}",
     )

@@ -18,6 +18,7 @@ from app.db.crud.services import ServiceCRUD
 from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD
 from app.logger import LogType, get_logger
+from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.auth import PanelGroupsResponse, fetch_panel_groups_with_auth
 from app.services.panels.config_links import get_selected_single_config_links_text
@@ -220,23 +221,41 @@ async def trial_phone_verify_handler(event: Message):
         await event.respond(
             "🚫 فقط می‌توانید شماره تلفن متعلق به خودتان را ارسال کنید.\n❌ ارسال شماره‌های دیگر مجاز نیست."
         )
-        log_message = (
-            f"❌ شماره تایید نشد\n\n"
-            f"▪️ آیدی عددی : {user_id}\n"
-            f"❕ نام پروفایل : {full_name}\n"
-            f"☎️ یوزرنیم : @{username}\n"
-            f"☎️ شماره تلفن : {phone_number}"
+        log_message = lt(
+            (
+                f"❌ شماره تایید نشد\n\n"
+                f"▪️ آیدی عددی : {user_id}\n"
+                f"❕ نام پروفایل : {full_name}\n"
+                f"☎️ یوزرنیم : @{username}\n"
+                f"☎️ شماره تلفن : {phone_number}"
+            ),
+            (
+                f"❌ Number not verified\n\n"
+                f"▪️ User ID : {user_id}\n"
+                f"❕ Profile name : {full_name}\n"
+                f"☎️ Username : @{username}\n"
+                f"☎️ Phone : {phone_number}"
+            ),
         )
         await send_log_message(LogType.OTHER, message=log_message)
         raise events.StopPropagation
 
     if phone_number.startswith("+98") or phone_number.startswith("98"):
-        log_message = (
-            f"🔐 احراز هویت جدیدی انجام شد.\n\n"
-            f"▪️ آیدی عددی : {user_id}\n"
-            f"❕ نام پروفایل : {full_name}\n"
-            f"☎️ یوزرنیم : @{username}\n"
-            f"☎️ شماره تلفن : {phone_number}"
+        log_message = lt(
+            (
+                f"🔐 احراز هویت جدیدی انجام شد.\n\n"
+                f"▪️ آیدی عددی : {user_id}\n"
+                f"❕ نام پروفایل : {full_name}\n"
+                f"☎️ یوزرنیم : @{username}\n"
+                f"☎️ شماره تلفن : {phone_number}"
+            ),
+            (
+                f"🔐 New phone verification.\n\n"
+                f"▪️ User ID : {user_id}\n"
+                f"❕ Profile name : {full_name}\n"
+                f"☎️ Username : @{username}\n"
+                f"☎️ Phone : {phone_number}"
+            ),
         )
         await send_log_message(LogType.OTHER, message=log_message)
 
@@ -254,14 +273,25 @@ async def trial_phone_verify_handler(event: Message):
                 "⛔ متأسفیم! خطایی در به‌روزرسانی شماره تلفن شما رخ داد.\n"
                 "لطفاً دوباره تلاش کنید یا در صورت ادامه مشکل، با پشتیبانی تماس بگیرید. 🙏"
             )
-            log_message = (
-                f"⛔ خطا\n\n"
-                f"▪️ آیدی عددی : {user_id}\n"
-                f"❕ نام پروفایل : {full_name}\n"
-                f"☎️ یوزرنیم : @{username}\n"
-                f"☎️ شماره تلفن : {phone_number}\n\n"
-                "⛔ متأسفیم! خطایی در به‌روزرسانی شماره تلفن شما رخ داد.\n"
-                "لطفاً دوباره تلاش کنید یا در صورت ادامه مشکل، با پشتیبانی تماس بگیرید. 🙏"
+            log_message = lt(
+                (
+                    f"⛔ خطا\n\n"
+                    f"▪️ آیدی عددی : {user_id}\n"
+                    f"❕ نام پروفایل : {full_name}\n"
+                    f"☎️ یوزرنیم : @{username}\n"
+                    f"☎️ شماره تلفن : {phone_number}\n\n"
+                    "⛔ متأسفیم! خطایی در به‌روزرسانی شماره تلفن شما رخ داد.\n"
+                    "لطفاً دوباره تلاش کنید یا در صورت ادامه مشکل، با پشتیبانی تماس بگیرید. 🙏"
+                ),
+                (
+                    f"⛔ Error\n\n"
+                    f"▪️ User ID : {user_id}\n"
+                    f"❕ Profile name : {full_name}\n"
+                    f"☎️ Username : @{username}\n"
+                    f"☎️ Phone : {phone_number}\n\n"
+                    "Could not save the phone number to the user.\n"
+                    "(The user was asked to try again or contact support.)"
+                ),
             )
             await send_log_message(LogType.OTHER, message=log_message)
     else:
@@ -269,12 +299,21 @@ async def trial_phone_verify_handler(event: Message):
             "🚫 فقط شماره‌هایی که با پیش‌شماره +98 شروع می‌شوند قابل پذیرش هستند.\n"
             "👈 لطفاً یک شماره معتبر ایرانی وارد کنید."
         )
-        log_message = (
-            f"❌ شماره تایید نشد\n\n"
-            f"▪️ آیدی عددی : {user_id}\n"
-            f"❕ نام پروفایل : {full_name}\n"
-            f"☎️ یوزرنیم : @{username}\n"
-            f"☎️ شماره تلفن : {phone_number}"
+        log_message = lt(
+            (
+                f"❌ شماره تایید نشد\n\n"
+                f"▪️ آیدی عددی : {user_id}\n"
+                f"❕ نام پروفایل : {full_name}\n"
+                f"☎️ یوزرنیم : @{username}\n"
+                f"☎️ شماره تلفن : {phone_number}"
+            ),
+            (
+                f"❌ Number not verified\n\n"
+                f"▪️ User ID : {user_id}\n"
+                f"❕ Profile name : {full_name}\n"
+                f"☎️ Username : @{username}\n"
+                f"☎️ Phone : {phone_number}"
+            ),
         )
         await send_log_message(LogType.OTHER, message=log_message)
 
@@ -359,22 +398,41 @@ async def deliver_trial(event, user_id: int, lang: str, panel, *, mark_tested: b
             user_full_name = "نامشخص"
             user_username = "ندارد"
 
-        log_text = (
-            f"📢 ** دریافت تست رایگان **\n\n"
-            f"**👤 اطلاعات کاربر:**\n"
-            f"**📝 نام:** {user_full_name}\n"
-            f"**#⃣ آیدی کاربر:** `{user_id}` | [پروفایل کاربر](tg://user?id={user_id})\n"
-            f"**📱 یوزرنیم:** @{user_username}\n\n"
-            f"**📦 اطلاعات تست:**\n"
-            f"**📥 حجم تست:** {volume_text}\n"
-            f"**⏰ زمان تست:** {test_duration_days} روز\n\n"
-            f"**📅 تاریخ (میلادی):** `{Time_Date()['mf']}`\n"
-            f"**📅 تاریخ (شمسی):** `{Time_Date()['jf']}`\n"
-            f"**🎫 کد سرویس:** `{code_service}`\n"
-            f"**🔷 اسم کانفیگ:** `{username}`\n"
-            f"**🎫 کد پنل:** `{panel.code}`\n"
-            f"**🌐 نام پنل:** `{panel.name}`\n"
-            f"**🔗 لینک کانفیگ:**\n{subscription_links_text}"
+        log_text = lt(
+            (
+                f"📢 ** دریافت تست رایگان **\n\n"
+                f"**👤 اطلاعات کاربر:**\n"
+                f"**📝 نام:** {user_full_name}\n"
+                f"**#⃣ آیدی کاربر:** `{user_id}` | [پروفایل کاربر](tg://user?id={user_id})\n"
+                f"**📱 یوزرنیم:** @{user_username}\n\n"
+                f"**📦 اطلاعات تست:**\n"
+                f"**📥 حجم تست:** {volume_text}\n"
+                f"**⏰ زمان تست:** {test_duration_days} روز\n\n"
+                f"**📅 تاریخ (میلادی):** `{Time_Date()['mf']}`\n"
+                f"**📅 تاریخ (شمسی):** `{Time_Date()['jf']}`\n"
+                f"**🎫 کد سرویس:** `{code_service}`\n"
+                f"**🔷 اسم کانفیگ:** `{username}`\n"
+                f"**🎫 کد پنل:** `{panel.code}`\n"
+                f"**🌐 نام پنل:** `{panel.name}`\n"
+                f"**🔗 لینک کانفیگ:**\n{subscription_links_text}"
+            ),
+            (
+                f"📢 ** Free trial taken **\n\n"
+                f"**👤 User details:**\n"
+                f"**📝 Name:** {user_full_name}\n"
+                f"**#⃣ User ID:** `{user_id}` | [User profile](tg://user?id={user_id})\n"
+                f"**📱 Username:** @{user_username}\n\n"
+                f"**📦 Trial details:**\n"
+                f"**📥 Trial data:** {volume_text}\n"
+                f"**⏰ Trial length:** {test_duration_days} days\n\n"
+                f"**📅 Date:** `{Time_Date()['mf']}`\n"
+                f"**📅 Date (Persian calendar):** `{Time_Date()['jf']}`\n"
+                f"**🎫 Service code:** `{code_service}`\n"
+                f"**🔷 Config name:** `{username}`\n"
+                f"**🎫 Panel code:** `{panel.code}`\n"
+                f"**🌐 Panel name:** `{panel.name}`\n"
+                f"**🔗 Config link:**\n{subscription_links_text}"
+            ),
         )
 
         trial_buttons = ReplyInlineMarkup(

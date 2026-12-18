@@ -33,6 +33,7 @@ from app.routers.webapp.errors import internal_error
 from app.routers.webapp.services import _resolve_owned_service, ensure_service_action
 from app.services.billing.renewal import require_panel_userid
 from app.services.billing.wallet_charge import charge_then_apply
+from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.settings import (
     get_panel_time_plan,
@@ -117,14 +118,25 @@ async def confirm_extend_time(request: WebAppExtendTimeConfirmRequest) -> WebApp
         )
 
         await enqueue(
-            message=(
-                f"⏳ **افزایش مدت زمان اعتبار (وب‌اپ)**\n\n"
-                f"👻 شناسه کاربر: `{user_id}`\n"
-                f"🎫 کد سرویس: `{request.code}`\n"
-                f"**🔷 اسم کانفیگ:** `{service.username}`\n"
-                f"📅 مدت زمان خریداری شده: `{added_days}` روز\n"
-                f"💵 مبلغ کسر شده: `{price:,}` **تومان**\n"
-                f"💰 موجودی جدید: `{new_balance:,}` **تومان**"
+            message=lt(
+                (
+                    f"⏳ **افزایش مدت زمان اعتبار (وب‌اپ)**\n\n"
+                    f"👻 شناسه کاربر: `{user_id}`\n"
+                    f"🎫 کد سرویس: `{request.code}`\n"
+                    f"**🔷 اسم کانفیگ:** `{service.username}`\n"
+                    f"📅 مدت زمان خریداری شده: `{added_days}` روز\n"
+                    f"💵 مبلغ کسر شده: `{price:,}` **تومان**\n"
+                    f"💰 موجودی جدید: `{new_balance:,}` **تومان**"
+                ),
+                (
+                    f"⏳ **Time extended (web app)**\n\n"
+                    f"👻 User ID: `{user_id}`\n"
+                    f"🎫 Service code: `{request.code}`\n"
+                    f"**🔷 Config name:** `{service.username}`\n"
+                    f"📅 Days bought: `{added_days}` days\n"
+                    f"💵 Amount charged: `{price:,}` **toman**\n"
+                    f"💰 New balance: `{new_balance:,}` **toman**"
+                ),
             ),
             log_type=LogType.OTHER,
         )
@@ -217,14 +229,25 @@ async def confirm_extra_volume(request: WebAppExtraVolumeConfirmRequest) -> WebA
         await ServiceCRUD().update_service(code=request.code, package_size=new_limit, low_volume_notified=False)
 
         await enqueue(
-            message=(
-                f"🔼 **خرید حجم (وب‌اپ)**\n\n"
-                f"👻 شناسه کاربر: `{user_id}`\n"
-                f"🎫 کد سرویس: `{request.code}`\n"
-                f"**🔷 اسم کانفیگ:** `{service.username}`\n"
-                f"📦 حجم اضافه‌شده: `{plan['storage_gb']}` گیگ\n"
-                f"💵 مبلغ کسر شده: `{price:,}` **تومان**\n"
-                f"💰 موجودی جدید: `{new_balance:,}` **تومان**"
+            message=lt(
+                (
+                    f"🔼 **خرید حجم (وب‌اپ)**\n\n"
+                    f"👻 شناسه کاربر: `{user_id}`\n"
+                    f"🎫 کد سرویس: `{request.code}`\n"
+                    f"**🔷 اسم کانفیگ:** `{service.username}`\n"
+                    f"📦 حجم اضافه‌شده: `{plan['storage_gb']}` گیگ\n"
+                    f"💵 مبلغ کسر شده: `{price:,}` **تومان**\n"
+                    f"💰 موجودی جدید: `{new_balance:,}` **تومان**"
+                ),
+                (
+                    f"🔼 **Extra data bought (web app)**\n\n"
+                    f"👻 User ID: `{user_id}`\n"
+                    f"🎫 Service code: `{request.code}`\n"
+                    f"**🔷 Config name:** `{service.username}`\n"
+                    f"📦 Data added: `{plan['storage_gb']}` GB\n"
+                    f"💵 Amount charged: `{price:,}` **toman**\n"
+                    f"💰 New balance: `{new_balance:,}` **toman**"
+                ),
             ),
             log_type=LogType.OTHER,
         )
@@ -281,8 +304,13 @@ async def transfer_config(request: WebAppTransferConfigRequest) -> WebAppTransfe
             ),
         )
         await enqueue(
-            message=(
-                f"#واگذاری_کانفیگ (وب‌اپ)\nکدکانفیگ: {request.code}\nتوسط: {user_id} به کاربر {target_user.id} واگذار شد"
+            message=lt(
+                (
+                    f"#واگذاری_کانفیگ (وب‌اپ)\nکدکانفیگ: {request.code}\nتوسط: {user_id} به کاربر {target_user.id} واگذار شد"
+                ),
+                (
+                    f"#config_transfer (web app)\nConfig code: {request.code}\nTransferred by {user_id} to user {target_user.id}"
+                ),
             ),
             log_type=LogType.OTHER,
         )

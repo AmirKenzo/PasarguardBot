@@ -20,6 +20,7 @@ from app.routers.webapp.errors import internal_error
 from app.routers.webapp.services import ensure_service_action
 from app.routers.webapp.state import renew_confirm_lock
 from app.services.billing.renewal import PaidRenewalError, execute_paid_service_renewal, require_panel_userid
+from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.send_queue import enqueue
 from app.utils.formatting.dates import Time_Date
@@ -193,16 +194,29 @@ async def _confirm_renew_locked(request: WebAppRenewConfirmRequest) -> WebAppRen
             )
 
         await enqueue(
-            message=(
-                f"📢 **تمدید سرویس (وب‌اپ)**\n\n"
-                f"👤 شناسه کاربر: `{user_id}`\n"
-                f"📅 تاریخ تمدید (میلادی): `{Time_Date()['mf']}`\n"
-                f"📅 تاریخ تمدید (شمسی): `{Time_Date()['jf']}`\n"
-                f"🎫 کد سرویس: `{request.code}`\n"
-                f"**🔷 اسم کانفیگ:** `{serv_msg.username}`\n"
-                f"**📥 حجم جدید کانفیگ:** `{format_size(new_hajm, decimal_places=2)}`\n"
-                f"💸 مبلغ پرداخت شده: `{price:,}` تومان\n"
-                f"💵 موجودی جدید کاربر: `{new_balance:,}` تومان"
+            message=lt(
+                (
+                    f"📢 **تمدید سرویس (وب‌اپ)**\n\n"
+                    f"👤 شناسه کاربر: `{user_id}`\n"
+                    f"📅 تاریخ تمدید (میلادی): `{Time_Date()['mf']}`\n"
+                    f"📅 تاریخ تمدید (شمسی): `{Time_Date()['jf']}`\n"
+                    f"🎫 کد سرویس: `{request.code}`\n"
+                    f"**🔷 اسم کانفیگ:** `{serv_msg.username}`\n"
+                    f"**📥 حجم جدید کانفیگ:** `{format_size(new_hajm, decimal_places=2)}`\n"
+                    f"💸 مبلغ پرداخت شده: `{price:,}` تومان\n"
+                    f"💵 موجودی جدید کاربر: `{new_balance:,}` تومان"
+                ),
+                (
+                    f"📢 **Service renewed (web app)**\n\n"
+                    f"👤 User ID: `{user_id}`\n"
+                    f"📅 Renewal date: `{Time_Date()['mf']}`\n"
+                    f"📅 Renewal date (Persian calendar): `{Time_Date()['jf']}`\n"
+                    f"🎫 Service code: `{request.code}`\n"
+                    f"**🔷 Config name:** `{serv_msg.username}`\n"
+                    f"**📥 New config data total:** `{format_size(new_hajm, decimal_places=2)}`\n"
+                    f"💸 Amount paid: `{price:,}` toman\n"
+                    f"💵 User's new balance: `{new_balance:,}` toman"
+                ),
             ),
             log_type=LogType.OTHER,
         )
