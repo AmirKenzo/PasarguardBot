@@ -157,3 +157,45 @@ async def test_no_bulk_call_when_nothing_delivered(monkeypatch):
 
     assert calls.sent == []
     assert calls.bulk == []
+
+
+async def test_paid_cleanup_skips_service_renewed_on_panel(monkeypatch):
+    from datetime import UTC, datetime
+
+    service = _service(1, NOW - 10 * 86400)
+    service.panel_userid = 501
+    renewed = datetime.fromtimestamp(NOW + 20 * 86400, tz=UTC)
+    panel = SimpleNamespace(code=1, name="p1", base_url="http://panel", cookie="t")
+    removed, deleted, updated = [], [], []
+
+    async def fake_batch(self, panel_codes, current_time, limit=500, **kwargs):
+        return [service] if service.expiration_time <= current_time else []
+
+    async def fake_update(self, code, **values):
+        updated.append(code)
+        service.expiration_time = values["expiration_time"]
+        return True, "ok"
+
+    async def fake_delete(self, codes):
+        deleted.extend(codes)
+        return len(codes)
+
+    class FakeAPI:
+        def __init__(self, base_url):
+            pass
+
+        async def get_user_by_id(self, user_id, token):
+            return SimpleNamespace(expire=renewed)
+
+        async def remove_user_by_id(self, user_id, token):
+            removed.append(user_id)
+
+    monkeypatch.setattr(expiration.ServiceCRUD, "get_services_expired_grace_period_batch", fake_batch)
+    monkeypatch.setattr(expiration.ServiceCRUD, "update_service", fake_update)
+    monkeypatch.setattr(expiration.ServiceCRUD, "bulk_delete_services", fake_delete)
+    monkeypatch.setattr(expiration, "PasarguardAPI", FakeAPI)
+    monkeypatch.setattr(expiration, "require_panel_userid", lambda s: s.panel_userid)
+
+    assert await expiration._cleanup_expired_paid_services_for_grace({1: panel}, NOW, 7) == 0
+    assert removed == [] and deleted == []
+    assert updated == [1] and service.expiration_time == int(renewed.timestamp())

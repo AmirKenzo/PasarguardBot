@@ -156,6 +156,16 @@ async def _cleanup_expired_paid_services_for_grace(panels_by_code: dict, current
                         )
                     except Exception as e:
                         logger.warning("Could not get user info for %s from panel: %s", service.username, e)
+                    if user_info and user_info.expire and user_info.expire.timestamp() > current_time:
+                        # Renewed directly on the panel: sync the DB instead of deleting.
+                        await service_crud.update_service(
+                            code=service.code,
+                            expiration_time=int(user_info.expire.timestamp()),
+                            warning=0,
+                            warning_time=0,
+                            expire_notified=False,
+                        )
+                        continue
                     await api.remove_user_by_id(user_id=require_panel_userid(service), token=panel_info.cookie)
                 except Exception as e:
                     logger.error("Failed to delete service %s from Marzban panel: %s", service.code, e)
