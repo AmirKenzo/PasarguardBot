@@ -24,6 +24,7 @@ from app.services.billing.direct_pay_fulfillment import (
     try_fulfill_after_crypto_credit,
 )
 from app.services.billing.payment_bonus import calculate_payment_bonus
+from app.services.log_language import lt
 from app.services.payments.ir_gateways import config
 from app.services.payments.ir_gateways.providers import GATEWAYS, GatewayError, get_provider
 from app.telegram.shared.utils.logging import send_log_message
@@ -116,12 +117,21 @@ async def create_deposit(key: str, user_id: int, amount: int, *, source: str) ->
     payment = await crud.update(payment.id, authority=authority) or payment
     await send_log_message(
         LogType.CRYPTO,
-        message=(
-            f"#پرداخت_جدید_{provider.title.replace(' ', '_')}{' 🧪 (تستی)' if sandbox else ''} "
-            f"({'وب‌اپ' if source == 'webapp' else 'ربات'})\n"
-            f"👤 شناسه کاربر: <code>{user_id}</code> | <a href='tg://user?id={user_id}'>پروفایل کاربر</a>\n"
-            f"🧾 شناسه سفارش: <code>{payment.order_id}</code>\n"
-            f"💵 مبلغ: <code>{amount:,}</code> تومان"
+        message=lt(
+            (
+                f"#پرداخت_جدید_{provider.title.replace(' ', '_')}{' 🧪 (تستی)' if sandbox else ''} "
+                f"({'وب‌اپ' if source == 'webapp' else 'ربات'})\n"
+                f"👤 شناسه کاربر: <code>{user_id}</code> | <a href='tg://user?id={user_id}'>پروفایل کاربر</a>\n"
+                f"🧾 شناسه سفارش: <code>{payment.order_id}</code>\n"
+                f"💵 مبلغ: <code>{amount:,}</code> تومان"
+            ),
+            (
+                f"#new_payment_{provider.title.replace(' ', '_')}{' 🧪 (test)' if sandbox else ''} "
+                f"({'web app' if source == 'webapp' else 'bot'})\n"
+                f"👤 User ID: <code>{user_id}</code> | <a href='tg://user?id={user_id}'>User profile</a>\n"
+                f"🧾 Order ID: <code>{payment.order_id}</code>\n"
+                f"💵 Amount: <code>{amount:,}</code> toman"
+            ),
         ),
         parse_mode="html",
     )
@@ -212,6 +222,8 @@ async def _credit_payment(payment: IrGatewayPayment, *, ref_id: str | None, card
     test_tag = " 🧪 (تستی)" if payment.sandbox else ""
     balance_btn = [[Button.inline(text=f"💳 موجودی: {new_balance:,} تومان", data="no_action")]]
     bonus_line = f"🎁 <b>بونوس:</b> +<code>{bonus:,}</code> تومان ({percent}%)\n" if bonus > 0 else ""
+    test_tag_en = " 🧪 (test)" if payment.sandbox else ""
+    bonus_line_en = f"🎁 <b>Bonus:</b> +<code>{bonus:,}</code> toman ({percent}%)\n" if bonus > 0 else ""
     try:
         if not await try_fulfill_after_crypto_credit(int(payment.id)):
             await _notify_user(
@@ -226,16 +238,29 @@ async def _credit_payment(payment: IrGatewayPayment, *, ref_id: str | None, card
             )
         await send_log_message(
             LogType.CRYPTO,
-            message=(
-                f"#پرداخت_{title.replace(' ', '_')}{test_tag}\n<b>✅ پرداخت {title} کاربر تأیید شد</b>\n\n"
-                f"<b>👤 شناسه کاربری:</b> <code>{payment.user_id}</code> | "
-                f"<a href='tg://user?id={payment.user_id}'>پروفایل کاربر</a>\n"
-                f"<b>🧾 شناسه سفارش:</b> <code>{payment.order_id}</code>\n"
-                f"<b>🔖 کد پیگیری:</b> <code>{payment.ref_id or '—'}</code>\n"
-                f"<b>💳 کارت پرداخت‌کننده:</b> <code>{payment.card_pan or '—'}</code>\n"
-                f"<b>💵 مبلغ شارژ:</b> <code>{int(payment.amount):,}</code> تومان\n"
-                f"{bonus_line}"
-                f"<b>💳 موجودی جدید کاربر:</b> <code>{new_balance:,}</code> تومان"
+            message=lt(
+                (
+                    f"#پرداخت_{title.replace(' ', '_')}{test_tag}\n<b>✅ پرداخت {title} کاربر تأیید شد</b>\n\n"
+                    f"<b>👤 شناسه کاربری:</b> <code>{payment.user_id}</code> | "
+                    f"<a href='tg://user?id={payment.user_id}'>پروفایل کاربر</a>\n"
+                    f"<b>🧾 شناسه سفارش:</b> <code>{payment.order_id}</code>\n"
+                    f"<b>🔖 کد پیگیری:</b> <code>{payment.ref_id or '—'}</code>\n"
+                    f"<b>💳 کارت پرداخت‌کننده:</b> <code>{payment.card_pan or '—'}</code>\n"
+                    f"<b>💵 مبلغ شارژ:</b> <code>{int(payment.amount):,}</code> تومان\n"
+                    f"{bonus_line}"
+                    f"<b>💳 موجودی جدید کاربر:</b> <code>{new_balance:,}</code> تومان"
+                ),
+                (
+                    f"#payment_{title.replace(' ', '_')}{test_tag_en}\n<b>✅ User's {title} payment confirmed</b>\n\n"
+                    f"<b>👤 User ID:</b> <code>{payment.user_id}</code> | "
+                    f"<a href='tg://user?id={payment.user_id}'>User profile</a>\n"
+                    f"<b>🧾 Order ID:</b> <code>{payment.order_id}</code>\n"
+                    f"<b>🔖 Tracking code:</b> <code>{payment.ref_id or '—'}</code>\n"
+                    f"<b>💳 Payer's card:</b> <code>{payment.card_pan or '—'}</code>\n"
+                    f"<b>💵 Top-up amount:</b> <code>{int(payment.amount):,}</code> toman\n"
+                    f"{bonus_line_en}"
+                    f"<b>💳 User's new balance:</b> <code>{new_balance:,}</code> toman"
+                ),
             ),
             parse_mode="html",
             buttons=balance_btn,
@@ -263,12 +288,21 @@ async def _close_payment(payment: IrGatewayPayment, status: str) -> IrGatewayPay
     )
     await send_log_message(
         LogType.CRYPTO,
-        message=(
-            f"#پرداخت_{title.replace(' ', '_')}_بسته_شد{' 🧪' if payment.sandbox else ''}\n"
-            f"👤 شناسه کاربر: <code>{payment.user_id}</code>\n"
-            f"🧾 شناسه سفارش: <code>{payment.order_id}</code>\n"
-            f"💵 مبلغ: <code>{int(payment.amount):,}</code> تومان\n"
-            f"📌 وضعیت: {status_label(status)}"
+        message=lt(
+            (
+                f"#پرداخت_{title.replace(' ', '_')}_بسته_شد{' 🧪' if payment.sandbox else ''}\n"
+                f"👤 شناسه کاربر: <code>{payment.user_id}</code>\n"
+                f"🧾 شناسه سفارش: <code>{payment.order_id}</code>\n"
+                f"💵 مبلغ: <code>{int(payment.amount):,}</code> تومان\n"
+                f"📌 وضعیت: {status_label(status)}"
+            ),
+            (
+                f"#payment_{title.replace(' ', '_')}_closed{' 🧪' if payment.sandbox else ''}\n"
+                f"👤 User ID: <code>{payment.user_id}</code>\n"
+                f"🧾 Order ID: <code>{payment.order_id}</code>\n"
+                f"💵 Amount: <code>{int(payment.amount):,}</code> toman\n"
+                f"📌 Status: {status}"
+            ),
         ),
         parse_mode="html",
     )

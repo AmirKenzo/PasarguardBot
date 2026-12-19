@@ -18,6 +18,7 @@ from datetime import datetime
 from app import Kenzo
 from app.db.crud.referral import ReferralManager
 from app.logger import LogType, get_logger
+from app.services.log_language import lt
 from app.telegram.shared.utils.logging import send_log_message
 
 logger = get_logger(__name__)
@@ -105,6 +106,12 @@ def _how(quote: ReferralRewardQuote) -> str:
     return f" ({quote.percent}٪ از خرید {quote.base_amount:,} تومان)"
 
 
+def _how_en(quote: ReferralRewardQuote) -> str:
+    if quote.percent is None:
+        return ""
+    return f" ({quote.percent}% of a {quote.base_amount:,} toman purchase)"
+
+
 async def process_referral_reward_payout(referrer_id: int, referred_id: int, *, paid_amount: int) -> None:
     """Pay a referral pair once, on the invited user's first purchase, and notify whoever earned something."""
     try:
@@ -142,13 +149,23 @@ async def process_referral_reward_payout(referrer_id: int, referred_id: int, *, 
                 f"{where}",
             )
 
-        log_message = (
-            f"💰 **پرداخت پاداش referral**\n\n"
-            f"👤 آیدی referrer: `{referrer_id}`\n"
-            f"👤 آیدی کاربر خریدار: `{referred_id}`\n"
-            f"💵 پاداش referrer: `{reward.amount:,}` تومان{_how(reward)}\n"
-            f"🎁 هدیهٔ کاربر: `{bonus.amount:,}` تومان{_how(bonus)}\n"
-            f"⏰ زمان: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+        log_message = lt(
+            (
+                f"💰 **پرداخت پاداش referral**\n\n"
+                f"👤 آیدی referrer: `{referrer_id}`\n"
+                f"👤 آیدی کاربر خریدار: `{referred_id}`\n"
+                f"💵 پاداش referrer: `{reward.amount:,}` تومان{_how(reward)}\n"
+                f"🎁 هدیهٔ کاربر: `{bonus.amount:,}` تومان{_how(bonus)}\n"
+                f"⏰ زمان: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+            ),
+            (
+                f"💰 **Referral reward paid**\n\n"
+                f"👤 Referrer ID: `{referrer_id}`\n"
+                f"👤 Buyer's user ID: `{referred_id}`\n"
+                f"💵 Referrer reward: `{reward.amount:,}` toman{_how_en(reward)}\n"
+                f"🎁 Buyer's gift: `{bonus.amount:,}` toman{_how_en(bonus)}\n"
+                f"⏰ Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+            ),
         )
         await send_log_message(LogType.REFERRAL, message=log_message)
 

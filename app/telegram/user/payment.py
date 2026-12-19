@@ -12,6 +12,7 @@ from app.db.models.stars_transaction import StarsTransaction
 from app.jobs.payments.stars import STARS_INVOICE_TTL_SECONDS
 from app.logger import LogType, get_logger
 from app.services.billing.payment_bonus import calculate_payment_bonus
+from app.services.log_language import lt
 from app.services.send_queue import enqueue
 from app.telegram.keyboards.home import bhome_buttons
 from app.telegram.plugins import PluginContext
@@ -187,7 +188,10 @@ async def payment_receiveddd(event):
     stars = payment.total_amount
 
     await enqueue(
-        message=f"#پرداخت_استارز\nکاربر {user_id} به میزان {int(toman):,} تومان ({stars:.0f} ستاره) پرداخت کرد.\nفاکتور `{tx.invoice_no}`",
+        message=lt(
+            f"#پرداخت_استارز\nکاربر {user_id} به میزان {int(toman):,} تومان ({stars:.0f} ستاره) پرداخت کرد.\nفاکتور `{tx.invoice_no}`",
+            f"#stars_payment\nUser {user_id} paid {int(toman):,} toman ({stars:.0f} stars).\nInvoice `{tx.invoice_no}`",
+        ),
         log_type=LogType.STARS,
     )
 

@@ -9,6 +9,7 @@ from app.db.crud.services import ServiceCRUD
 from app.db.crud.user import set_user_status
 from app.logger import LogTag, LogType, get_logger
 from app.services.billing.renewal import require_panel_userid
+from app.services.log_language import LogText, join_log, lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.settings import (
     panel_expired_auto_delete_enabled,
@@ -90,12 +91,21 @@ async def cleanup_expired_test_services():
                 parse_mode="markdown",
             )
             panel_name = panel.name if panel else "—"
-            log_msg = (
-                f"🧪 <b>کانفیگ تست پاک شد</b> (به دلیل اتمام زمان)\n\n"
-                f"◾️ کد سرویس: <code>{service.code}</code>\n"
-                f"◾️ اسم کانفیگ: <code>{service.username}</code>\n"
-                f"◾️ شناسه کاربر: <code>{service.id}</code>\n"
-                f"◾️ پنل: {panel_name}"
+            log_msg = lt(
+                (
+                    f"🧪 <b>کانفیگ تست پاک شد</b> (به دلیل اتمام زمان)\n\n"
+                    f"◾️ کد سرویس: <code>{service.code}</code>\n"
+                    f"◾️ اسم کانفیگ: <code>{service.username}</code>\n"
+                    f"◾️ شناسه کاربر: <code>{service.id}</code>\n"
+                    f"◾️ پنل: {panel_name}"
+                ),
+                (
+                    f"🧪 <b>Trial config deleted</b> (time ran out)\n\n"
+                    f"◾️ Service code: <code>{service.code}</code>\n"
+                    f"◾️ Config name: <code>{service.username}</code>\n"
+                    f"◾️ User ID: <code>{service.id}</code>\n"
+                    f"◾️ Panel: {panel_name}"
+                ),
             )
             await send_log_message(LogType.OTHER, message=log_msg, parse_mode="html")
         if len(batch) < batch_size:
@@ -189,39 +199,62 @@ async def _cleanup_expired_paid_services_for_grace(panels_by_code: dict, current
                 ),
                 parse_mode="html",
             )
-            log_parts = [
-                f"✅ یک کانفیگ به دلیل انقضا پس از {grace_days} روز حذف شد.\n\n",
-                f"◾️ کد سرویس: <code>{service.code}</code>\n",
-                f"◾️ شناسه کاربر: <code>{service.id}</code>\n",
-                f"◾️ اسم کانفیگ: <code>{service.username}</code>\n",
+            log_parts: list[LogText | str] = [
+                lt(
+                    f"✅ یک کانفیگ به دلیل انقضا پس از {grace_days} روز حذف شد.\n\n",
+                    f"✅ A config was deleted {grace_days} days after it expired.\n\n",
+                ),
+                lt(f"◾️ کد سرویس: <code>{service.code}</code>\n", f"◾️ Service code: <code>{service.code}</code>\n"),
+                lt(f"◾️ شناسه کاربر: <code>{service.id}</code>\n", f"◾️ User ID: <code>{service.id}</code>\n"),
+                lt(
+                    f"◾️ اسم کانفیگ: <code>{service.username}</code>\n",
+                    f"◾️ Config name: <code>{service.username}</code>\n",
+                ),
             ]
             if panel_info:
-                log_parts.append(f"◾️ پنل: {panel_info.name}\n")
+                log_parts.append(lt(f"◾️ پنل: {panel_info.name}\n", f"◾️ Panel: {panel_info.name}\n"))
             if service.expiration_time:
-                log_parts.append(f"◾️ زمان انقضا: {timestamp_to_persian_expiry(service.expiration_time)}\n")
+                expired_at = timestamp_to_persian_expiry(service.expiration_time)
+                log_parts.append(lt(f"◾️ زمان انقضا: {expired_at}\n", f"◾️ Expired: {expired_at}\n"))
             if service.createtime:
-                log_parts.append(f"◾️ زمان ایجاد: {timestamp_to_persian_expiry(service.createtime)}\n")
-            log_parts.append(f"◾️ زمان حذف: {timestamp_to_persian_expiry(current_time)}\n")
+                created_at = timestamp_to_persian_expiry(service.createtime)
+                log_parts.append(lt(f"◾️ زمان ایجاد: {created_at}\n", f"◾️ Created: {created_at}\n"))
+            deleted_at = timestamp_to_persian_expiry(current_time)
+            log_parts.append(lt(f"◾️ زمان حذف: {deleted_at}\n", f"◾️ Deleted: {deleted_at}\n"))
             if user_info:
                 used_traffic = getattr(user_info, "used_traffic", 0) or 0
-                log_parts.append(f"◾️ حجم مصرفی: {format_size(used_traffic, decimal_places=2)}\n")
+                used_text = format_size(used_traffic, decimal_places=2)
+                log_parts.append(lt(f"◾️ حجم مصرفی: {used_text}\n", f"◾️ Data used: {used_text}\n"))
                 if hasattr(user_info, "data_limit") and user_info.data_limit:
                     data_limit = user_info.data_limit
-                    log_parts.append(f"◾️ حجم کل: {format_size(data_limit, decimal_places=2)}\n")
+                    limit_text = format_size(data_limit, decimal_places=2)
+                    log_parts.append(lt(f"◾️ حجم کل: {limit_text}\n", f"◾️ Data limit: {limit_text}\n"))
                     remaining = data_limit - used_traffic
                     if remaining > 0:
-                        log_parts.append(f"◾️ حجم باقی‌مانده: {format_size(remaining, decimal_places=2)}\n")
+                        remaining_text = format_size(remaining, decimal_places=2)
+                        log_parts.append(
+                            lt(f"◾️ حجم باقی‌مانده: {remaining_text}\n", f"◾️ Data left: {remaining_text}\n")
+                        )
                     else:
-                        log_parts.append("◾️ حجم باقی‌مانده: 0 (تمام شده)\n")
+                        log_parts.append(lt("◾️ حجم باقی‌مانده: 0 (تمام شده)\n", "◾️ Data left: 0 (used up)\n"))
                 if hasattr(user_info, "expire") and user_info.expire:
-                    log_parts.append(f"◾️ تاریخ انقضای مرزبان: {timestamp_to_persian_expiry(user_info.expire)}\n")
+                    panel_expiry = timestamp_to_persian_expiry(user_info.expire)
+                    log_parts.append(
+                        lt(f"◾️ تاریخ انقضای مرزبان: {panel_expiry}\n", f"◾️ Expiry in the panel: {panel_expiry}\n")
+                    )
                 if hasattr(user_info, "status") and user_info.status:
-                    status_text = "فعال" if user_info.status == "active" else "غیرفعال"
-                    log_parts.append(f"◾️ وضعیت مرزبان: {status_text}\n")
+                    active = user_info.status == "active"
+                    log_parts.append(
+                        lt(
+                            f"◾️ وضعیت مرزبان: {'فعال' if active else 'غیرفعال'}\n",
+                            f"◾️ Status in the panel: {'active' if active else 'inactive'}\n",
+                        )
+                    )
             elif service.package_size:
-                log_parts.append(f"◾️ حجم پکیج: {format_size(service.package_size, decimal_places=2)}\n")
-                log_parts.append("⚠️ اطلاعات مرزبان در دسترس نبود\n")
-            await send_log_message(LogType.OTHER, message="".join(log_parts), parse_mode="html")
+                package_text = format_size(service.package_size, decimal_places=2)
+                log_parts.append(lt(f"◾️ حجم پکیج: {package_text}\n", f"◾️ Package size: {package_text}\n"))
+                log_parts.append(lt("⚠️ اطلاعات مرزبان در دسترس نبود\n", "⚠️ Panel details were not available\n"))
+            await send_log_message(LogType.OTHER, message=join_log(log_parts), parse_mode="html")
         if len(batch) < batch_size:
             break
     return deletions
@@ -298,7 +331,18 @@ async def _process_expiration_batch(
             if await _notify_user(service.id, message, parse_mode="html"):
                 expire_notified_codes.append(service.code)
                 sent_expiry += 1
-                await send_log_message(LogType.OTHER, message=message, parse_mode="html")
+                await send_log_message(
+                    LogType.OTHER,
+                    message=lt(
+                        message,
+                        f"<b>#notification</b>\n\n"
+                        f"⌛️ Expiry notice sent to user <code>{service.id}</code>: service "
+                        f"<code>{service.code}</code> (<code>{service.username}</code>) expires in "
+                        f"{days} d {hours} h {minutes} min.\n\n"
+                        f"<b>#notification_{service.code}</b>",
+                    ),
+                    parse_mode="html",
+                )
 
         # Paid-only: grace-period warning after expiry (tests are deleted immediately).
         if not is_test and service.expiration_time and service.expiration_time <= current_time and service.warning == 0:
@@ -319,7 +363,18 @@ async def _process_expiration_batch(
             if await _notify_user(service.id, warn_text, parse_mode="html"):
                 warned_codes.append(service.code)
                 sent_warning += 1
-                await send_log_message(LogType.OTHER, message=warn_text, parse_mode="html")
+                await send_log_message(
+                    LogType.OTHER,
+                    message=lt(
+                        warn_text,
+                        f"<b>#notification</b>\n\n"
+                        f"📅 Expired notice sent to user <code>{service.id}</code>: service "
+                        f"<code>{service.code}</code> (<code>{service.username}</code>) is disabled because it expired."
+                        + (f" It will be deleted if not renewed within {days_remaining} days." if delete_note else "")
+                        + f"\n\n<b>#notification_{service.code}</b>",
+                    ),
+                    parse_mode="html",
+                )
     return sent_expiry, sent_warning
 
 

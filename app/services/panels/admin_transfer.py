@@ -28,6 +28,7 @@ from pasarguard import BulkUsersSetOwner, PermissionScope
 from app import Kenzo
 from app.db.crud.services import ServiceCRUD
 from app.logger import LogType, get_logger
+from app.services.log_language import lt
 from app.services.panels.admins import list_panel_admins
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.auth import (
@@ -570,11 +571,45 @@ def _summary_lines(job: TransferJob) -> list[str]:
     return lines
 
 
+def _summary_lines_en(job: TransferJob) -> list[str]:
+    counts = job.counts()
+    moved = counts.get("moved", 0) + counts.get("moved_linked", 0) + counts.get("moved_no_record", 0)
+    lines = [
+        "<b>🔀 Panel admin's users moved to the bot</b>",
+        "",
+        f"👮 <b>Done by:</b> <code>{job.actor_id}</code>",
+        f"👤 <b>Target user:</b> <code>{job.telegram_id}</code>",
+        f"📛 <b>Panel:</b> {job.panel_name} (<code>{job.panel_code}</code>)",
+        f"📤 <b>Source admin:</b> <code>{job.source_admin}</code>",
+        f"📥 <b>Target admin:</b> <code>{job.target_admin}</code>",
+        "",
+        f"🟢 <b>Active users:</b> {job.total}",
+        f"⏭ <b>Inactive (not moved):</b> {job.skipped_inactive}",
+        f"✅ <b>Moved:</b> {moved}",
+        f"🆕 <b>New services in the bot:</b> {counts.get('moved', 0)}",
+        f"🔗 <b>Already in the bot:</b> {counts.get('moved_linked', 0)}",
+        f"⚠️ <b>Moved but not saved in the bot:</b> {counts.get('moved_no_record', 0)}",
+        f"❌ <b>Failed:</b> {counts.get('failed', 0)}",
+        f"🚫 <b>Conflict (belongs to another user):</b> {counts.get('conflict', 0)}",
+        f"♾ <b>Unlimited data or time (not moved):</b> {counts.get('unlimited', 0)}",
+    ]
+    if job.remaining_active_on_source is not None:
+        lines.append(f"🔎 <b>Still movable on the source:</b> {job.remaining_active_on_source}")
+    if job.error:
+        lines.append(f"🛑 <b>Error:</b> {job.error}")
+    return lines
+
+
 async def _report(job: TransferJob) -> None:
     try:
         file = io.BytesIO(job_csv(job).encode("utf-8-sig"))
         file.name = f"admin_transfer_{job.panel_code}_{job.source_admin}_{job.started_at}.csv"
-        await send_log_message(LogType.OTHER, file=file, caption="\n".join(_summary_lines(job)), parse_mode="html")
+        await send_log_message(
+            LogType.OTHER,
+            file=file,
+            caption=lt("\n".join(_summary_lines(job)), "\n".join(_summary_lines_en(job))),
+            parse_mode="html",
+        )
     except Exception as exc:
         log.error("admin transfer: log report failed job=%s: %s", job.id, exc)
 

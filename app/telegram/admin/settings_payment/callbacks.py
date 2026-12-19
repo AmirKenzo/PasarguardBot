@@ -19,6 +19,7 @@ from app.services.billing.direct_pay_fulfillment import (
     cancel_after_manual_reject,
     try_fulfill_after_manual_credit,
 )
+from app.services.log_language import CAPTION_LIMIT, render_log_text
 from app.services.payments.auto_card_sms_parser import sms_webhook_url
 from app.telegram.admin.settings_payment import keyboards, texts
 from app.telegram.state import set_data, set_step
@@ -433,7 +434,10 @@ async def callback_transaction_review(event: events.CallbackQuery.Event):
             completed_at=result["completed_at"],
             from_webapp=await _review_message_is_webapp(event),
         )
-        await event.edit(admin_message, buttons=keyboards.tx_review_result_button(approved=True))
+        await event.edit(
+            await render_log_text(admin_message, CAPTION_LIMIT),
+            buttons=keyboards.tx_review_result_button(approved=True),
+        )
         fulfilled = await try_fulfill_after_manual_credit(tx_id)
         if not fulfilled:
             bonus = result["bonus"]
@@ -475,7 +479,10 @@ async def callback_transaction_review(event: events.CallbackQuery.Event):
             completed_at=completed_at,
             from_webapp=await _review_message_is_webapp(event),
         )
-        await event.edit(admin_message, buttons=keyboards.tx_review_result_button(approved=False))
+        await event.edit(
+            await render_log_text(admin_message, CAPTION_LIMIT),
+            buttons=keyboards.tx_review_result_button(approved=False),
+        )
         user_message = await _get_manual_card_custom_text(
             "manual_card_rejected_message",
             texts.TX_REJECTED_USER_MESSAGE,

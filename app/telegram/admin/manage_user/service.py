@@ -14,6 +14,7 @@ from app.db.crud.panels import PanelsManager
 from app.db.crud.services import ServiceCRUD
 from app.db.crud.user import UserCRUD
 from app.logger import LogType, get_logger
+from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.auth import fetch_panel_groups_with_auth
 from app.services.panels.groups import resolve_panel_group_ids
@@ -98,18 +99,33 @@ async def finalize_admin_config(event, username: str):
         f"`{subscription_url}`\n\n"
     )
 
-    log_text = (
-        f"📢 ** کانفیگ ساخته شده توسط ادمین**\n\n"
-        f"👤 شناسه کاربر: `{user_id}`\n"
-        f"📅 تاریخ (میلادی): `{Time_Date()['mf']}`\n"
-        f"📅 تاریخ (شمسی): `{Time_Date()['jf']}`\n"
-        f"🎫 کد سرویس: `{CodeService}`\n"
-        f"**🔷 اسم کانفیگ:** `{username}`\n"
-        f"⏳ زمان کانفیگ: {timeConfig} روز\n"
-        f"📦 حجم کانفیگ: {gbConfig} گیگ\n"
-        f"🎫 کد پنل: `{panel.code}`\n"
-        f"🌐 نام پنل `{panel.name}`\n"
-        f"🔗 لینک کانفیگ: `{subscription_url}`"
+    log_text = lt(
+        (
+            f"📢 ** کانفیگ ساخته شده توسط ادمین**\n\n"
+            f"👤 شناسه کاربر: `{user_id}`\n"
+            f"📅 تاریخ (میلادی): `{Time_Date()['mf']}`\n"
+            f"📅 تاریخ (شمسی): `{Time_Date()['jf']}`\n"
+            f"🎫 کد سرویس: `{CodeService}`\n"
+            f"**🔷 اسم کانفیگ:** `{username}`\n"
+            f"⏳ زمان کانفیگ: {timeConfig} روز\n"
+            f"📦 حجم کانفیگ: {gbConfig} گیگ\n"
+            f"🎫 کد پنل: `{panel.code}`\n"
+            f"🌐 نام پنل `{panel.name}`\n"
+            f"🔗 لینک کانفیگ: `{subscription_url}`"
+        ),
+        (
+            f"📢 ** Config created by an admin**\n\n"
+            f"👤 User ID: `{user_id}`\n"
+            f"📅 Date: `{Time_Date()['mf']}`\n"
+            f"📅 Date (Persian calendar): `{Time_Date()['jf']}`\n"
+            f"🎫 Service code: `{CodeService}`\n"
+            f"**🔷 Config name:** `{username}`\n"
+            f"⏳ Config length: {timeConfig} days\n"
+            f"📦 Config data: {gbConfig} GB\n"
+            f"🎫 Panel code: `{panel.code}`\n"
+            f"🌐 Panel name `{panel.name}`\n"
+            f"🔗 Config link: `{subscription_url}`"
+        ),
     )
 
     await Kenzo.send_message(

@@ -1,4 +1,7 @@
+from app.services.log_language import LogText, lt
+
 """Text templates for admin wallets."""
+
 
 WALLETS_MENU_EMPTY = "💼 **مدیریت کیف پول‌ها**\n\nهیچ کیف پولی ثبت نشده است.\n\nروی گزینه‌های زیر کلیک کنید:"
 WALLETS_MENU_HEADER = "💼 **مدیریت کیف پول‌ها**\n\n"
@@ -63,6 +66,7 @@ GROUP_CHARGE_NO_USERS = "❌ **شارژ گروهی**\n\nهیچ کاربری یا
 
 ALL_USERS_LABEL = "تمام کاربرها"
 ACTIVE_SERVICE_USERS_LABEL = "کاربرهای دارای سرویس فعال"
+_USER_TYPE_LABELS_EN = {ALL_USERS_LABEL: "all users", ACTIVE_SERVICE_USERS_LABEL: "users with an active service"}
 
 
 def wallet_api_key_prompt(wallet_type: str | None = None, *, api_key_status: str | None = None) -> str:
@@ -197,8 +201,8 @@ def group_charge_log_message(
     failed_count: int,
     amount: int,
     total_charged: int,
-) -> str:
-    return (
+) -> LogText:
+    return lt(
         f"💰 **شارژ گروهی**\n\n"
         f"👤 ادمین: `{admin_id}`\n"
         f"📋 عملیات: اضافه کردن موجودی به کاربران\n"
@@ -207,7 +211,16 @@ def group_charge_log_message(
         f"✅ موفق: {success_count}\n"
         f"❌ ناموفق: {failed_count}\n"
         f"💰 مبلغ هر نفر: `{amount:,}` تومان\n"
-        f"💰 کل مبلغ: `{total_charged:,}` تومان"
+        f"💰 کل مبلغ: `{total_charged:,}` تومان",
+        f"💰 **Group top-up**\n\n"
+        f"👤 Admin: `{admin_id}`\n"
+        f"📋 Action: add balance to users\n"
+        f"🔹 Users: {_USER_TYPE_LABELS_EN.get(user_type_text, user_type_text)}\n"
+        f"👥 Number of users: {user_count}\n"
+        f"✅ Succeeded: {success_count}\n"
+        f"❌ Failed: {failed_count}\n"
+        f"💰 Amount each: `{amount:,}` toman\n"
+        f"💰 Total: `{total_charged:,}` toman",
     )
 
 
@@ -263,8 +276,8 @@ def group_reset_result(
 
 def group_reset_log_message(
     admin_id, user_type_text: str, tested_count: int, reset_count: int, success_count: int, failed_count: int
-) -> str:
-    return (
+) -> LogText:
+    return lt(
         f"🔄 **ریست دریافت تست**\n\n"
         f"👤 ادمین: `{admin_id}`\n"
         f"📋 عملیات: ریست فیلد `tested` از 1 به 0\n"
@@ -272,7 +285,15 @@ def group_reset_log_message(
         f"👥 تعداد کل کاربرانی که تست گرفته‌اند: {tested_count}\n"
         f"🔄 تعداد کاربرانی که ریست شدند: {reset_count}\n"
         f"✅ موفق: {success_count}\n"
-        f"❌ ناموفق: {failed_count}"
+        f"❌ ناموفق: {failed_count}",
+        f"🔄 **Free-trial reset**\n\n"
+        f"👤 Admin: `{admin_id}`\n"
+        f"📋 Action: reset the `tested` field from 1 to 0\n"
+        f"🔹 Users: {_USER_TYPE_LABELS_EN.get(user_type_text, user_type_text)}\n"
+        f"👥 Users who have taken a trial: {tested_count}\n"
+        f"🔄 Users reset: {reset_count}\n"
+        f"✅ Succeeded: {success_count}\n"
+        f"❌ Failed: {failed_count}",
     )
 
 

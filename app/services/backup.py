@@ -14,6 +14,7 @@ from urllib.parse import unquote, urlparse
 
 from app.db.crud.log_channels import LogChannelManager
 from app.logger import LogTag, LogType, get_logger
+from app.services.log_language import lt
 from app.telegram.shared.utils.logging import send_log_message
 from config import SQLALCHEMY_DATABASE_URL
 
@@ -180,7 +181,10 @@ async def run_backup_and_send(*, trigger: str = "auto") -> BackupResult:
     try:
         zip_path = await create_backup_zip(temp_dir)
         size_mb = (await asyncio.to_thread(zip_path.stat)).st_size / (1024 * 1024)
-        caption = f"🗄 **بکاپ ربات**\n🔹 نوع: `{trigger}`\n📦 فایل: `{zip_path.name}`\n💾 حجم: `{size_mb:.2f}` MB"
+        caption = lt(
+            f"🗄 **بکاپ ربات**\n🔹 نوع: `{trigger}`\n📦 فایل: `{zip_path.name}`\n💾 حجم: `{size_mb:.2f}` MB",
+            f"🗄 **Bot backup**\n🔹 Type: `{trigger}`\n📦 File: `{zip_path.name}`\n💾 Size: `{size_mb:.2f}` MB",
+        )
         sent = await send_log_message(
             LogType.BACKUP,
             file=str(zip_path),
