@@ -53,7 +53,7 @@ export function ButtonsTab({ data, focusKey, onFocusHandled }: ButtonsTabProps) 
     return data.buttons.filter((button) => {
       if (section !== ALL && button.section !== section) return false;
       if (!needle) return true;
-      return [button.key, button.title, button.text, button.default_text].some((value) =>
+      return [button.key, button.title, button.text, button.default_text, button.text_en, button.default_text_en].some((value) =>
         (value || "").toLowerCase().includes(needle)
       );
     });
@@ -171,6 +171,7 @@ function ButtonEditor({
   const defaultIcon = button.default_icon != null ? String(button.default_icon) : "";
   const [draft, setDraft] = useState({
     text: button.text || "",
+    text_en: button.text_en || "",
     style: styleDraftOf(button),
     icon: button.icon != null ? String(button.icon) : defaultIcon,
   });
@@ -204,6 +205,14 @@ function ButtonEditor({
           value={draft.text}
           maxLength={100}
           onChange={(event) => setDraft({ ...draft, text: event.target.value })}
+        />
+        <Input
+          label={t("panel.keyboard.englishText")}
+          ltr
+          placeholder={button.default_text_en || t("panel.keyboard.englishTextFallback")}
+          value={draft.text_en}
+          maxLength={100}
+          onChange={(event) => setDraft({ ...draft, text_en: event.target.value })}
         />
         <Input
           label={t("panel.common.premiumEmojiId")}
@@ -253,7 +262,7 @@ function ButtonEditor({
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => setDraft({ text: "", style: "none", icon: defaultIcon })}
+            onClick={() => setDraft({ text: "", text_en: "", style: "none", icon: defaultIcon })}
             title={t("panel.keyboard.resetButtonHint")}
           >
             <RotateCcw size={14} />

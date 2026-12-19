@@ -8,7 +8,7 @@ from telethon.tl.custom import Message
 
 from app import Kenzo
 from app.db.crud.discount_codes import DiscountCodeManager
-from app.db.crud.keyboards import get_button_text
+from app.db.crud.keyboards import get_button_labels
 from app.db.crud.panels import PanelsManager
 from app.db.crud.plans import PlanManager
 from app.db.crud.services import ServiceCRUD
@@ -20,6 +20,7 @@ from app.services.billing.renewal import (
     require_panel_userid,
 )
 from app.services.panels.api_client import PasarguardAPI
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.buy import buy_topup_button
 from app.telegram.keyboards.common import is_keyboard_config_step
 from app.telegram.keyboards.home import bhome_buttons
@@ -68,8 +69,7 @@ async def my_services_handler(event: Message):
 @bot_is_offline
 async def service_message_handler(event: Message):
     msg = event.message.message or event.message.text or ""
-    info = await UserCRUD().read_user(event.sender_id)
-    lang = info.language if info and info.language else states.BOT_LANGUAGE
+    lang = await get_user_language(event.sender_id)
     step = await get_step(event.sender_id)
 
     if step == states.SERVICE_SEARCH_INPUT_STEP:
@@ -132,7 +132,6 @@ async def service_message_handler(event: Message):
         confirm_text_template = await get_bot_text(
             key="renewal_discount_confirm_text",
             default=DEFAULT_BOT_TEXTS["renewal_discount_confirm_text"],
-            lang="fa",
         )
 
         confirm_text = (
@@ -235,8 +234,7 @@ async def my_services_filter(event: Message) -> bool:
     msg = event.message.text or event.message.message or ""
     if msg == "/myaccount":
         return True
-    menu_text = await get_button_text("bt.menu_my_services", "🔑 سرویس های من")
-    return msg in {menu_text, "🔑 سرویس های من"}
+    return msg in await get_button_labels("bt.menu_my_services", "🔑 سرویس های من")
 
 
 async def service_message_filter(event: Message) -> bool:

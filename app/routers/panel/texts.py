@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 
 from app.db.crud.bot_texts import BotTextCRUD
 from app.db.models.bot_text import BotText
-from app.i18n import DEFAULT_LANGUAGE
+from app.i18n import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES
 from app.models.panel.common import ActionResponse
 from app.models.panel.texts import (
     BANNER_POSITIONS,
@@ -28,29 +28,32 @@ router = APIRouter()
 UNLISTED_SECTION = "unlisted"
 
 
-def _entry(key: str, definition: dict, row) -> PanelTextEntry:
+def _entry(key: str, definition: dict, row, lang: str | None = None) -> PanelTextEntry:
     return PanelTextEntry(
         key=key,
         title=definition.get("title") or key,
         placeholders=definition.get("placeholders") or {},
         value=row.value if row else None,
-        default_value=default_bot_text(key, row.lang if row else None),
-        lang=row.lang if row else None,
+        default_value=default_bot_text(key, row.lang if row else lang),
+        lang=row.lang if row else lang,
         banner_url=row.banner_url if row else None,
         banner_position=row.banner_position if row else None,
         stored=row is not None,
     )
 
 
-def _matches(query: str, key: str, definition: dict, row) -> bool:
+def _matches(query: str, key: str, definition: dict, row, lang: str | None = None) -> bool:
     if not query:
         return True
-    value = (row.value if row else None) or default_bot_text(key, row.lang if row else None) or ""
+    value = (row.value if row else None) or default_bot_text(key, row.lang if row else lang) or ""
     haystack = " ".join([key, str(definition.get("title") or ""), value]).lower()
     return query in haystack
 
 
-def _stored_by_key(rows: list[BotText]) -> dict[str, BotText]:
+def _stored_by_key(rows: list[BotText], lang: str | None = None) -> dict[str, BotText]:
+    if lang:
+        # A row saved without a language belongs to the default one.
+        rows = [row for row in rows if (row.lang or DEFAULT_LANGUAGE) == lang]
     stored: dict[str, BotText] = {}
     for row in rows:
         if row.key not in stored or row.lang == DEFAULT_LANGUAGE:
@@ -61,7 +64,9 @@ def _stored_by_key(rows: list[BotText]) -> dict[str, BotText]:
 @router.post("/panel/texts", response_model=PanelTextsResponse)
 async def list_texts(payload: PanelTextsRequest, request: Request) -> PanelTextsResponse:
     async def handle(_: PanelActor) -> PanelTextsResponse:
-        stored = _stored_by_key(await BotTextCRUD().get_all())
+        requested = payload.lang.strip()
+        lang = requested if requested in SUPPORTED_LANGUAGES else None
+        stored = _stored_by_key(await BotTextCRUD().get_all(), lang)
         query = payload.q.strip().lower()
         known: set[str] = set()
         sections: list[PanelTextSection] = []
@@ -72,8 +77,8 @@ async def list_texts(payload: PanelTextsRequest, request: Request) -> PanelTexts
                 key = definition["key"]
                 known.add(key)
                 row = stored.get(key)
-                if _matches(query, key, definition, row):
-                    entries.append(_entry(key, definition, row))
+                if _matches(query, key, definition, row, lang):
+                    entries.append(_entry(key, definition, row, lang))
             if entries:
                 sections.append(
                     PanelTextSection(
@@ -85,9 +90,9 @@ async def list_texts(payload: PanelTextsRequest, request: Request) -> PanelTexts
                 )
 
         extra = [
-            _entry(key, {}, stored[key])
+            _entry(key, {}, stored[key], lang)
             for key in sorted(stored)
-            if key not in known and _matches(query, key, {}, stored[key])
+            if key not in known and _matches(query, key, {}, stored[key], lang)
         ]
         if extra:
             sections.append(PanelTextSection(key=UNLISTED_SECTION, entries=extra))

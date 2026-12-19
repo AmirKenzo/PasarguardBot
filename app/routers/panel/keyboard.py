@@ -29,6 +29,7 @@ from app.telegram.keyboards.registry import (
     KEYBOARD_BUTTON_DEFAULTS,
     KEYBOARD_BUTTON_TITLES,
 )
+from app.utils.text.button_labels import packaged_button_label
 from app.utils.text.glass import GLASS_STYLE, glass_text, unglass_text
 
 router = APIRouter()
@@ -86,6 +87,8 @@ async def keyboard_overview(payload: PanelRequest, request: Request) -> PanelKey
                     title=KEYBOARD_BUTTON_TITLES.get(key, key),
                     default_text=_default_text(key),
                     text=unglass_text(row.button_text) if row and row.button_text else None,
+                    default_text_en=packaged_button_label(key, "en"),
+                    text_en=(row.button_text_en if row else None) or None,
                     style=row.button_style if row is not None else None,
                     default_style=default_style,
                     default_icon=default_icon,
@@ -166,6 +169,7 @@ async def save_button(payload: PanelKeyboardButtonSaveRequest, request: Request)
         # it is baked into the stored text. Handlers match a press against that
         # same stored text, which is how the button keeps working either way.
         label = unglass_text(payload.text.strip())
+        label_en = unglass_text(payload.text_en.strip()) if payload.text_en is not None else None
         if style == GLASS_STYLE:
             label = glass_text(label)
 
@@ -178,6 +182,7 @@ async def save_button(payload: PanelKeyboardButtonSaveRequest, request: Request)
         ok = await KeyboardButtonCRUD().set_button(
             key,
             button_text=label,
+            button_text_en=label_en,
             button_style=style_value,
             button_icon=icon_value,
             clear_icon=not icon_raw,

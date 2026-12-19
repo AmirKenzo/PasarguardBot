@@ -603,7 +603,10 @@ class UserManager:
 
 
 async def add_user(user_id, step, time_s=None, language=None):
-    """Create or update user row in DB. Only persistent status values are stored."""
+    """Create or update user row in DB. Only persistent status values are stored.
+
+    ``language`` is for a new row; a registered user's choice changes only through ``set_user_language``.
+    """
     db_status = step if step in PERSISTENT_USER_STATUS_STEPS else None
     if db_status in LEGACY_STATUS_VALUES:
         db_status = None
@@ -613,8 +616,6 @@ async def add_user(user_id, step, time_s=None, language=None):
         if existing_user:
             if db_status is not None:
                 existing_user.status = db_status
-            if language is not None:
-                existing_user.language = language
         else:
             session.add(
                 User(

@@ -28,6 +28,7 @@ from app.logger import get_logger
 from app.panel import audit
 from app.routers.panel.auth import PanelActor
 from app.services.panels.settings import resolve_panel_update_kwargs
+from app.services.users.language import get_user_language
 from app.telegram.admin.settings_payment.texts import (
     CARD_HOLDER_NOT_SET,
     TX_APPROVED_USER_MESSAGE,
@@ -193,7 +194,9 @@ async def approve_transaction(ctx: PanelActor, tx_id: int) -> bool:
     bonus_line = (
         f"🎁 بونوس: +{bonus:,} ({settings.manual_bonus_percent}%)\n💰 مجموع: {total:,} تومان\n" if bonus > 0 else ""
     )
-    template = await get_bot_text(key="manual_card_approved_message", default=TX_APPROVED_USER_MESSAGE, lang="fa")
+    template = await get_bot_text(
+        key="manual_card_approved_message", default=TX_APPROVED_USER_MESSAGE, lang=await get_user_language(user_id)
+    )
     message = template.format(user_id=user_id, amount=f"{amount:,}", bonus_line=bonus_line)
     await notify_user(user_id, message)
     return True
@@ -212,7 +215,9 @@ async def reject_transaction(ctx: PanelActor, tx_id: int) -> bool:
 
     await ManualAutoApproveRuleCRUD.cancel_schedule(tx_id)
     await _audit(ctx, "tx_reject", target_type="transaction", target_id=tx_id, detail={"amount": amount})
-    template = await get_bot_text(key="manual_card_rejected_message", default=TX_REJECTED_USER_MESSAGE, lang="fa")
+    template = await get_bot_text(
+        key="manual_card_rejected_message", default=TX_REJECTED_USER_MESSAGE, lang=await get_user_language(user_id)
+    )
     await notify_user(user_id, template.format(amount=f"{amount:,}"))
     return True
 
@@ -237,7 +242,11 @@ async def request_receipt_fix_transaction(ctx: PanelActor, tx_id: int) -> bool:
 
     current_cards = await ManualCardManager().get_all_cards()
     current_card = next((card for card in current_cards if card.active), None)
-    template = await get_bot_text(key="manual_card_receipt_fix_message", default=TX_RECEIPT_FIX_USER_MESSAGE, lang="fa")
+    template = await get_bot_text(
+        key="manual_card_receipt_fix_message",
+        default=TX_RECEIPT_FIX_USER_MESSAGE,
+        lang=await get_user_language(user_id),
+    )
     message = template.format(
         amount=f"{amount:,}",
         amount_toman=f"{amount:,}",
@@ -263,7 +272,9 @@ async def report_card_mismatch_transaction(ctx: PanelActor, tx_id: int) -> bool:
     current_cards = await ManualCardManager().get_all_cards()
     current_card = next((card for card in current_cards if card.active), None)
     template = await get_bot_text(
-        key="manual_card_card_mismatch_message", default=TX_CARD_MISMATCH_USER_MESSAGE, lang="fa"
+        key="manual_card_card_mismatch_message",
+        default=TX_CARD_MISMATCH_USER_MESSAGE,
+        lang=await get_user_language(user_id),
     )
     message = template.format(
         current_card_name=getattr(current_card, "name", "") or CARD_HOLDER_NOT_SET,

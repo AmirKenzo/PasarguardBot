@@ -6,6 +6,7 @@ from telethon import events
 
 from app.db.crud.channels import ChannelManager
 from app.db.crud.user import clear_reactivatable_status
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.home import bhome_buttons
 from app.telegram.shared.guards.channel_gate import (
     CHANNEL_JOIN_MESSAGE,
@@ -23,7 +24,7 @@ async def check_join_callback(event: events.CallbackQuery.Event):
     if await get_step(event.sender_id) == "ban":
         return
 
-    lang = await helpers.get_user_lang(event.sender_id)
+    lang = await get_user_language(event.sender_id)
     not_joined_channels = await get_not_joined_channels(event.sender_id)
 
     if not not_joined_channels:

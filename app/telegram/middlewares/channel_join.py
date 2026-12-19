@@ -9,6 +9,7 @@ from app.telegram.shared.guards.channel_gate import (
     get_message_text,
     is_reserved_start_deeplink,
 )
+from app.telegram.shared.guards.language_gate import LANGUAGE_PICK_PREFIX
 
 CHECK_JOIN_CALLBACK = "Check_join"
 
@@ -25,7 +26,8 @@ class ChannelJoinMiddleware(BaseMiddleware):
 
         if ctx.is_callback:
             data = ctx.event.data.decode("utf-8")
-            return data != CHECK_JOIN_CALLBACK
+            # Answering the language question comes before joining; /start then checks the channels.
+            return data != CHECK_JOIN_CALLBACK and not data.startswith(LANGUAGE_PICK_PREFIX)
 
         if ctx.is_newmessage:
             return is_reserved_start_deeplink(ctx.event) or not get_message_text(ctx.event).lower().startswith("/start")

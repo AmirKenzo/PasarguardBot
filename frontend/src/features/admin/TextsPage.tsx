@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, FolderOpen, MousePointerClick, RotateCcw, Search, SearchX, TriangleAlert, X as XIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/layout/PageHeader";
-import { Button, ErrorState, Skeleton } from "../../components/ui";
+import { Button, ChipTabs, ErrorState, Skeleton } from "../../components/ui";
 import { panelTextsApi } from "../../api/panel";
 import type { PanelTextEntry, PanelTextSection } from "../../types/panel";
 import { usePanelAction, usePanelQuery } from "../../queries/usePanelApi";
@@ -11,8 +11,11 @@ import { baselineText, canSaveText, TextEditor } from "./texts/TextEditor";
 
 const ALL = "all";
 const UNLISTED_SECTION = "unlisted";
-// The bot reads its texts with lang="fa"; a new override defaults to it, an existing one keeps its own.
-const DEFAULT_TEXT_LANGUAGE = "fa";
+// Each language has its own overrides. The names stay in their own language, like the bot shows them.
+const TEXT_LANGUAGES = [
+  { value: "fa", label: "فارسی" },
+  { value: "en", label: "English" },
+];
 const INVALIDATE = [["texts"]];
 
 type Filter = "all" | "set" | "unset";
@@ -27,7 +30,8 @@ function previewLine(value: string): string {
 export default function AdminTextsPage() {
   const { t } = useTranslation();
   // Load every key once and filter on the client so search is instant.
-  const query = usePanelQuery(["texts", ""], (auth) => panelTextsApi.listTexts({ ...auth, q: "" }));
+  const [language, setLanguage] = useState("fa");
+  const query = usePanelQuery(["texts", language], (auth) => panelTextsApi.listTexts({ ...auth, q: "", lang: language }));
   const save = usePanelAction(panelTextsApi.saveText, { invalidate: INVALIDATE });
   const remove = usePanelAction(panelTextsApi.deleteText, { invalidate: INVALIDATE });
 
@@ -75,7 +79,7 @@ export default function AdminTextsPage() {
     if (!selected || !canSaveText(draft, baselineText(selected), !selected.stored)) return;
     // Banner fields are left out on purpose so whatever is stored stays untouched.
     save.mutate(
-      { key: selected.key, value: draft, lang: selected.lang || DEFAULT_TEXT_LANGUAGE },
+      { key: selected.key, value: draft, lang: selected.lang || language },
       { onSuccess: () => onDone?.() }
     );
   };
@@ -125,6 +129,21 @@ export default function AdminTextsPage() {
     <>
       <div className={editing ? "hidden lg:block" : ""}>
         <PageHeader title={t("panel.common.botTexts")} subtitle={t("panel.texts.subtitle")} />
+      </div>
+
+      <div className={`flex-wrap items-center gap-x-3 gap-y-1.5 ${editing ? "hidden lg:flex" : "flex"}`}>
+        <ChipTabs
+          options={TEXT_LANGUAGES}
+          value={language}
+          onChange={(next) => {
+            if (next === language) return;
+            guard(() => {
+              open(null);
+              setLanguage(next);
+            });
+          }}
+        />
+        {language !== "fa" && <p className="text-xs text-muted">{t("panel.texts.englishHint")}</p>}
       </div>
 
       <div

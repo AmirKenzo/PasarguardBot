@@ -11,7 +11,6 @@ from telethon.tl.custom import Message
 from app import Kenzo
 from app.db.crud.keyboards import KeyboardButtonCRUD
 from app.db.crud.panels import PanelsManager
-from app.db.crud.user import UserCRUD
 from app.logger import get_logger
 from app.services.panels.auth import (
     AUTH_API_KEY,
@@ -44,6 +43,7 @@ from app.services.panels.settings import (
     update_volume_plan_in_feature_settings,
     validate_node_prefix,
 )
+from app.services.users.language import get_user_language
 from app.telegram.admin.manage_user.service import delete_message
 from app.telegram.admin.panels.locations_view import (
     LOCATIONS_PANEL_KEY,
@@ -106,8 +106,7 @@ async def panel_admin_message_handler(event: Message):
     msg = (event.message.text or "").strip()
     user_id = event.sender_id
     step = await get_step(user_id)
-    info = await UserCRUD().read_user(user_id)
-    lang = info.language if info and info.language else "fa"
+    lang = await get_user_language(user_id)
 
     if step == "ChangePanelUrl" and msg:
         await delete_message(event, offset=-1)

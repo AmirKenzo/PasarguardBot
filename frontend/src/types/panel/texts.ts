@@ -23,6 +23,8 @@ export interface PanelTextSection {
 
 export interface PanelTextsRequest extends PanelAuthRequest {
   q?: string;
+  /** Language of the overrides and defaults to list. */
+  lang?: string;
 }
 
 export interface PanelTextsResponse extends PanelEnvelope {

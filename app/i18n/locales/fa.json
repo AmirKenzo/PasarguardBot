@@ -164,5 +164,13 @@
   },
   "button_templates": {
     "gateway_payment": "{emoji} پرداخت آنلاین ({title})"
+  },
+  "language": {
+    "choice_prompt": "🌐 لطفاً زبان خود را انتخاب کنید:\n🌐 Please choose your language:",
+    "settings_button": "🌐 زبان ربات: {language}",
+    "settings_prompt": "🌐 زبان ربات را انتخاب کنید:",
+    "changed": "✅ زبان ربات روی فارسی تنظیم شد.",
+    "unavailable": "⛔️ انتخاب زبان در حال حاضر فعال نیست.",
+    "back": "بازگشت"
   }
 }

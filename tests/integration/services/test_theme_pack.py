@@ -285,3 +285,32 @@ def test_exported_pack_round_trips_through_json(db) -> None:
     again = json.loads(tp.pack_to_json(pack))
     statuses = {item.status for item in run(tp.preview(again)).items}
     assert statuses == {"same"}
+
+
+# --- English button labels --------------------------------------------------------------
+
+
+def test_english_button_label_is_exported_applied_and_undone(db) -> None:
+    key = "bt.menu_help"
+
+    async def label() -> str | None:
+        async with db() as s:
+            row = (await s.execute(select(KeyboardButton).where(KeyboardButton.button_key == key))).scalar_one()
+            return row.button_text_en
+
+    async def scenario():
+        async with db() as s:
+            s.add(KeyboardButton(button_key=key, button_text="", button_text_en="Old", hidden=False))
+            await s.commit()
+        exported = await tp.build_pack(button_keys=[key])
+        pack = _pack(buttons={key: {"text_en": "Guides"}})
+        previewed = (await tp.preview(pack)).items[0]
+        await tp.apply(pack, None, actor_id=1)
+        applied = await label()
+        await tp.undo_last_import()
+        return exported["buttons"][key], previewed, applied, await label()
+
+    exported, previewed, applied, undone = run(scenario())
+    assert exported == {"text_en": "Old"}
+    assert (previewed.status, previewed.incoming) == (tp.STATUS_CHANGED, "Guides")
+    assert (applied, undone) == ("Guides", "Old")

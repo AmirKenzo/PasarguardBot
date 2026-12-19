@@ -6,20 +6,21 @@ import contextlib
 
 from telethon import events
 
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.home import bhome_buttons
 from app.telegram.plugins import PluginContext
 from app.telegram.shared.guards.callback_guards import SESSION_RESTART_CALLBACK
 from app.telegram.shared.utils.maintenance import bot_is_offline
 from app.telegram.shared.utils.rate_limit import debounce_callback
 from app.telegram.state import clear_user, set_step
-from app.telegram.user.start.helpers import fetch_welcome_text, get_user_lang
+from app.telegram.user.start.helpers import fetch_welcome_text
 
 MODULE_NAME = "user.navigation"
 MODULE_DESCRIPTION = "Shared user navigation callbacks (cancel-to-home, no-op buttons)"
 
 
 async def _send_home(event: events.CallbackQuery.Event) -> None:
-    lang = await get_user_lang(event.sender_id)
+    lang = await get_user_language(event.sender_id)
     text = await fetch_welcome_text(lang)
     with contextlib.suppress(Exception):
         await event.delete()

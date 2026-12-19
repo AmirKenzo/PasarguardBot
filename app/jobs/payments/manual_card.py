@@ -13,6 +13,7 @@ from app.db.crud.transactions import TransactionCRUD
 from app.db.crud.user import UserCRUD
 from app.logger import get_logger
 from app.services.billing.direct_pay_fulfillment import try_fulfill_after_manual_credit
+from app.services.users.language import get_user_language
 from app.telegram.admin.settings_payment.texts import TX_APPROVED_USER_MESSAGE
 from app.utils.text.bot_texts import get_bot_text
 
@@ -49,7 +50,9 @@ class ManualCardProcessor(BasePaymentProcessor):
                         else ""
                     )
                     template = await get_bot_text(
-                        key="manual_card_approved_message", default=TX_APPROVED_USER_MESSAGE, lang="fa"
+                        key="manual_card_approved_message",
+                        default=TX_APPROVED_USER_MESSAGE,
+                        lang=await get_user_language(tx.user_id),
                     )
                     mesg = template.format(
                         user_id=tx.user_id,

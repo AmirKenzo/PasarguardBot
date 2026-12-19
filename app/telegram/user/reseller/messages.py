@@ -3,7 +3,7 @@
 from telethon import events
 from telethon.tl.custom import Message
 
-from app.db.crud.keyboards import get_button_text
+from app.db.crud.keyboards import get_button_labels
 from app.db.crud.reseller_accounts import ResellerAccountCRUD
 from app.db.crud.settings import SettingsManager
 from app.services.reseller.purchase import buy_reseller_open
@@ -66,11 +66,11 @@ async def reseller_menu_message(event: Message):
     if not event.is_private:
         return
     msg = (event.message.text or "").strip()
-    buy_text = await get_button_text("bt.menu_buy_reseller", states.RESELLER_MENU_MESSAGE)
-    my_text = await get_button_text("bt.menu_my_resellers", states.MY_RESELLERS_MESSAGE)
+    buy_labels = await get_button_labels("bt.menu_buy_reseller", states.RESELLER_MENU_MESSAGE)
+    my_labels = await get_button_labels("bt.menu_my_resellers", states.MY_RESELLERS_MESSAGE)
     settings = await SettingsManager().get_settings()
 
-    if msg == buy_text:
+    if msg in buy_labels:
         if not await buy_reseller_open(settings):
             await event.respond("⛔️ فروش توسط ادمین بسته است.")
             return
@@ -81,7 +81,7 @@ async def reseller_menu_message(event: Message):
         await show_reseller_panel_picker(event)
         return
 
-    if msg == my_text:
+    if msg in my_labels:
         await _send_my_resellers_list(event)
 
 
@@ -89,9 +89,9 @@ async def _reseller_menu_filter(event: Message) -> bool:
     if not event.is_private or not event.message.text:
         return False
     msg = event.message.text.strip()
-    buy_text = await get_button_text("bt.menu_buy_reseller", states.RESELLER_MENU_MESSAGE)
-    my_text = await get_button_text("bt.menu_my_resellers", states.MY_RESELLERS_MESSAGE)
-    return msg in (buy_text, my_text)
+    buy_labels = await get_button_labels("bt.menu_buy_reseller", states.RESELLER_MENU_MESSAGE)
+    my_labels = await get_button_labels("bt.menu_my_resellers", states.MY_RESELLERS_MESSAGE)
+    return msg in buy_labels | my_labels
 
 
 def register(client):

@@ -44,6 +44,7 @@ from app.services.panels.settings import (
 )
 from app.services.purchase_report import send_purchase_report
 from app.services.subscriptions.links import format_subscription_links_for_message
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.buy import (
     build_buy_confirm_button_rows,
     build_buy_service_selection_rows,
@@ -63,7 +64,6 @@ from app.telegram.shared.utils.username import (
     is_panel_username_conflict,
 )
 from app.telegram.state import clear_user, delete_data_many, get_data, get_data_many, set_data, set_step
-from app.telegram.user.shop import states
 from app.utils.formatting.conversions import convert_storage, gigabytes_to_bytes, plan_duration_to_expire
 from app.utils.formatting.dates import Time_Date
 from app.utils.formatting.traffic import format_ip_limit
@@ -72,11 +72,6 @@ from app.utils.text.bot_texts import get_bot_text
 from app.utils.text.default_texts import DEFAULT_BOT_TEXTS
 
 logger = get_logger(__name__)
-
-
-async def _user_lang(user_id: int) -> str:
-    info = await UserCRUD().read_user(user_id)
-    return info.language if info and info.language else states.BOT_LANGUAGE
 
 
 async def _format_bot_text(key: str, default: str, lang: str, **placeholders: object) -> str:
@@ -337,14 +332,14 @@ async def _show_buy_username_prompt(event) -> None:
     username_message = await get_bot_text(
         key="enter_username_message",
         default=DEFAULT_BOT_TEXTS["enter_username_message"],
-        lang=await _user_lang(event.sender_id),
+        lang=await get_user_language(event.sender_id),
     )
     await event.edit(username_message, buttons=await build_buy_username_prompt_rows())
 
 
 async def _confirm_buy_username(event, username: str, *, edit: bool) -> None:
     panel, gig, plan = await _buy_username_context(event.sender_id)
-    lang = await _user_lang(event.sender_id)
+    lang = await get_user_language(event.sender_id)
     confirm_text = await _buy_confirm_text(
         username=username,
         panel=panel,
@@ -405,7 +400,7 @@ async def create_vpn_purchase_for_user(
     event=None,
 ) -> tuple[bool, str]:
     """Create VPN config, deduct wallet, notify user. Works with or without a Telethon event."""
-    lang = await _user_lang(user_id)
+    lang = await get_user_language(user_id)
     if payload:
         gig = payload.get("gig")
         panel_code = payload.get("panel")
@@ -536,7 +531,6 @@ async def create_vpn_purchase_for_user(
     txt_template = await get_bot_text(
         key="config_purchase_success_message",
         default=DEFAULT_BOT_TEXTS["config_purchase_success_message"],
-        lang="fa",
     )
     txt = (
         txt_template.replace("{service_code}", str(code_service))
@@ -643,7 +637,7 @@ async def create_vpn_purchase_for_user(
 
 
 async def _complete_vpn_purchase(event, *, amount: int, discount_code: str | None = None) -> None:
-    lang = await _user_lang(event.sender_id)
+    lang = await get_user_language(event.sender_id)
     gig, panel_code, plan = await _load_purchase_context(event.sender_id)
     if gig is None or panel_code is None or plan is None:
         await event.edit("خطا: اطلاعات مورد نیاز پیدا نشد.", buttons=await bhome_buttons(event.sender_id, lang))
@@ -667,7 +661,7 @@ async def _complete_vpn_purchase(event, *, amount: int, discount_code: str | Non
         if snapshotted and await start_direct_pay_topup(event):
             return
         await event.delete()
-        await event.respond("💸", buttons=await bhome_buttons(event.sender_id, "fa"))
+        await event.respond("💸", buttons=await bhome_buttons(event.sender_id))
         await event.respond(message, buttons=await create_balance_button(event.sender_id))
         return
 

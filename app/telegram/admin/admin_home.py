@@ -6,7 +6,7 @@ from telethon import Button, events
 from telethon.tl.custom import Message
 
 from app import Kenzo
-from app.db.crud.keyboards import get_button_text
+from app.db.crud.keyboards import get_button_labels
 from app.db.crud.log_channels import LogChannelManager
 from app.telegram.keyboards.admin import DOCS_URL, Panel_Admin_Buttons
 from app.telegram.keyboards.common import is_keyboard_config_step
@@ -118,8 +118,7 @@ async def _admin_menu_entry_filter(event: Message) -> bool:
     msg = (event.message.text or "").strip()
     if msg == "🔗 لینک های آماده":
         return True
-    menu_text = await get_button_text("bt.menu_admin_panel", "⚙️ پنل مدیریت")
-    return msg in {menu_text, "⚙️ پنل مدیریت"}
+    return msg in await get_button_labels("bt.menu_admin_panel", "⚙️ پنل مدیریت")
 
 
 async def admin_menu_entry_handler(event: Message):

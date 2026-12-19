@@ -53,6 +53,7 @@ from app.services.subscriptions.links import (
     format_subscription_links_for_message,
     resolve_subscription_display_urls,
 )
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.buy import (
     build_ms_renew_confirm_button_rows,
     ms_renew_back_button,
@@ -89,7 +90,7 @@ from app.telegram.user.services.helpers import (
     group_durations,
 )
 from app.telegram.user.services.search import SERVICE_SEARCH_PROMPT
-from app.telegram.user.services.states import BOT_LANGUAGE, SUB_LINKS_PAGE_LIMIT
+from app.telegram.user.services.states import SUB_LINKS_PAGE_LIMIT
 from app.utils.formatting.conversions import convert_storage, gigabytes_to_bytes, plan_duration_to_expire
 from app.utils.formatting.dates import Time_Date, timestamp_to_persian_expiry
 from app.utils.formatting.traffic import format_ip_limit, format_size
@@ -127,8 +128,7 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
     if not await run_service_callback_guards(event, data):
         return
 
-    info = await UserCRUD().read_user(event.sender_id)
-    lang = info.language if info and info.language else BOT_LANGUAGE
+    lang = await get_user_language(event.sender_id)
 
     if data.startswith(states.SERVICE_SEARCH_OPEN_PREFIX):
         service_code = data[len(states.SERVICE_SEARCH_OPEN_PREFIX) :]
@@ -248,14 +248,12 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                     duration_message_tamdid = await get_bot_text(
                         key="buy_select_duration_message",
                         default=DEFAULT_BOT_TEXTS["buy_select_duration_message"],
-                        lang="fa",
                     )
                     renewal_text += f"**{duration_message_tamdid}**"
                 else:
                     renewal_text = await get_bot_text(
                         key="renewal_step_one_text",
                         default=DEFAULT_BOT_TEXTS["renewal_step_one_text"],
-                        lang="fa",
                     )
 
                 _back_tamdid = await _back_to_service(event.sender_id, str(result.code))
@@ -288,7 +286,6 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                     renewal_text = await get_bot_text(
                         key="renewal_step_one_text",
                         default=DEFAULT_BOT_TEXTS["renewal_step_one_text"],
-                        lang="fa",
                     )
 
                 await set_step(event.sender_id, "selectTamdid")
@@ -339,7 +336,6 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
             renewal_text_template = await get_bot_text(
                 key="renewal_step_two_text",
                 default=DEFAULT_BOT_TEXTS["renewal_step_two_text"],
-                lang="fa",
             )
 
             # Replace placeholders
@@ -406,7 +402,6 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
         confirm_text_template = await get_bot_text(
             key="renewal_final_step_text",
             default=DEFAULT_BOT_TEXTS["renewal_final_step_text"],
-            lang="fa",
         )
 
         # Replace placeholders
@@ -539,7 +534,6 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                 success_text_template = await get_bot_text(
                     key="renewal_success_text",
                     default=DEFAULT_BOT_TEXTS["renewal_success_text"],
-                    lang="fa",
                 )
 
                 # Replace placeholders
@@ -707,7 +701,6 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                     success_text_template = await get_bot_text(
                         key="renewal_success_text",
                         default=DEFAULT_BOT_TEXTS["renewal_success_text"],
-                        lang="fa",
                     )
 
                     # Replace placeholders

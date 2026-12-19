@@ -5,7 +5,7 @@ from telethon.tl.custom import Message
 
 from app import Kenzo
 from app.db.crud.discount_codes import DiscountCodeManager
-from app.db.crud.keyboards import get_button_text
+from app.db.crud.keyboards import get_button_labels
 from app.db.crud.user import UserCRUD
 from app.services.billing.sticky_discount import format_profile_sticky_discount, get_sticky_discount
 from app.telegram.keyboards.common import is_keyboard_config_step
@@ -22,7 +22,6 @@ MODULE_NAME = "user.profile"
 MODULE_REQUIRED = True
 MODULE_DESCRIPTION = "User profile flow"
 
-BOT_LANGUAGE = "fa"
 
 CALLBACK_BACK_TO_PROFILE = "back_to_profile"
 
@@ -105,8 +104,7 @@ async def menu_profile_filter(event):
     if is_keyboard_config_step(await get_step(event.sender_id)):
         return False
     msg = event.message.message or ""
-    profile_text = await get_button_text("bt.menu_profile", "🙍 پروفایل من")
-    return msg in PROFILE_MENU_ALIASES | {profile_text}
+    return msg in PROFILE_MENU_ALIASES | await get_button_labels("bt.menu_profile", "🙍 پروفایل من")
 
 
 @bot_is_offline

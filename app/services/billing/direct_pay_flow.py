@@ -11,6 +11,7 @@ from app.db.crud.keyboards import get_button_text
 from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD
 from app.services.billing import direct_pay_store
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.balance import create_inline_cartbcard
 from app.telegram.state import clear_user, get_data, set_data, set_step
 from app.telegram.user.balance.states import (
@@ -83,7 +84,7 @@ async def invoice_shortfall_notice(user_id: int, required_amount: int, *, renew:
     shortfall = required - balance
     if shortfall <= 0:
         return None
-    lang = user.language if user and user.language else "fa"
+    lang = await get_user_language(user_id)
     direct = await is_direct_pay_renew_enabled() if renew else await is_direct_pay_enabled()
     if direct:
         template = await get_bot_text(
@@ -132,7 +133,7 @@ async def build_insufficient_balance_message(
     balance = int(user.amount or 0) if user else 0
     required = int(required_amount)
     shortfall = max(required - balance, 0)
-    lang = user.language if user and user.language else "fa"
+    lang = await get_user_language(user_id)
 
     use_direct = renew or await is_direct_pay_enabled()
     if use_direct:
@@ -362,7 +363,7 @@ async def start_direct_pay_topup(event) -> bool:
         set_data(user_id, "direct_pay_volume", volume),
     )
 
-    lang = user.language if user and user.language else "fa"
+    lang = await get_user_language(user_id)
     if kind == direct_pay_store.KIND_RENEW:
         intro_template = await get_bot_text(
             key="direct_pay_renew_topup_intro",

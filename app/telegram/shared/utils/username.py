@@ -60,7 +60,6 @@ async def username_check_failed_text() -> str:
     return await get_bot_text(
         key="buy_username_check_failed",
         default=DEFAULT_BOT_TEXTS["buy_username_check_failed"],
-        lang="fa",
     )
 
 
@@ -72,12 +71,10 @@ async def handle_buy_username_conflict(event, username: str) -> None:
     alert_text = await get_bot_text(
         key="buy_username_conflict_alert",
         default=DEFAULT_BOT_TEXTS["buy_username_conflict_alert"],
-        lang="fa",
     )
     conflict_text = await get_bot_text(
         key="buy_username_conflict_message",
         default=DEFAULT_BOT_TEXTS["buy_username_conflict_message"],
-        lang="fa",
     )
     await event.answer(alert_text.replace("{username}", username), alert=True)
     await event.edit(

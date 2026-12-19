@@ -888,6 +888,7 @@
       "salesEnabled": "Sales enabled",
       "channelLock": "Channel membership lock",
       "gamesMode": "Games (/games)",
+      "languageChoiceMode": "Let users choose Persian or English",
       "tronPrice": "TRX price",
       "tonPrice": "TON price",
       "polPrice": "POL price",
@@ -978,6 +979,8 @@
       "smsWebhookRotate": "SMS webhook key regenerated"
     },
     "keyboard": {
+      "englishText": "Button text (English)",
+      "englishTextFallback": "Empty uses the main text",
       "emojiId": "Emoji ID",
       "emojiIdHint": "You can enter an emoji ID when editing any button — a raw number, emoji/ID, or tg://emoji?id=ID.",
       "icon": "Icon",
@@ -1546,6 +1549,7 @@
       "irGatewayTopUp": "{{name}} top-ups"
     },
     "texts": {
+      "englishHint": "Shown to people who use the bot in English. A text that isn’t set uses the built-in English, then your Persian text.",
       "subtitle": "Write your own text for any part of the bot. When a text isn’t set, the bot shows its default.",
       "statsSet_one": "{{count, number}} text set",
       "statsSet_other": "{{count, number}} texts set",

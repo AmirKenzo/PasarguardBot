@@ -18,7 +18,7 @@ from telethon import events
 from telethon.errors.rpcerrorlist import MessageNotModifiedError
 from telethon.tl.custom import Message
 
-from app.db.crud.keyboards import get_button_text
+from app.db.crud.keyboards import get_button_labels
 from app.db.crud.panels import PanelsManager
 from app.db.crud.services import ServiceCRUD, get_user_services_paginated
 from app.logger import get_logger
@@ -111,8 +111,7 @@ async def support_menu_filter(event: Message) -> bool:
     if is_wizard_step(step) or is_keyboard_config_step(step):
         return False
     msg = event.message.text or ""
-    support_text = await get_button_text("bt.menu_support", "☎️ پشتیبانی")
-    return msg in {support_text, "☎️ پشتیبانی", "/support"}
+    return msg == "/support" or msg in await get_button_labels("bt.menu_support", "☎️ پشتیبانی")
 
 
 @bot_is_offline
@@ -139,6 +138,7 @@ async def _is_reserved_text(msg: str) -> bool:
         "/dice",
         "/redeem",
         "/listapps",
+        "/language",
     )
 
     button_keys = [
@@ -165,7 +165,7 @@ async def _is_reserved_text(msg: str) -> bool:
         "bt.menu_support": "☎️ پشتیبانی",
         "bt.menu_uptime": "🔋 وضعیت سرویس ها",
     }
-    button_texts = [await get_button_text(key, defaults[key]) for key in button_keys]
+    button_texts = {label for key in button_keys for label in await get_button_labels(key, defaults[key])}
 
     other_texts = (
         "☎️",
@@ -255,7 +255,7 @@ async def support_message(event: Message):
 
     await event.reply(
         f"💬 پیام شما با موفقیت به پشتیبانی ارسال شد.\n🧾 سرویس مرتبط: {_target_context_text(target, service)}",
-        buttons=await bhome_buttons(user_id, "fa"),
+        buttons=await bhome_buttons(user_id),
     )
     await delete_data(user_id, TARGET_KEY)
     await delete_data(user_id, ORIGIN_KEY)
@@ -624,7 +624,6 @@ async def _support_text() -> str:
     return await get_bot_text(
         key="support_message",
         default=DEFAULT_BOT_TEXTS["support_message"],
-        lang="fa",
     )
 
 

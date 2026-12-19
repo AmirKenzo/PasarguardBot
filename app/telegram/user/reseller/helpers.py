@@ -47,6 +47,7 @@ from app.services.reseller.purchase import (
 )
 from app.services.reseller.usage_cap import USAGE_CAPPED_STATUS
 from app.services.telegram.rich_message import USAGE_HISTORY_PER_PAGE, prepare_rich_markdown
+from app.services.users.language import get_user_language
 from app.telegram.keyboards import reseller as rs_buttons
 from app.telegram.keyboards.home import bhome_buttons
 from app.telegram.shared.keyboards.panel_buttons import build_panel_display_button
@@ -73,7 +74,7 @@ logger = get_logger(__name__)
 
 
 async def get_reseller_text(key: str, default: str, user_id: int | None = None, **replacements: str) -> str:
-    lang = await _user_lang(user_id) if user_id else "fa"
+    lang = await get_user_language(user_id) if user_id else "fa"
     text = await get_bot_text(key=key, default=default, lang=lang)
     for placeholder, value in replacements.items():
         text = text.replace(f"{{{placeholder}}}", str(value))
@@ -90,11 +91,6 @@ async def reseller_status_label(account, user_id: int | None = None) -> str:
         "expired": "⌛ منقضی",
     }
     return labels.get(account.status, account.status)
-
-
-async def _user_lang(user_id: int) -> str:
-    info = await UserCRUD().read_user(user_id)
-    return info.language if info and info.language else "fa"
 
 
 async def check_user_balance(user_id: int, required_amount: int):
@@ -280,7 +276,7 @@ async def create_reseller_purchase_for_user(
     discount_code: str | None = None,
     event=None,
 ) -> tuple[bool, str]:
-    lang = await _user_lang(user_id)
+    lang = await get_user_language(user_id)
 
     if payload:
         plan_id = payload.get("reseller_plan_id")
@@ -355,7 +351,7 @@ async def create_reseller_purchase_for_user(
 
 async def _complete_reseller_purchase(event, *, amount: int, discount_code: str | None = None) -> None:
     user_id = event.sender_id
-    lang = await _user_lang(user_id)
+    lang = await get_user_language(user_id)
 
     plan_id = await get_data(user_id, "reseller_plan_id")
     panel_code = await get_data(user_id, "reseller_panel_code")
