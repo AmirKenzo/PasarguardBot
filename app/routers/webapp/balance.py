@@ -84,6 +84,18 @@ def _phone_verify_required(settings, user) -> bool:
     return bool(getattr(settings, "pay_phone_verify", True)) and not (getattr(user, "number", None) if user else None)
 
 
+# Same coins and order as the bot's crypto menu (create_inline_crypto_payment_buttons).
+CRYPTO_CURRENCIES = ("trx", "usdt", "usdt-ton", "usdt-bep20", "ton", "pol")
+
+
+async def _enabled_crypto_currencies(settings) -> list[str]:
+    """Coins the user can pay with: like the bot's menu, only those with a registered wallet."""
+    if not settings.arz_mode:
+        return []
+    wallets = WalletCRUD()
+    return [currency for currency in CRYPTO_CURRENCIES if await wallets.get_wallet_by_type(currency.upper())]
+
+
 @router.post("/webapp/balance/methods", response_model=BalanceMethodsResponse)
 async def get_balance_methods(request: BalanceMethodsRequest) -> BalanceMethodsResponse:
     """Get balance top-up methods (same as bot: manual card, crypto)."""
@@ -124,6 +136,7 @@ async def get_balance_methods(request: BalanceMethodsRequest) -> BalanceMethodsR
             auto_deposit_max=int(getattr(settings, "auto_deposit_max", 0) or 0),
             crypto_deposit_min=int(settings.crypto_deposit_min or 0),
             crypto_deposit_max=int(settings.crypto_deposit_max or 0),
+            crypto_currencies=await _enabled_crypto_currencies(settings),
             card_number=card_number,
             card_name=card_name,
             auto_card_number=getattr(settings, "cart_num", None) if auto_card_visible else None,
@@ -467,7 +480,7 @@ async def deposit_crypto(request: BalanceDepositCryptoRequest) -> BalanceDeposit
         if not settings or not settings.arz_mode:
             return BalanceDepositCryptoResponse(ok=False, error="پرداخت ارزی غیرفعال است")
         currency = (request.currency or "").strip().lower()
-        if currency not in ("trx", "usdt", "usdt-ton", "usdt-bep20", "ton", "pol"):
+        if currency not in CRYPTO_CURRENCIES:
             return BalanceDepositCryptoResponse(
                 ok=False, error="ارز نامعتبر. trx, usdt, usdt-ton, usdt-bep20, ton یا pol انتخاب کنید."
             )

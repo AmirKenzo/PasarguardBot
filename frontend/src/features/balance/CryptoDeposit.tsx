@@ -8,8 +8,6 @@ import type { CryptoCurrency } from "../../types/webapp";
 import { copyToClipboard, formatNumber } from "../../lib/format";
 import { useBalanceMethodsQuery, useDepositCryptoMutation } from "../../queries/useBalance";
 
-const CRYPTO_OPTIONS: CryptoCurrency[] = ["trx", "usdt", "usdt-ton", "usdt-bep20", "ton", "pol"];
-
 function parseAmount(value: string): number {
   return parseInt(value.replace(/,/g, ""), 10) || 0;
 }
@@ -19,11 +17,16 @@ export default function CryptoDeposit() {
   const { data: methods } = useBalanceMethodsQuery();
   const deposit = useDepositCryptoMutation();
   const { show } = useToast();
-  const [currency, setCurrency] = useState<CryptoCurrency>("trx");
+  const [picked, setPicked] = useState<CryptoCurrency | null>(null);
   const [amount, setAmount] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
+  const options = methods?.crypto_currencies ?? [];
+  const currency = picked && options.includes(picked) ? picked : options[0];
   const result = deposit.data;
+  const resultCurrency = result?.currency
+    ? t(`cryptoDeposit.currency.${result.currency}`, { defaultValue: result.currency.toUpperCase() })
+    : "";
   const min = methods?.crypto_deposit_min ?? 0;
   const max = methods?.crypto_deposit_max ?? 0;
 
@@ -37,6 +40,7 @@ export default function CryptoDeposit() {
   }, [result?.wallet_address, result?.amount_crypto, result?.currency]);
 
   async function handleSubmit() {
+    if (!currency) return;
     const value = parseAmount(amount);
     if (value < min || value > max) {
       show(t("cryptoDeposit.amountRangeError", { min: formatNumber(min), max: formatNumber(max) }), "error");
@@ -77,7 +81,7 @@ export default function CryptoDeposit() {
           )}
           {result.amount_crypto && (
             <div>
-              <p className="text-sm text-muted">{t("cryptoDeposit.amountFor", { currency: result.currency })}</p>
+              <p className="text-sm text-muted">{t("cryptoDeposit.amountFor", { currency: resultCurrency })}</p>
               <p className="font-mono text-lg text-text">{result.amount_crypto}</p>
               <Button
                 variant="secondary"
@@ -96,20 +100,24 @@ export default function CryptoDeposit() {
           )}
           <p className="text-xs text-muted">{t("cryptoDeposit.paymentDeadline")}</p>
         </Card>
+      ) : methods && !currency ? (
+        <Card className="p-5">
+          <p className="text-sm text-muted">{t("cryptoDeposit.noWallet")}</p>
+        </Card>
       ) : (
         <div className="space-y-4">
           <div>
             <p className="mb-2 text-sm text-muted">{t("cryptoDeposit.currencyType")}</p>
-            <div className="flex gap-2">
-              {CRYPTO_OPTIONS.map((c) => (
+            <div className="flex flex-wrap gap-2">
+              {options.map((c) => (
                 <Button
                   key={c}
                   type="button"
                   size="sm"
                   variant={currency === c ? "primary" : "secondary"}
-                  onClick={() => setCurrency(c)}
+                  onClick={() => setPicked(c)}
                 >
-                  {c.toUpperCase()}
+                  {t(`cryptoDeposit.currency.${c}`)}
                 </Button>
               ))}
             </div>
