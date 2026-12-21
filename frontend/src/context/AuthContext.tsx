@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ApiError, authApi, isAuthRejection, isLegacySessionMessage, setTokenRenewedHandler } from "../api/webapp";
 import type { ApiKeyLoginMode, UserProfile } from "../types/webapp";
@@ -38,6 +39,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [apiKeyLoginMode, setApiKeyLoginMode] = useState<ApiKeyLoginMode>("none");
+  // Cached queries (profile, balance methods with card details, …) are not keyed by account,
+  // so drop them whenever the session ends; the next account fetches its own.
+  const queryClient = useQueryClient();
 
   const isTelegram = !!initData;
   const isAuthenticated = !!sessionToken || !!initData;
@@ -49,14 +53,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else {
       localStorage.removeItem(STORAGE_KEY);
       setSessionToken(null);
+      queryClient.clear();
     }
-  }, []);
+  }, [queryClient]);
 
   const clearSession = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     setSessionToken(null);
     setUser(null);
-  }, []);
+    queryClient.clear();
+  }, [queryClient]);
 
   const refreshUser = useCallback(async (): Promise<UserProfile | null> => {
     try {
