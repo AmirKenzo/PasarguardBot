@@ -11,6 +11,7 @@ from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD, add_user, set_user_language
 from app.i18n import normalize_language, set_current_language, t
 from app.services.users.language import can_choose_language
+from app.telegram.keyboards.home import bhome_buttons
 from app.telegram.shared.guards.channel_gate import extract_start_param, is_reserved_start_param
 from app.telegram.shared.guards.language_gate import LANGUAGE_PICK_PREFIX, PENDING_START_KEYS
 from app.telegram.shared.utils.maintenance import bot_is_offline
@@ -18,6 +19,7 @@ from app.telegram.shared.utils.rate_limit import debounce_callback
 from app.telegram.state import delete_data_many, get_data_many
 from app.telegram.user.balance.messages import menu_add_balance_handler
 from app.telegram.user.shop.messages import buy_service_handler
+from app.telegram.user.start.helpers import fetch_welcome_text
 from app.telegram.user.start.messages import start_command_handler
 from app.telegram.user.trial import free_trial_handler
 from app.utils.formatting.dates import Time_Date
@@ -57,7 +59,8 @@ class _ResumedStart:
 @debounce_callback()
 async def language_pick_callback(event: events.CallbackQuery.Event):
     user_id = event.sender_id
-    if not can_choose_language(user_id, await SettingsManager().get_settings()):
+    choice_allowed = can_choose_language(user_id, await SettingsManager().get_settings())
+    if not choice_allowed:
         # Switched off while the question was on the screen: carry on in the default language.
         await event.answer(t("language.unavailable"), alert=True)
         lang = normalize_language(None)
@@ -70,12 +73,14 @@ async def language_pick_callback(event: events.CallbackQuery.Event):
     with contextlib.suppress(Exception):
         await event.delete()
 
+    if await UserCRUD().read_user(user_id) is not None:
+        if choice_allowed:
+            await set_user_language(user_id, lang)
+        await event.respond(await fetch_welcome_text(lang), buttons=await bhome_buttons(user_id, lang))
+        raise events.StopPropagation
+
     text = str(pending.get(PENDING_START_KEYS[0]) or "/start")
     start = _ResumedStart(event, text, int(pending.get(PENDING_START_KEYS[1]) or 0))
-    if await UserCRUD().read_user(user_id) is not None:
-        # An old question pressed again: the user is registered, so only the language changes.
-        await set_user_language(user_id, lang)
-
     param = (extract_start_param(start) or "").lower()
     if is_reserved_start_param(param):
         await add_user(user_id=user_id, step="start", time_s=Time_Date()["stamp"], language=lang)

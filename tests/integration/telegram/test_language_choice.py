@@ -23,10 +23,11 @@ from app.db.crud.settings import SettingsManager, invalidate_settings_cache
 from app.db.crud.user import UserCRUD, add_user
 from app.i18n import t
 from app.services.billing.referral import build_referral_start_param
+from app.services.users import language as users_language
 from app.telegram.middlewares.base import StopPipeline
 from app.telegram.middlewares.context import MiddlewareContext
 from app.telegram.middlewares.language import LanguageMiddleware
-from app.telegram.shared.utils import rate_limit
+from app.telegram.shared.utils import antispam_state, rate_limit
 from app.telegram.state import store
 from app.telegram.user import settings as user_settings
 from app.telegram.user.start import language as start_language, messages as start_messages
@@ -122,6 +123,8 @@ def chat(monkeypatch: pytest.MonkeyPatch, tmp_path):
     monkeypatch.setattr(Kenzo, "send_message", chat.send)
     monkeypatch.setattr(start_messages, "send_log_message", _nothing)
     monkeypatch.setattr(rate_limit, "_last_callback_time", {})
+    for name in ("user_last_message_time", "user_last_event_id", "user_blocked_until", "user_spam_events"):
+        monkeypatch.setattr(antispam_state, name, {})
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'bot.db'}")
 
@@ -152,7 +155,7 @@ async def _enable() -> None:
 
 async def _deliver(event, handler, kind: str = "newmessage") -> bool:
     """Run one update like the dispatcher does. False when the language question stopped it."""
-    ctx = MiddlewareContext(event=event, kind=kind, user_id=event.sender_id, is_private=True)
+    ctx = MiddlewareContext(event=event, kind=kind, user_id=event.sender_id, is_private=True, event_id=event.id)
     try:
         await LanguageMiddleware().before(ctx)
     except StopPipeline:
@@ -284,3 +287,54 @@ def test_unknown_language_code_falls_back_to_the_default(chat: Chat) -> None:
         return await UserCRUD().read_user(NEW_USER)
 
     assert asyncio.run(run()).language == "fa"
+
+
+def test_flooding_new_user_gets_one_question(chat: Chat) -> None:
+    async def run():
+        await _enable()
+        for message_id in (11, 12, 13):
+            event = chat.message(NEW_USER, "hello")
+            event.id = message_id
+            assert not await _deliver(event, start_messages.start_command_handler)
+
+    asyncio.run(run())
+    messages = [message for _, message, _ in chat.sent]
+    assert messages.count(t("language.choice_prompt")) == 1
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_old_question_pressed_by_registered_user(chat: Chat, monkeypatch: pytest.MonkeyPatch, enabled: bool) -> None:
+    restarted = []
+
+    async def start(event):
+        restarted.append(event)
+
+    monkeypatch.setattr(start_language, "start_command_handler", start)
+
+    async def run():
+        await add_user(NEW_USER, "start", language="en")
+        if enabled:
+            await _enable()
+        await _pick(chat, "fa")
+        return await UserCRUD().read_user(NEW_USER)
+
+    user = asyncio.run(run())
+    assert restarted == []
+    # While the choice is off the saved language is kept for when it comes back.
+    assert user.language == ("fa" if enabled else "en")
+    assert default_bot_text("start_message", "fa") in [message for _, message, _ in chat.sent]
+
+
+def test_admin_without_a_row_keeps_the_language_from_slash_language(
+    chat: Chat, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(users_language, "ADMIN_ID", [NEW_USER])
+
+    async def run():
+        press = chat.press(NEW_USER, "user_setting.set_language.en")
+        await _deliver(press, user_settings.callback_user_settings, "callback")
+        return await UserCRUD().read_user(NEW_USER)
+
+    user = asyncio.run(run())
+    assert user is not None and user.language == "en"
+    assert t("language.changed", "en") in [message for _, message, _ in chat.sent]

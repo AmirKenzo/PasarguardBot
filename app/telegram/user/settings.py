@@ -8,7 +8,7 @@ from telethon.tl.custom import Message
 from app.db.crud.keyboards import get_button_labels
 from app.db.crud.services import ServiceCRUD
 from app.db.crud.settings import SettingsManager
-from app.db.crud.user import UserCRUD, set_user_language
+from app.db.crud.user import UserCRUD, add_user, set_user_language
 from app.i18n import current_language, normalize_language, set_current_language, t
 from app.services.users.language import can_choose_language, get_user_language
 from app.telegram.keyboards.common import is_keyboard_config_step
@@ -28,6 +28,7 @@ from app.telegram.shared.utils.maintenance import bot_is_offline
 from app.telegram.shared.utils.rate_limit import debounce_callback
 from app.telegram.state import get_step, set_step
 from app.telegram.user.start.helpers import fetch_welcome_text
+from app.utils.formatting.dates import Time_Date
 from app.utils.media.qrcode import create_qr_code
 from app.utils.text.bot_texts import get_bot_text
 from app.utils.text.default_texts import DEFAULT_BOT_TEXTS
@@ -53,7 +54,10 @@ async def _intro_text(lang: str) -> str:
 
 async def _change_language(event: events.CallbackQuery.Event, code: str) -> None:
     lang = normalize_language(code)
-    await set_user_language(event.sender_id, lang)
+    if await UserCRUD().read_user(event.sender_id) is None:
+        await add_user(user_id=event.sender_id, step="home", time_s=Time_Date()["stamp"], language=lang)
+    else:
+        await set_user_language(event.sender_id, lang)
     set_current_language(lang)
     await set_step(event.sender_id, "home")
     await event.edit(t("language.changed", lang))
