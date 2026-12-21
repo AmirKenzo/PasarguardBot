@@ -291,6 +291,19 @@ class BotResellerCRUD:
     async def add_user(self, **values) -> BotResellerUser | None:
         async with Session() as session:
             try:
+                # Panels on SQLite (PasarGuard's default) reuse the id of the newest user once it is
+                # deleted, so a deleted row can still hold the (panel_code, panel_user_id) pair the new
+                # user gets. Move such rows to a key no panel user can have (minus their own row id),
+                # otherwise every new user fails until someone else is created on the panel.
+                await session.execute(
+                    update(BotResellerUser)
+                    .where(
+                        BotResellerUser.panel_code == int(values["panel_code"]),
+                        BotResellerUser.panel_user_id == int(values["panel_user_id"]),
+                        BotResellerUser.deleted_at.is_not(None),
+                    )
+                    .values(panel_user_id=-BotResellerUser.id)
+                )
                 row = BotResellerUser(created_at=_now(), **values)
                 session.add(row)
                 await session.commit()

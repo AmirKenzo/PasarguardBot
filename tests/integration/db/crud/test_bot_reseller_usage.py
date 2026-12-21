@@ -145,3 +145,29 @@ def test_wallet_may_go_negative_by_one_run(db) -> None:
     ids = _seed(db, balance=500)
     result = _apply({ids["ali"]: (14540 + 1024) * MB})
     assert result.balance == 500 - 2800
+
+
+def test_add_user_reuses_panel_id_of_deleted_user() -> None:
+    """SQLite panels hand the id of a deleted newest user to the next one."""
+    crud = bot_reseller.BotResellerCRUD()
+
+    async def run():
+        values = {
+            "reseller_id": 1,
+            "service_id": VIP,
+            "panel_code": 1,
+            "username": "rb1_a",
+            "display_name": "a",
+            "baseline_bytes": 0,
+        }
+        first = await crud.add_user(panel_user_id=12, **values)
+        assert first is not None
+        # A live row keeps the id: a second user with it is refused.
+        assert await crud.add_user(panel_user_id=12, **{**values, "username": "rb1_b"}) is None
+        await crud.update_user(first.id, deleted_at=1)
+        second = await crud.add_user(panel_user_id=12, **{**values, "username": "rb1_c"})
+        assert second is not None and second.panel_user_id == 12
+        old = await crud.get_user(first.id)
+        assert old.panel_user_id == -first.id and old.deleted_at == 1
+
+    asyncio.run(run())
