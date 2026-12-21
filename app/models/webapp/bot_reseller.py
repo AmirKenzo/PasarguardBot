@@ -100,3 +100,26 @@ class BotResellerUsageRow(BaseModel):
 
 class BotResellerUsageResponse(BotResellerOk):
     rows: list[BotResellerUsageRow] = Field(default_factory=list)
+
+
+class BotResellerOfferItem(BaseModel):
+    """A service on sale, with the asking user's request status (None = never asked)."""
+
+    id: int
+    name: str
+    description: str | None = None
+    price_per_gb: int
+    max_users: int = 0
+    max_user_gb: float = 0
+    max_user_days: int = 0
+    status: str | None = None
+    reject_reason: str | None = None
+
+
+class BotResellerOffersResponse(BotResellerOk):
+    open: bool = False
+    offers: list[BotResellerOfferItem] = Field(default_factory=list)
+
+
+class BotResellerRequestRequest(WebAppAuthRequest):
+    service_id: int

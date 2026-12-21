@@ -49,12 +49,13 @@ import { useTelegram } from "../../hooks/useTelegram";
 import { clampPercent, formatBytes, formatNumber, formatRelativeTime, formatToman, formatUnixDate } from "../../lib/format";
 import {
   useBotResellerMutation,
+  useBotResellerOffers,
   useBotResellerState,
   useBotResellerUsage,
   useBotResellerUser,
   useBotResellerUsers,
 } from "../../queries/useBotReseller";
-import type { BotResellerServiceItem, BotResellerStateResponse, BotResellerUsageRow, BotResellerUserItem } from "../../types/webapp";
+import type { BotResellerOfferItem, BotResellerServiceItem, BotResellerStateResponse, BotResellerUsageRow, BotResellerUserItem } from "../../types/webapp";
 
 type Tab = "users" | "usage";
 const NAME_RE = /^[a-z0-9][a-z0-9_]{1,20}[a-z0-9]$/;
@@ -63,6 +64,70 @@ const PAGE_SIZE = 20;
 const SOON_DAYS = 3;
 const SOON_PERCENT = 85;
 const GB = 1024 ** 3;
+
+/** Services on sale for someone who isn't a bot reseller yet; the same request as the bot's own menu. */
+function ServiceOffers() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const offers = useBotResellerOffers(true);
+  const request = useBotResellerMutation(botResellerApi.requestService);
+
+  if (offers.isLoading) return <SkeletonCard />;
+  if (offers.isError || !offers.data) {
+    return <ErrorState message={offers.error?.message || t("apiErrors.unknownError")} onRetry={() => void offers.refetch()} />;
+  }
+  if (!offers.data.open || !offers.data.offers.length) {
+    return <p className="px-1 text-center text-sm text-muted">{t("botReseller.salesClosed")}</p>;
+  }
+  const ask = (offer: BotResellerOfferItem) =>
+    request.mutate(
+      { service_id: offer.id },
+      {
+        onSuccess: () => toast.show(t("botReseller.requestSent"), "success"),
+        onError: (err) => toast.show(err.message, "error"),
+      },
+    );
+  const limit = (value: number, unit: string, none: string) => (value ? t("botReseller.upTo", { max: formatNumber(value), unit }) : none);
+
+  return (
+    <div className="space-y-3">
+      {offers.data.offers.map((offer) => (
+        <Card key={offer.id} className="space-y-3 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-bold">{offer.name}</p>
+              {offer.description && <p className="mt-1 text-sm text-muted">{offer.description}</p>}
+            </div>
+            <Badge tone="primary">{t("botReseller.perGb", { price: formatNumber(offer.price_per_gb) })}</Badge>
+          </div>
+          <div className="flex flex-wrap gap-x-2 text-xs text-muted">
+            <span>{limit(offer.max_user_gb, "GB", t("botReseller.unlimitedVolume"))}</span>
+            <span>·</span>
+            <span>{limit(offer.max_user_days, t("botReseller.dayUnit"), t("botReseller.unlimitedTime"))}</span>
+            <span>·</span>
+            <span>{offer.max_users ? t("botReseller.maxUsers", { max: formatNumber(offer.max_users) }) : t("botReseller.anyUsers")}</span>
+          </div>
+          {(offer.status === "rejected" || offer.status === "revoked") && (
+            <p className="text-sm text-danger">
+              {t(offer.status === "rejected" ? "botReseller.requestRejected" : "botReseller.requestRevoked")}
+              {offer.reject_reason ? `: ${offer.reject_reason}` : ""}
+            </p>
+          )}
+          {offer.status === "pending" ? (
+            <Badge tone="warning">
+              <Hourglass size={14} />
+              {t("botReseller.requestPending")}
+            </Badge>
+          ) : (
+            <Button className="w-full" onClick={() => ask(offer)} disabled={request.isPending}>
+              {t("botReseller.requestService")}
+            </Button>
+          )}
+        </Card>
+      ))}
+    </div>
+  );
+}
 
 export default function BotResellerPage() {
   const { t } = useTranslation();
@@ -97,8 +162,9 @@ export default function BotResellerPage() {
         <EmptyState
           icon={Bot}
           title={t("botReseller.notActive")}
-          description={data.pending.length ? t("botReseller.pending", { services: data.pending.join("، ") }) : t("botReseller.notActiveHint")}
+          description={data.pending.length ? t("botReseller.pending", { services: data.pending.join("، ") }) : t("botReseller.requestHint")}
         />
+        <ServiceOffers />
       </div>
     );
   }

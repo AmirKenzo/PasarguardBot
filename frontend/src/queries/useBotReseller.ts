@@ -35,6 +35,10 @@ export function useBotResellerUsage(enabled: boolean) {
   return useBotResellerQuery(["usage"], (auth) => botResellerApi.getUsage(auth), enabled);
 }
 
+export function useBotResellerOffers(enabled: boolean) {
+  return useBotResellerQuery(["offers"], (auth) => botResellerApi.getOffers(auth), enabled);
+}
+
 export function useBotResellerMutation<TVars extends object, TRes>(call: (body: TVars & AuthPayload) => Promise<TRes>) {
   const { auth } = useWebAppAuth();
   const queryClient = useQueryClient();

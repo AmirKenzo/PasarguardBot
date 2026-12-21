@@ -98,3 +98,24 @@ export interface BotResellerUsageRow {
 export interface BotResellerUsageResponse extends BotResellerOk {
   rows: BotResellerUsageRow[];
 }
+
+export interface BotResellerOfferItem {
+  id: number;
+  name: string;
+  description: string | null;
+  price_per_gb: number;
+  max_users: number;
+  max_user_gb: number;
+  max_user_days: number;
+  status: "pending" | "approved" | "rejected" | "revoked" | null;
+  reject_reason: string | null;
+}
+
+export interface BotResellerOffersResponse extends BotResellerOk {
+  open: boolean;
+  offers: BotResellerOfferItem[];
+}
+
+export interface BotResellerRequestRequest extends WebAppAuthRequest {
+  service_id: number;
+}
