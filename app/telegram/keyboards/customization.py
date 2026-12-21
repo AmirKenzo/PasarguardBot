@@ -4,6 +4,7 @@ from telethon import Button
 
 from app.db.crud.keyboards import KeyboardButtonCRUD
 from app.services.payments.ir_gateways.providers import GATEWAYS
+from app.utils.text.button_labels import packaged_button_label
 
 from .common import _get_keyboard_button_config, styled_callback_button
 from .registry import (
@@ -29,11 +30,15 @@ async def _keyboard_admin_button(keyboard_crud: KeyboardButtonCRUD, button_key: 
 def keyboard_button_config_text(button_key: str, button_obj) -> str:
     pretty = KEYBOARD_BUTTON_TITLES.get(button_key, button_key)
     current_text = getattr(button_obj, "button_text", None)
+    current_text_en = getattr(button_obj, "button_text_en", None)
+    default_text_en = packaged_button_label(button_key, "en")
+    text_en_line = current_text_en or (f"پیش‌فرض ({default_text_en})" if default_text_en else "ثبت نشده")
     current_style = STYLE_LABELS.get(getattr(button_obj, "button_style", None), "بدون رنگ")
     current_icon = getattr(button_obj, "button_icon", None) or "ندارد"
     return (
         f"⌨️ **تنظیم دکمه «{pretty}»**\n\n"
         f"📝 متن فعلی: {current_text or 'ثبت نشده'}\n"
+        f"🇬🇧 متن انگلیسی: {text_en_line}\n"
         f"🎨 رنگ فعلی: {current_style}\n"
         f"🖼 آیکون فعلی: {current_icon}\n\n"
         "یکی از گزینه‌های زیر را انتخاب کنید:"
@@ -42,7 +47,10 @@ def keyboard_button_config_text(button_key: str, button_obj) -> str:
 
 def create_keyboard_button_config_submenu(button_key: str, page: int) -> list:
     return [
-        [Button.inline("✏️ متن دکمه", data=f"keyboard_btn_edit_text:{button_key}:{page}")],
+        [
+            Button.inline("✏️ متن دکمه", data=f"keyboard_btn_edit_text:{button_key}:{page}"),
+            Button.inline("🇬🇧 متن انگلیسی", data=f"keyboard_btn_edit_text_en:{button_key}:{page}"),
+        ],
         [
             Button.inline("آبی", data=f"keyboard_btn_color:{button_key}:{page}:primary"),
             Button.inline("سبز", data=f"keyboard_btn_color:{button_key}:{page}:success"),

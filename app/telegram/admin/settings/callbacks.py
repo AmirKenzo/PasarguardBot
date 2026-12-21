@@ -1,6 +1,7 @@
 """Callback handlers for admin settings."""
 
 import contextlib
+import html
 
 from telethon import Button, events
 from telethon.errors.rpcerrorlist import MessageNotModifiedError
@@ -40,6 +41,7 @@ from app.telegram.keyboards.texts import (
 from app.telegram.shared.utils.miniapp import miniapp_ready
 from app.telegram.state import get_data, get_step, set_data, set_step
 from app.telegram.user.start.helpers import toggle_start_reaction
+from app.utils.text.button_labels import packaged_button_label
 from config import ADMIN_ID
 
 logger = get_logger(__name__)
@@ -179,6 +181,31 @@ async def callback_settings_admin(event: events.CallbackQuery.Event):
             "لطفاً متن جدید را ارسال کنید:"
         )
         await set_step(event.sender_id, f"edit_keyboard:{button_key}:{page}")
+        await set_data(event.sender_id, "edit_keyboard_msg_id", str(event.original_update.msg_id))
+        await event.edit(
+            preview,
+            buttons=[[Button.inline("🔙 بازگشت", data=f"edit_keyboard:{button_key}:{page}")]],
+            parse_mode="html",
+        )
+        return
+
+    if data.startswith("keyboard_btn_edit_text_en:"):
+        parts = data.split(":")
+        button_key = parts[1] if len(parts) >= 2 else None
+        page = int(parts[2]) if len(parts) >= 3 else 1
+        if not button_key:
+            await event.answer("❌ کلید دکمه نامعتبر است.", alert=True)
+            return
+        button_obj = await KeyboardButtonCRUD().get_button(button_key)
+        current_text = (button_obj.button_text_en if button_obj else None) or packaged_button_label(button_key, "en")
+        pretty = KEYBOARD_BUTTON_TITLES.get(button_key, button_key)
+        preview = (
+            f"🇬🇧 متن انگلیسی فعلی دکمه «{pretty}»:\n"
+            f"<blockquote expandable>{html.escape(current_text or 'ثبت نشده')}</blockquote>\n\n"
+            "متن انگلیسی جدید را ارسال کنید. برای برگشت به متن پیش‌فرض /skip را بفرستید.\n"
+            "این متن فقط به کاربرانی نشان داده می‌شود که زبان انگلیسی را انتخاب کرده‌اند."
+        )
+        await set_step(event.sender_id, f"edit_keyboard:{button_key}:{page}:en")
         await set_data(event.sender_id, "edit_keyboard_msg_id", str(event.original_update.msg_id))
         await event.edit(
             preview,

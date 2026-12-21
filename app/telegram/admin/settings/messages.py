@@ -20,6 +20,7 @@ from app.telegram.keyboards.settings import create_buttons_settings, get_setting
 from app.telegram.keyboards.texts import TEXT_KEYS_CONFIG, create_text_sections_buttons, render_stored_text_html
 from app.telegram.state import delete_data, get_data, get_step, set_data, set_step
 from app.utils.text.default_texts import default_bot_text
+from app.utils.text.glass import unglass_text
 from config import ADMIN_ID
 
 logger = get_logger(__name__)
@@ -80,16 +81,21 @@ async def message_handler_settings_admin(event: Message):
         parts = step_val.split(":") if step_val else []
         button_key = parts[1] if len(parts) >= 2 else None
         page = int(parts[2]) if len(parts) >= 3 else 1
+        is_english = len(parts) >= 4 and parts[3] == "en"
 
         if not button_key:
             await event.respond("❌ کلید دکمه نامعتبر است.")
         else:
             keyboard_crud = KeyboardButtonCRUD()
-            saved = await keyboard_crud.set_button_text(button_key=button_key, button_text=msg)
+            if is_english:
+                label_en = "" if msg.lower() == "/skip" else unglass_text(msg)
+                saved = await keyboard_crud.set_button(button_key, button_text_en=label_en)
+            else:
+                saved = await keyboard_crud.set_button_text(button_key=button_key, button_text=msg)
             prev_msg_id = await get_data(event.sender_id, "edit_keyboard_msg_id")
 
             if saved:
-                success_message = "✅ متن دکمه با موفقیت ذخیره شد."
+                success_message = "✅ متن انگلیسی دکمه ذخیره شد." if is_english else "✅ متن دکمه با موفقیت ذخیره شد."
                 pretty = KEYBOARD_BUTTON_TITLES.get(button_key, button_key)
                 _, config_buttons = await create_keyboard_button_config_view(button_key, page, keyboard_crud)
 

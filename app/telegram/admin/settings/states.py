@@ -11,6 +11,7 @@ SETTINGS_CALLBACK_EXACT: frozenset[str] = frozenset()
 SETTINGS_CALLBACK_PREFIXES = (
     "edit_keyboard:",
     "keyboard_btn_edit_text:",
+    "keyboard_btn_edit_text_en:",
     "keyboard_btn_color:",
     "keyboard_btn_icon:",
     "keyboard_btn_icon_clear:",
