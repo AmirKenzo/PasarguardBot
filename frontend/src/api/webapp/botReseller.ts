@@ -1,7 +1,9 @@
 import type {
   BotResellerCreateRequest,
   BotResellerEditRequest,
+  BotResellerOffersResponse,
   BotResellerOk,
+  BotResellerRequestRequest,
   BotResellerStateResponse,
   BotResellerToggleRequest,
   BotResellerUsageResponse,
@@ -51,4 +53,12 @@ export function deleteUser(body: BotResellerUserRequest) {
 
 export function getUsage(body: WebAppAuthRequest) {
   return apiPost<BotResellerUsageResponse>("/bot-reseller/usage", body);
+}
+
+export function getOffers(body: WebAppAuthRequest) {
+  return apiPost<BotResellerOffersResponse>("/bot-reseller/offers", body);
+}
+
+export function requestService(body: BotResellerRequestRequest) {
+  return apiPost<BotResellerOk>("/bot-reseller/request", body);
 }
