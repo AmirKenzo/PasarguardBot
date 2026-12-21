@@ -33,6 +33,8 @@ class BotResellerStateResponse(BotResellerOk):
     pending: list[str] = Field(default_factory=list)
     username_prefix: str = ""
     username_suffix: str = ""
+    min_start_balance: int = 0
+    start_short: int = 0
 
 
 class BotResellerUserItem(BaseModel):
@@ -118,6 +120,7 @@ class BotResellerOfferItem(BaseModel):
 
 class BotResellerOffersResponse(BotResellerOk):
     open: bool = False
+    min_start_balance: int = 0
     offers: list[BotResellerOfferItem] = Field(default_factory=list)
 
 

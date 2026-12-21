@@ -111,6 +111,9 @@ async def _show_service(event, service_id: int) -> None:
         max_days=_limit(service.max_user_days),
         description=service.description or "",
     )
+    minimum = await core.min_start_balance()
+    if minimum > 0:
+        text = f"{text}\n\n{await _text('bot_reseller_min_start', user_id, amount=f'{minimum:,}')}"
     rows = []
     if status == GRANT_APPROVED:
         button = await open_panel_button()

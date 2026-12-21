@@ -30,6 +30,10 @@ export interface BotResellerStateResponse extends BotResellerOk {
   pending: string[];
   username_prefix: string;
   username_suffix: string;
+  /** Toman needed to start (and restart after running dry); 0 = no minimum. */
+  min_start_balance: number;
+  /** Toman still missing before the first user can be made; 0 = nothing missing. */
+  start_short: number;
 }
 
 export interface BotResellerUserItem {
@@ -113,6 +117,7 @@ export interface BotResellerOfferItem {
 
 export interface BotResellerOffersResponse extends BotResellerOk {
   open: boolean;
+  min_start_balance: number;
   offers: BotResellerOfferItem[];
 }
 

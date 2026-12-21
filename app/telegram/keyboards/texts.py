@@ -473,6 +473,16 @@ TEXT_KEYS_CONFIG = {
             "placeholders": {"count": "تعداد یوزر"},
         },
         {
+            "key": "bot_reseller_min_start",
+            "title": "حداقل موجودی شروع",
+            "placeholders": {"amount": "حداقل موجودی"},
+        },
+        {
+            "key": "bot_reseller_min_restart",
+            "title": "حداقل موجودی برای وصل دوباره",
+            "placeholders": {"amount": "حداقل موجودی"},
+        },
+        {
             "key": "bot_reseller_suspended",
             "title": "تعلیق ادمین",
             "placeholders": {"count": "تعداد یوزر"},

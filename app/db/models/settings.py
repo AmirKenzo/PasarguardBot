@@ -123,6 +123,7 @@ DEFAULT_RESELLER_SETTINGS: dict[str, Any] = {
     "reseller_expiry_reminder_days": [3, 1],
     "reseller_usage_debt": True,
     "bot_reseller_sale_mode": True,
+    "bot_reseller_min_start_balance": 0,
 }
 
 SETTINGS_SECTION_DEFAULTS: dict[str, dict[str, Any]] = {

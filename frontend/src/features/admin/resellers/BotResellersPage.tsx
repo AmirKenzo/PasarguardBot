@@ -111,6 +111,34 @@ function SaleSwitchCard() {
         </p>
       )}
       <p className="mt-2 text-[11px] text-muted">{t("panel.botResellers.sale.hint")}</p>
+      <MinStartField key={data.settings.min_start_balance ?? 0} current={data.settings.min_start_balance ?? 0} busy={save.isPending} onSave={(value) => save.mutate({ settings: { min_start_balance: value } })} />
+    </div>
+  );
+}
+
+const MAX_MIN_START_BALANCE = 1_000_000_000;
+
+/** Toman a reseller must hold to make their first user, and to get users back after running dry. */
+function MinStartField({ current, busy, onSave }: { current: number; busy: boolean; onSave: (value: number) => void }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(String(current));
+  const latin = value.replace(/[\u06F0-\u06F9\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) & 0xf)).replace(/[,\s\u066C]/g, "");
+  const parsed = /^\d+$/.test(latin) && Number(latin) <= MAX_MIN_START_BALANCE ? Number(latin) : null;
+  const changed = parsed !== null && parsed !== current;
+  return (
+    <div className="mt-3 space-y-1.5 border-t border-border pt-3">
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Input dense label={t("panel.botResellers.minStart.label")} inputMode="numeric" ltr value={value} onChange={(e) => setValue(e.target.value)} />
+        </div>
+        <Button size="sm" disabled={!changed || busy} onClick={() => parsed !== null && onSave(parsed)}>
+          <Check size={16} />
+          {t("panel.botResellers.minStart.save")}
+        </Button>
+      </div>
+      <p className="text-[11px] text-muted">
+        {current > 0 ? t("panel.botResellers.minStart.on", { amount: formatToman(current) }) : t("panel.botResellers.minStart.off")}
+      </p>
     </div>
   );
 }

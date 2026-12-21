@@ -166,7 +166,10 @@ async def read_settings(payload: PanelRequest, request: Request) -> BotSettingsR
         setting = await SettingsManager().get_settings()
         services = await BotResellerCRUD().list_services()
         return BotSettingsResponse(
-            settings=BotSettings(sale_mode=bool(getattr(setting, "bot_reseller_sale_mode", True))),
+            settings=BotSettings(
+                sale_mode=bool(getattr(setting, "bot_reseller_sale_mode", True)),
+                min_start_balance=await core.min_start_balance(setting),
+            ),
             global_sale_mode=bool(setting and setting.sale_mode),
             services_on_sale=sum(1 for service in services if service.sale_enabled),
         )
@@ -177,7 +180,13 @@ async def read_settings(payload: PanelRequest, request: Request) -> BotSettingsR
 @router.post("/panel/bot-resellers/settings/save", response_model=ActionResponse)
 async def save_settings(payload: BotSettingsSaveRequest, request: Request) -> ActionResponse:
     async def handle(actor: PanelActor) -> ActionResponse:
-        updates = {"bot_reseller_sale_mode": payload.settings.sale_mode}
+        updates: dict[str, object] = {}
+        if payload.settings.sale_mode is not None:
+            updates["bot_reseller_sale_mode"] = payload.settings.sale_mode
+        if payload.settings.min_start_balance is not None:
+            updates["bot_reseller_min_start_balance"] = payload.settings.min_start_balance
+        if not updates:
+            return ActionResponse(message="تنظیمات نمایندگی ربات ذخیره شد.")
         manager = SettingsManager()
         setting = await manager.get_settings()
         if setting is None:
