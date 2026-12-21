@@ -35,6 +35,7 @@ class BalanceMethodsResponse(BaseModel):
     auto_deposit_max: int = 0
     crypto_deposit_min: int = 0
     crypto_deposit_max: int = 0
+    crypto_currencies: list[str] = Field(default_factory=list)
     card_number: str | None = None
     card_name: str | None = None
     auto_card_number: str | None = None
