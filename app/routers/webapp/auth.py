@@ -180,6 +180,19 @@ async def _build_user_profile(
 ) -> dict[str, Any]:
     """Build user profile data."""
 
+    # Phone/API-key logins and later session reads have no signed Telegram
+    # profile payload. Resolve the authenticated user through our bot; a
+    # slow or unavailable Telegram connection must never block login.
+    if telegram_user is None:
+        with contextlib.suppress(Exception):
+            entity = await asyncio.wait_for(Kenzo.get_entity(user_id), timeout=3)
+            telegram_user = WebAppUserData(
+                id=user_id,
+                username=getattr(entity, "username", None),
+                first_name=getattr(entity, "first_name", None),
+                last_name=getattr(entity, "last_name", None),
+            )
+
     invite_count = int(user_record.invite) if user_record and user_record.invite else 0
     balance_amount = int(user_record.amount) if user_record and user_record.amount else 0
     is_safe_mode = bool(user_record.safe_mode) if user_record else False
@@ -196,6 +209,7 @@ async def _build_user_profile(
         "id": user_id,
         "username": telegram_user.username if telegram_user else None,
         "first_name": telegram_user.first_name if telegram_user else None,
+        "last_name": telegram_user.last_name if telegram_user else None,
         "photo_url": telegram_user.photo_url if telegram_user else None,
         "invite": invite_count,
         "amount": balance_amount,
