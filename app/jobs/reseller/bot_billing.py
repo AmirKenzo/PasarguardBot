@@ -56,6 +56,10 @@ async def _read_counters(stats: _RunStats) -> dict[int, dict[int, int]]:
             if user.panel_user_id in failed:
                 continue
             panel_user = found.get(user.panel_user_id)
+            # SQLite panels reuse a deleted user's id, so a user deleted straight on the panel can
+            # come back as someone else's account: never bill or keep that one.
+            if panel_user is not None and getattr(panel_user, "username", user.username) != user.username:
+                panel_user = None
             if panel_user is None:
                 await crud.update_user(user.id, deleted_at=now)
                 stats.gone += 1
