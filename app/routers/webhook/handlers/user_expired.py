@@ -20,6 +20,7 @@ from app.services.panels.settings import (
     panel_expired_grace_days,
     panel_webhook_notifications_enabled,
 )
+from app.services.users.language import get_user_language
 from app.telegram.shared.utils.logging import send_log_message
 from app.utils.text.bot_texts import get_bot_text
 from app.utils.text.default_texts import DEFAULT_BOT_TEXTS
@@ -88,13 +89,13 @@ async def handle_user_expired(event: WebhookEvent) -> None:
         message_template = await get_bot_text(
             key="webhook_notification_expired",
             default=DEFAULT_BOT_TEXTS["webhook_notification_expired"],
-            lang="fa",
+            lang=await get_user_language(service.id),
         )
     else:
         message_template = await get_bot_text(
             key="webhook_notification_expired_no_delete",
             default=DEFAULT_BOT_TEXTS["webhook_notification_expired_no_delete"],
-            lang="fa",
+            lang=await get_user_language(service.id),
         )
     message = (
         message_template.replace("{service_code}", str(service.code))

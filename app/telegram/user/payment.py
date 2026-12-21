@@ -86,7 +86,7 @@ async def send_star_invoice(user_id: int, amount: int) -> None:
         "⏳ اعتبار: 30 دقیقه\n"
     )
 
-    await Kenzo.send_message(user_id, message="⏳", parse_mode="html", buttons=await bhome_buttons(user_id, "fa"))
+    await Kenzo.send_message(user_id, message="⏳", parse_mode="html", buttons=await bhome_buttons(user_id))
     message = await Kenzo.send_message(user_id, message=caption, file=media, parse_mode="html")
     await StarsTransactionCRUD().update(tx.id, message_id=message.id)
 

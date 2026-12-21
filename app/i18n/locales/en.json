@@ -164,5 +164,13 @@
   },
   "button_templates": {
     "gateway_payment": "{emoji} Pay online ({title})"
+  },
+  "language": {
+    "choice_prompt": "🌐 لطفاً زبان خود را انتخاب کنید:\n🌐 Please choose your language:",
+    "settings_button": "🌐 Bot language: {language}",
+    "settings_prompt": "🌐 Choose the bot's language:",
+    "changed": "✅ The bot now speaks English.",
+    "unavailable": "⛔️ Choosing a language is not available right now.",
+    "back": "Back"
   }
 }

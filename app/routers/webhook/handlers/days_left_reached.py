@@ -13,6 +13,7 @@ from app.logger import get_logger
 from app.models.router_models import WebhookEvent
 from app.routers.webhook.helpers import find_service_by_username
 from app.services.panels.settings import panel_webhook_notifications_enabled
+from app.services.users.language import get_user_language
 from app.utils.text.bot_texts import get_bot_text
 from app.utils.text.default_texts import DEFAULT_BOT_TEXTS
 
@@ -77,7 +78,7 @@ async def handle_days_left_reached(event: WebhookEvent) -> None:
     message_template = await get_bot_text(
         key="webhook_notification_expiration_warning",
         default=DEFAULT_BOT_TEXTS["webhook_notification_expiration_warning"],
-        lang="fa",
+        lang=await get_user_language(service.id),
     )
 
     message = (

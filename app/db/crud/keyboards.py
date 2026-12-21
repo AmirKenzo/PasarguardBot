@@ -7,6 +7,8 @@ from sqlalchemy.future import select
 
 from app.db.base import AsyncSessionLocal as Session
 from app.db.models.keyboards import KeyboardButton
+from app.i18n import SUPPORTED_LANGUAGES, current_language
+from app.utils.text.button_labels import button_label, packaged_button_label
 
 # Rarely-changing config table — load once into process memory.
 _buttons_by_key: dict[str, KeyboardButton] | None = None
@@ -53,6 +55,7 @@ class KeyboardButtonCRUD:
         button_key: str,
         *,
         button_text: str | None = None,
+        button_text_en: str | None = None,
         description: str | None = None,
         button_style: str | None = None,
         button_icon: int | None = None,
@@ -67,6 +70,8 @@ class KeyboardButtonCRUD:
                 if existing:
                     if button_text is not None:
                         existing.button_text = button_text
+                    if button_text_en is not None:
+                        existing.button_text_en = button_text_en or None
                     if description is not None:
                         existing.description = description
                     if button_style is not None:
@@ -81,6 +86,7 @@ class KeyboardButtonCRUD:
                         KeyboardButton(
                             button_key=button_key,
                             button_text=button_text or "",
+                            button_text_en=button_text_en or None,
                             description=description,
                             button_style=button_style.strip() if button_style is not None else None,
                             button_icon=button_icon,
@@ -311,11 +317,21 @@ class KeyboardButtonCRUD:
         invalidate_keyboard_button_cache()
 
 
-async def get_button_text(button_key: str, default: str | None = None) -> str:
+async def get_button_text(button_key: str, default: str | None = None, lang: str | None = None) -> str:
+    """The label of a button in ``lang``, or in the current user's language when omitted."""
+    button = await KeyboardButtonCRUD().get_button(button_key)
+    return button_label(button, button_key, default if default is not None else button_key, lang or current_language())
 
-    keyboard_crud = KeyboardButtonCRUD()
-    text = await keyboard_crud.get_button_text(button_key)
-    if text:
-        return text
 
-    return default if default is not None else button_key
+async def get_button_labels(button_key: str, default: str) -> set[str]:
+    """Every label a press of this reply-keyboard button can arrive with.
+
+    Telegram sends a press back as the label itself, and a keyboard drawn before the user changed
+    language (or before the admin renamed the button) stays on the screen, so all of them count.
+    """
+    button = await KeyboardButtonCRUD().get_button(button_key)
+    labels = {default}
+    for lang in SUPPORTED_LANGUAGES:
+        labels.add(button_label(button, button_key, default, lang))
+        labels.add(packaged_button_label(button_key, lang) or default)
+    return labels

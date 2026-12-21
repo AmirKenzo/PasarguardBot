@@ -22,7 +22,7 @@ from app.db.crud.cryptopayments import (
     count_pending_orders,
     set_order_msg_id,
 )
-from app.db.crud.keyboards import get_button_text
+from app.db.crud.keyboards import get_button_labels
 from app.db.crud.log_channels import LogChannelManager
 from app.db.crud.manual_auto_approve_rules import ManualAutoApproveRuleCRUD
 from app.db.crud.receipt_hash import ReceiptHashCRUD, compute_receipt_phash
@@ -50,6 +50,7 @@ from app.services.billing.direct_pay_store import (
 )
 from app.services.log_language import LogText, lt
 from app.services.pricing.crypto_amounts import crypto_amount_picker
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.balance import balance_flow_cancel_rows, create_inline_cartbcard
 from app.telegram.keyboards.common import is_keyboard_config_step
 from app.telegram.keyboards.home import bhome_buttons
@@ -188,7 +189,6 @@ async def manual_card_prompt_amount(event) -> None:
     amount_request_text = await get_bot_text(
         key="manual_card_amount_request",
         default=texts.MANUAL_CARD_AMOUNT_REQUEST_DEFAULT,
-        lang="fa",
     )
     text = amount_request_text.format(**placeholders)
     await event.edit(text, buttons=await balance_flow_cancel_rows())
@@ -204,7 +204,7 @@ async def return_to_balance_menu(event) -> None:
     await clear_user(user_id)
     settings = await SettingsManager().get_settings()
     info = await UserCRUD().read_user(user_id)
-    lang = info.language if info and info.language else "fa"
+    lang = await get_user_language(user_id)
 
     if was_direct and pending and pending.get("status") in ACTIVE_STATUSES:
         topup = int(pending.get("topup_amount") or 0)
@@ -257,8 +257,7 @@ async def return_to_home_menu(event) -> None:
     if await is_direct_pay_active(user_id) or await get_pending_for_user(user_id):
         await cancel_pending_for_user(user_id)
     await clear_user(user_id)
-    info = await UserCRUD().read_user(user_id)
-    lang = info.language if info and info.language else "fa"
+    lang = await get_user_language(user_id)
     with contextlib.suppress(Exception):
         await event.delete()
     await event.respond(
@@ -274,7 +273,6 @@ async def manual_card_send_channel_info(event, amount_toman: int, *, edit: bool 
     text_template = await get_bot_text(
         key="manual_card_info",
         default=texts.MANUAL_CARD_INFO_DEFAULT,
-        lang="fa",
     )
     text = text_template.format(**placeholders)
     buttons = await keyboards.manual_card_channel_info_rows()
@@ -388,8 +386,7 @@ async def menu_add_balance_filter(event):
 
     param = extract_start_param(event)
     return bool(
-        msg == await get_button_text("bt.menu_add_balance", states.MENU_ADD_BALANCE_TEXT)
-        or msg == states.MENU_ADD_BALANCE_TEXT
+        msg in await get_button_labels("bt.menu_add_balance", states.MENU_ADD_BALANCE_TEXT)
         or msg == states.CHARGE_COMMAND
         or (param and param.lower() == "charge")
     )
@@ -403,12 +400,11 @@ async def menu_add_balance_handler(event: Message):
     msg = event.message.text or event.message.message
     user_id = event.sender_id
     info = await UserCRUD().read_user(user_id)
-    lang = info.language if info and info.language else "fa"
+    lang = await get_user_language(user_id)
 
     param = extract_start_param(event)
     if (
-        msg == (await get_button_text("bt.menu_add_balance", states.MENU_ADD_BALANCE_TEXT))
-        or msg == states.MENU_ADD_BALANCE_TEXT
+        msg in await get_button_labels("bt.menu_add_balance", states.MENU_ADD_BALANCE_TEXT)
         or msg == states.CHARGE_COMMAND
         or (param and param.lower() == "charge")
     ):
@@ -503,9 +499,8 @@ async def mablagh_sharj_handler(event: Message):
             log_channel_missing_template = await get_bot_text(
                 key="manual_card_log_channel_missing",
                 default=texts.MANUAL_CARD_LOG_CHANNEL_MISSING_DEFAULT,
-                lang="fa",
             )
-            await event.respond(log_channel_missing_template, buttons=await bhome_buttons(event.sender_id, "fa"))
+            await event.respond(log_channel_missing_template, buttons=await bhome_buttons(event.sender_id))
             await set_step(event.sender_id, step=states.STEP_START)
             await clear_user(event.sender_id)
             raise events.StopPropagation
@@ -522,11 +517,10 @@ async def mablagh_sharj_handler(event: Message):
                     receipt_confirmed_template = await get_bot_text(
                         key="manual_card_receipt_confirmed",
                         default=texts.MANUAL_CARD_RECEIPT_CONFIRMED_DEFAULT,
-                        lang="fa",
                     )
                     await event.respond(
                         receipt_confirmed_template.format(amount=f"{int(mablagh):,}"),
-                        buttons=await bhome_buttons(event.sender_id, "fa"),
+                        buttons=await bhome_buttons(event.sender_id),
                     )
                     await set_step(event.sender_id, step=states.STEP_START)
                     await clear_user(event.sender_id)
@@ -577,10 +571,9 @@ async def mablagh_sharj_handler(event: Message):
         receipt_confirmed_template = await get_bot_text(
             key="manual_card_receipt_confirmed",
             default=texts.MANUAL_CARD_RECEIPT_CONFIRMED_DEFAULT,
-            lang="fa",
         )
         mesg_resid = receipt_confirmed_template.format(amount=f"{int(mablagh):,}")
-        await event.respond(mesg_resid, buttons=await bhome_buttons(event.sender_id, "fa"))
+        await event.respond(mesg_resid, buttons=await bhome_buttons(event.sender_id))
         reduser = await UserCRUD().read_user(user_id=int(event.sender_id))
         tx = await TransactionCRUD().create(user_id=int(event.sender_id), amount=int(mablagh), method="manual")
         if await is_direct_pay_active(event.sender_id) or await get_pending_for_user(event.sender_id):
@@ -651,7 +644,6 @@ async def mablagh_sharj_handler(event: Message):
     error_text = await get_bot_text(
         key="manual_card_receipt_photo_error",
         default=texts.MANUAL_CARD_RECEIPT_PHOTO_ERROR_DEFAULT,
-        lang="fa",
     )
     await event.respond(error_text)
     raise events.StopPropagation
@@ -679,7 +671,7 @@ def _render_crypto_invoice_qr(uri: str, logo_path: str, file_name: str) -> Bytes
 
 async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
     """Create crypto deposit invoice for TRX/USDT/TON and link direct-pay if active."""
-    lang = "fa"
+    lang = await get_user_language(event.sender_id)
     settings = await SettingsManager().get_settings()
     amount = int(amount_irt)
     if amount < settings.crypto_deposit_min or amount > settings.crypto_deposit_max:
@@ -927,7 +919,7 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
     qr_file = await asyncio.to_thread(_render_crypto_invoice_qr, uri, logo_path, file_name)
     logger.info("QR Code created in memory")
 
-    await event.respond("⏳", buttons=await bhome_buttons(event.sender_id, "fa"))
+    await event.respond("⏳", buttons=await bhome_buttons(event.sender_id))
     invoice = await event.respond(
         message_text,
         file=qr_file,
@@ -944,7 +936,7 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
 
 async def create_auto_card_invoice(event, amount: int) -> None:
     """Create an auto card-to-card invoice for ``amount`` toman and send it to the user."""
-    lang = "fa"
+    lang = await get_user_language(event.sender_id)
     settings = await SettingsManager().get_settings()
     rials = to_rial(amount)
     crud = CRUDAutoCard()
@@ -1214,8 +1206,7 @@ async def balance_phone_verify_filter(event: Message) -> bool:
 async def balance_phone_verify_handler(event: Message):
     contact = event.message.contact
     user_id = event.sender_id
-    info = await UserCRUD().read_user(user_id)
-    lang = info.language if info and info.language else "fa"
+    lang = await get_user_language(user_id)
     user = await event.get_sender()
     username = user.username if user.username else texts.DEFAULT_USERNAME
     full_name = f"{user.first_name} {user.last_name or ''}".strip()

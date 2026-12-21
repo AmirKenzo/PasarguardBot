@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from app import Kenzo
 from app.db.crud.keyboards import KeyboardButtonCRUD
+from app.i18n import use_language
 from app.logger import LogType, get_logger
 from app.services.reseller.logging import reseller_log_text
 from app.services.send_queue import enqueue
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.common import _get_keyboard_button_config, styled_webview_button
 from app.telegram.keyboards.registry import KEYBOARD_BUTTON_DEFAULTS
 from app.telegram.shared.utils.miniapp import miniapp_deeplink, miniapp_ready
@@ -26,7 +28,7 @@ def _fill(text: str, values: dict[str, object]) -> str:
 
 
 async def bot_text(key: str, **values: object) -> str:
-    return _fill(await get_bot_text(key=key, default=DEFAULT_BOT_TEXTS.get(key, key), lang="fa"), values)
+    return _fill(await get_bot_text(key=key, default=DEFAULT_BOT_TEXTS.get(key, key)), values)
 
 
 async def open_panel_button():
@@ -41,8 +43,9 @@ async def open_panel_button():
 
 async def notify_reseller(telegram_id: int, key: str, *, with_panel_button: bool = False, **values: object) -> None:
     try:
-        text = await bot_text(key, **values)
-        button = await open_panel_button() if with_panel_button else None
+        with use_language(await get_user_language(int(telegram_id))):
+            text = await bot_text(key, **values)
+            button = await open_panel_button() if with_panel_button else None
         buttons = [[button]] if button is not None else None
         await Kenzo.send_message(int(telegram_id), text, buttons=buttons, parse_mode="markdown")
     except Exception as exc:

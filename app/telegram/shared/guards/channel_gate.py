@@ -6,15 +6,15 @@ from telethon import Button, events
 
 from app import Kenzo
 from app.db.crud.channels import ChannelManager
-from app.db.crud.user import UserCRUD, add_user
+from app.db.crud.user import add_user
 from app.logger import get_logger
+from app.services.users.language import get_user_language
 from app.telegram.shared.utils.channels import check_user_channels
 from app.telegram.state.store import delete_app_cache, get_app_cache, set_app_cache
 from app.utils.formatting.dates import Time_Date
 
 logger = get_logger(__name__)
 
-BOT_LANGUAGE = "fa"
 
 # Deep-link params that must pass channel gate before shop/balance/trial handlers run.
 RESERVED_START_PARAMS = frozenset({"buy", "free", "charge"})
@@ -128,8 +128,7 @@ async def ensure_channel_membership(event, *, is_callback: bool = False) -> bool
     if not not_joined_channels:
         return True
 
-    info = await UserCRUD().read_user(user_id)
-    lang = info.language if info and info.language else BOT_LANGUAGE
+    lang = await get_user_language(user_id)
     await add_user(
         user_id=user_id,
         step="start",

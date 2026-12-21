@@ -14,6 +14,38 @@ from app.telegram.shared.utils.antispam_state import (
 )
 
 
+async def enforce_antiflood(ctx: MiddlewareContext) -> None:
+    """Raise StopPipeline when the update is flooding.
+
+    Safe to call from an earlier middleware that answers before this one runs: the same event is
+    counted once, so the later AntifloodMiddleware pass sees ``allow_same_event``.
+    """
+    now = time.time()
+    async with antispam_lock:
+        result = check_antispam(
+            ctx.user_id,
+            ctx.event_id,
+            now=now,
+            block_seconds=SPAM_BLOCK_SECONDS,
+            min_interval=MIN_MESSAGE_INTERVAL,
+        )
+
+    if result.action in ("allow", "allow_same_event"):
+        return
+
+    if result.action == "spam" and result.notify_message:
+        event = ctx.event
+        try:
+            if ctx.is_callback:
+                await event.answer(result.notify_message, alert=True)
+            else:
+                await event.reply(result.notify_message)
+        except Exception:
+            pass
+
+    raise StopPipeline()
+
+
 class AntifloodMiddleware(BaseMiddleware):
     name = "antiflood"
     priority = 40
@@ -24,27 +56,4 @@ class AntifloodMiddleware(BaseMiddleware):
         return not (ctx.is_newmessage and (ctx.is_channel or not ctx.is_private))
 
     async def before(self, ctx: MiddlewareContext) -> None:
-        now = time.time()
-        async with antispam_lock:
-            result = check_antispam(
-                ctx.user_id,
-                ctx.event_id,
-                now=now,
-                block_seconds=SPAM_BLOCK_SECONDS,
-                min_interval=MIN_MESSAGE_INTERVAL,
-            )
-
-        if result.action in ("allow", "allow_same_event"):
-            return
-
-        if result.action == "spam" and result.notify_message:
-            event = ctx.event
-            try:
-                if ctx.is_callback:
-                    await event.answer(result.notify_message, alert=True)
-                else:
-                    await event.reply(result.notify_message)
-            except Exception:
-                pass
-
-        raise StopPipeline()
+        await enforce_antiflood(ctx)

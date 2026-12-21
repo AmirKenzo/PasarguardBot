@@ -2,7 +2,7 @@
 
 Routing ownership:
   /start (except buy/free/charge deep links) → this module
-  Check_join                                   → this module
+  Check_join, first-run language question      → this module
   /start buy, /buy, menu buy                   → user/shop
   /start free, menu trial                      → user/trial
   /start charge, /charge, menu balance         → user/balance
@@ -15,7 +15,7 @@ Routing ownership:
 """
 
 from app.telegram.plugins import PluginContext
-from app.telegram.user.start import callbacks, home_inline, messages
+from app.telegram.user.start import callbacks, home_inline, language, messages
 
 MODULE_NAME = "user.start"
 MODULE_REQUIRED = True
@@ -25,4 +25,5 @@ MODULE_DESCRIPTION = "User start and home navigation"
 def setup(kenzo: PluginContext) -> None:
     messages.register(kenzo)
     callbacks.register(kenzo)
+    language.register(kenzo)
     home_inline.register(kenzo)

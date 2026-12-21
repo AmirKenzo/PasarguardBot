@@ -291,6 +291,7 @@ export function TextEditor({ entry, value, saving, onChange, onSave, onBack, onR
           <textarea
             ref={textareaRef}
             value={value}
+            dir={entry.lang === "en" ? "ltr" : undefined}
             aria-label={t("panel.common.text")}
             placeholder={entry.stored ? "" : t("panel.texts.unsetPlaceholder")}
             onChange={(event) => onChange(event.target.value)}

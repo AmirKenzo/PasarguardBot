@@ -14,6 +14,7 @@ from app.db.models.settings import DEFAULT_HOME_MENU_SETTINGS
 from app.services.panels.settings import panel_reseller_sale_enabled, panel_shop_sale_enabled
 from app.services.panels.trials import admin_unlimited_trial, trial_offered, trial_panels
 from app.services.reseller.purchase import bot_reseller_sale_open
+from app.services.users.language import get_user_language
 from app.telegram.shared.utils.miniapp import miniapp_url
 from config import ADMIN_ID, DISABLE_UPTIME_BUTTONS, LINK_UPTIME_BUTTONS, WEBAPP_URL
 
@@ -202,13 +203,15 @@ def _layout_rows(layout: dict[str, tuple[int, int]]) -> list[tuple[str, ...]]:
     return [tuple(key for _, key in sorted(items)) for _, items in sorted(rows.items())]
 
 
-async def bhome_buttons(user_id, lang):
+async def bhome_buttons(user_id, lang: str | None = None):
+    """The home menu of ``user_id``, in their own language unless ``lang`` says otherwise."""
+    lang = lang or await get_user_language(user_id)
     keyboard_crud = KeyboardButtonCRUD()
     await keyboard_crud.get_buttons_by_keys([key for key, _, _ in _HOME_BUTTON_SPECS])
 
     configs = {}
     for key, default, kwargs in _HOME_BUTTON_SPECS:
-        configs[key] = await _get_keyboard_button_config(keyboard_crud, key, default, **kwargs)
+        configs[key] = await _get_keyboard_button_config(keyboard_crud, key, default, lang=lang, **kwargs)
 
     user_data, setting = await asyncio.gather(
         UserCRUD().read_user(user_id=user_id),

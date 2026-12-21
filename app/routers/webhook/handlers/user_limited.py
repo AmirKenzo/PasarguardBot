@@ -16,6 +16,7 @@ from app.services.billing.renewal import require_panel_userid
 from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.settings import panel_webhook_notifications_enabled
+from app.services.users.language import get_user_language
 from app.telegram.shared.utils.logging import send_log_message
 from app.utils.text.bot_texts import get_bot_text
 from app.utils.text.default_texts import DEFAULT_BOT_TEXTS
@@ -85,7 +86,7 @@ async def handle_user_limited(event: WebhookEvent) -> None:
         message_template = await get_bot_text(
             key="webhook_notification_data_exhausted",
             default=DEFAULT_BOT_TEXTS["webhook_notification_data_exhausted"],
-            lang="fa",
+            lang=await get_user_language(service.id),
         )
         message = message_template.replace("{service_code}", str(service.code)).replace(
             "{config_name}", service.username

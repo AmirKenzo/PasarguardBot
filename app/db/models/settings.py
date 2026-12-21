@@ -30,6 +30,8 @@ DEFAULT_CORE_SETTINGS: dict[str, Any] = {
     "games_mode": True,
     # Language of the admin log messages: "fa", "en" or "both" (app/services/log_language.py).
     "log_language": "fa",
+    # Lets users pick the bot's language: new ones are asked on their first message.
+    "language_choice_mode": False,
     "backup_interval_hours": 24,
     "api_key_login_mode": "none",
     "pwa_app_name": "PasarguardBot WebApp",

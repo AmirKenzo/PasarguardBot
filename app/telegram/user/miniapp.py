@@ -5,7 +5,7 @@ from __future__ import annotations
 from telethon import events
 from telethon.tl.custom import Message
 
-from app.db.crud.keyboards import KeyboardButtonCRUD, get_button_text
+from app.db.crud.keyboards import KeyboardButtonCRUD, get_button_labels
 from app.db.crud.settings import SettingsManager
 from app.telegram.keyboards.common import _get_keyboard_button_config
 from app.telegram.keyboards.home import MINIAPP_MODE_OFF, miniapp_mode
@@ -30,8 +30,8 @@ async def _miniapp_button_filter(event: Message) -> bool:
     if miniapp_mode(await SettingsManager().get_settings()) == MINIAPP_MODE_OFF:
         return False
     msg = unglass_text((event.message.text or "").strip())
-    label = unglass_text(await get_button_text("bt.menu_miniapp", DEFAULT_MINIAPP_BUTTON))
-    return msg in {label, DEFAULT_MINIAPP_BUTTON}
+    labels = await get_button_labels("bt.menu_miniapp", DEFAULT_MINIAPP_BUTTON)
+    return msg in {unglass_text(label) for label in labels}
 
 
 @bot_is_offline
@@ -39,7 +39,7 @@ async def miniapp_button_handler(event: Message) -> None:
     label, style = await _get_keyboard_button_config(
         KeyboardButtonCRUD(), "bt.menu_miniapp_open", MINIAPP_OPEN_LABEL, default_style="primary"
     )
-    intro = await get_bot_text(key="miniapp_launcher_message", default=MINIAPP_INTRO, lang="fa")
+    intro = await get_bot_text(key="miniapp_launcher_message", default=MINIAPP_INTRO)
     await send_miniapp_launcher(event, label=label, intro=intro, style=style)
     raise events.StopPropagation
 

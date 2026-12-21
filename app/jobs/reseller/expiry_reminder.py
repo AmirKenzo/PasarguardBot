@@ -17,6 +17,7 @@ from app.db.crud.panels import PanelsManager
 from app.db.crud.reseller_accounts import ResellerAccountCRUD
 from app.db.crud.reseller_plans import ResellerPlanManager
 from app.db.crud.settings import SettingsManager
+from app.i18n import use_language
 from app.logger import LogTag, get_logger
 from app.services.bot_reseller.notify import bot_text
 from app.services.reseller.accounts import ACTION_RENEW, account_actions, grace_seconds
@@ -28,6 +29,7 @@ from app.services.reseller.reminders import (
     due_reminder_day,
     normalize_reminder_days,
 )
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.reseller import rs_renew_button
 from app.utils.formatting.dates import Time_Date, timestamp_to_persian_expiry
 
@@ -104,14 +106,16 @@ async def run_reseller_expiry_reminder() -> None:
             panels[account.panel_code] = await PanelsManager().get_panel_by_code(code=account.panel_code)
         panel = panels[account.panel_code]
 
-        text = await bot_text(
-            TEXT_KEY,
-            username=account.username,
-            days=days_left_label(int(account.expiration_time), now),
-            date=timestamp_to_persian_expiry(int(account.expiration_time)),
-            grace=grace_days,
-        )
-        if not await _send(account, text, await _renew_buttons(account, panel, plan)):
+        with use_language(await get_user_language(int(account.telegram_id))):
+            text = await bot_text(
+                TEXT_KEY,
+                username=account.username,
+                days=days_left_label(int(account.expiration_time), now),
+                date=timestamp_to_persian_expiry(int(account.expiration_time)),
+                grace=grace_days,
+            )
+            buttons = await _renew_buttons(account, panel, plan)
+        if not await _send(account, text, buttons):
             continue
         sent += 1
         await account_crud.patch_billing_state(

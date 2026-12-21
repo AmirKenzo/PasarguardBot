@@ -21,6 +21,7 @@ from types import SimpleNamespace
 from telethon import events
 
 from app.db.crud.keyboards import get_button_text
+from app.services.users.language import get_user_language
 from app.telegram.admin.admin_home import callback_back_to_admin_panel
 from app.telegram.keyboards.home import bhome_buttons
 from app.telegram.shared.utils.maintenance import bot_is_offline
@@ -34,7 +35,7 @@ from app.telegram.user.reseller.states import RESELLER_FLOW_MSG_KEY
 from app.telegram.user.services.messages import my_services_handler
 from app.telegram.user.settings import advanced_settings_handler
 from app.telegram.user.shop.messages import buy_service_handler
-from app.telegram.user.start.helpers import fetch_welcome_text, get_user_lang
+from app.telegram.user.start.helpers import fetch_welcome_text
 from app.telegram.user.support import support_menu
 from app.telegram.user.trial import free_trial_handler
 from config import ADMIN_ID
@@ -106,7 +107,7 @@ def _home_callback_filter(event: events.CallbackQuery.Event) -> bool:
 
 async def _go_home(event: events.CallbackQuery.Event) -> None:
     await set_step(event.sender_id, "home")
-    lang = await get_user_lang(event.sender_id)
+    lang = await get_user_language(event.sender_id)
     welcome_text = await fetch_welcome_text()
     buttons = await bhome_buttons(event.sender_id, lang)
     try:

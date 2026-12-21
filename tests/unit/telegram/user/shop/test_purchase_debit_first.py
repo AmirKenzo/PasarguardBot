@@ -61,7 +61,7 @@ def env(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     async def home_buttons(*args: Any) -> list:
         return []
 
-    monkeypatch.setattr(helpers, "_user_lang", lang)
+    monkeypatch.setattr(helpers, "get_user_language", lang)
     monkeypatch.setattr(helpers, "_load_purchase_context", load_context)
     monkeypatch.setattr(helpers, "get_data", get_data)
     monkeypatch.setattr(helpers.PanelsManager, "get_panel_by_code", get_panel)

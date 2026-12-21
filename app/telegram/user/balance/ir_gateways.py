@@ -83,7 +83,7 @@ async def _create_and_send(event, key: str, user_id: int, amount: int) -> None:
     except GatewayError as e:
         await event.respond(f"❌ {e.message}", buttons=await balance_flow_cancel_rows())
         return
-    await event.respond("⏳", buttons=await bhome_buttons(user_id, "fa"))
+    await event.respond("⏳", buttons=await bhome_buttons(user_id))
     message = await event.respond(payment_text(payment), buttons=payment_buttons(payment), parse_mode="html")
     await IrGatewayPaymentCRUD().update(payment.id, message_id=message.id)
     if await is_direct_pay_active(user_id) or await get_pending_for_user(user_id):
@@ -141,7 +141,7 @@ async def ir_gateway_amount_handler(event: Message):
         raise events.StopPropagation
     key = str(await get_data(event.sender_id, _GATEWAY_DATA_KEY) or "")
     if key not in GATEWAYS:
-        await event.respond(texts.PAYMENT_DISABLED_ALERT, buttons=await bhome_buttons(event.sender_id, "fa"))
+        await event.respond(texts.PAYMENT_DISABLED_ALERT, buttons=await bhome_buttons(event.sender_id))
         await set_step(event.sender_id, states.STEP_HOME)
         raise events.StopPropagation
     await _create_and_send(event, key, event.sender_id, int(msg))

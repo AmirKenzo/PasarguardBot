@@ -21,6 +21,7 @@ from app.services.billing.direct_pay_fulfillment import (
 )
 from app.services.log_language import CAPTION_LIMIT, render_log_text
 from app.services.payments.auto_card_sms_parser import sms_webhook_url
+from app.services.users.language import get_user_language
 from app.telegram.admin.settings_payment import keyboards, texts
 from app.telegram.state import set_data, set_step
 from app.utils.security.secrets_cache import SECRET_SMS_WEBHOOK, get_sms_webhook_secret
@@ -134,8 +135,8 @@ async def _maar_show_rule(event, rule_id: int):
     )
 
 
-async def _get_manual_card_custom_text(key: str, default: str, **placeholders) -> str:
-    template = await get_bot_text(key=key, default=default, lang="fa")
+async def _get_manual_card_custom_text(customer_id: int, key: str, default: str, **placeholders) -> str:
+    template = await get_bot_text(key=key, default=default, lang=await get_user_language(customer_id))
     return template.format(**placeholders)
 
 
@@ -447,6 +448,7 @@ async def callback_transaction_review(event: events.CallbackQuery.Event):
                 else ""
             )
             user_message = await _get_manual_card_custom_text(
+                int(tx.user_id),
                 "manual_card_approved_message",
                 texts.TX_APPROVED_USER_MESSAGE,
                 user_id=tx.user_id,
@@ -484,6 +486,7 @@ async def callback_transaction_review(event: events.CallbackQuery.Event):
             buttons=keyboards.tx_review_result_button(approved=False),
         )
         user_message = await _get_manual_card_custom_text(
+            int(tx.user_id),
             "manual_card_rejected_message",
             texts.TX_REJECTED_USER_MESSAGE,
             amount=f"{int(tx.amount):,}",

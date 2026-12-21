@@ -8,6 +8,7 @@ from app.telegram.middlewares.antiflood import AntifloodMiddleware
 from app.telegram.middlewares.ban import BanCheckMiddleware
 from app.telegram.middlewares.channel_join import ChannelJoinMiddleware
 from app.telegram.middlewares.error_handler import ErrorBoundaryMiddleware
+from app.telegram.middlewares.language import LanguageMiddleware
 from app.telegram.middlewares.logging_mw import LoggingMiddleware
 from app.telegram.middlewares.maintenance import MaintenanceMiddleware
 from app.telegram.middlewares.manager import (
@@ -41,6 +42,7 @@ def register_global_middlewares() -> None:
         LoggingMiddleware(),
         AdminContextMiddleware(),
         BanCheckMiddleware(),
+        LanguageMiddleware(),
         ChannelJoinMiddleware(),
         AntifloodMiddleware(),
     ]
@@ -50,6 +52,7 @@ def register_global_middlewares() -> None:
         AdminContextMiddleware(),
         MaintenanceMiddleware(callbacks_only=True),
         BanCheckMiddleware(),
+        LanguageMiddleware(),
         ChannelJoinMiddleware(),
         AntifloodMiddleware(),
     ]

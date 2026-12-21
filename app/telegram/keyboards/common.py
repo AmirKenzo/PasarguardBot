@@ -17,6 +17,8 @@ from telethon.tl.types import (
 )
 
 from app.db.crud.keyboards import KeyboardButtonCRUD
+from app.i18n import current_language
+from app.utils.text.button_labels import button_label
 from app.utils.text.glass import glass_text
 
 
@@ -156,9 +158,10 @@ async def _get_keyboard_button_config(
     *,
     default_style: str | None = None,
     default_icon: int | None = None,
+    lang: str | None = None,
 ) -> tuple[str, KeyboardButtonStyle | None]:
     button = await keyboard_crud.get_button(key)
-    text = button.button_text if button and button.button_text else default
+    text = button_label(button, key, default, lang or current_language())
     clear_default_style = button is not None and button.button_style == ""
     style = None if clear_default_style else button.button_style if button and button.button_style else default_style
     if button and button.button_icon is not None:

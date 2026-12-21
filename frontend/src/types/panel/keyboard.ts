@@ -8,6 +8,9 @@ export interface PanelKeyboardButton {
   title?: string | null;
   default_text?: string | null;
   text?: string | null;
+  /** English label; the packaged one is used while it is empty. */
+  default_text_en?: string | null;
+  text_en?: string | null;
   style?: string | null;
   /** Colour the bot uses while `style` is unset (null). */
   default_style?: string | null;
@@ -37,6 +40,8 @@ export interface PanelKeyboardLayoutRequest extends PanelAuthRequest {
 export interface PanelKeyboardButtonSaveRequest extends PanelAuthRequest {
   key: string;
   text?: string;
+  /** Left out, the stored English label stays as it is. */
+  text_en?: string;
   style?: string;
   icon?: string;
 }

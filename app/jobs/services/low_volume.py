@@ -12,6 +12,7 @@ from app.services.billing.renewal import require_panel_userid
 from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.settings import panel_webhook_notifications_enabled
+from app.services.users.language import get_user_language
 from app.telegram.shared.utils.logging import send_log_message
 from app.utils.formatting.traffic import format_size
 from app.utils.text.bot_texts import get_bot_text
@@ -94,11 +95,6 @@ async def check_low_volume() -> None:
     logger.debug(f"{LogTag.JOB} check_low_volume: {len(panels_without_webhook)} panels without webhooks")
 
     service_crud = ServiceCRUD()
-    exhausted_template = await get_bot_text(
-        key="webhook_notification_data_exhausted",
-        default=DEFAULT_BOT_TEXTS["webhook_notification_data_exhausted"],
-        lang="fa",
-    )
 
     api_calls = 0
     notifications_sent = 0
@@ -188,6 +184,11 @@ async def check_low_volume() -> None:
 
                     if remaining <= 0:
                         if not service.low_volume_notified:
+                            exhausted_template = await get_bot_text(
+                                key="webhook_notification_data_exhausted",
+                                default=DEFAULT_BOT_TEXTS["webhook_notification_data_exhausted"],
+                                lang=await get_user_language(service.id),
+                            )
                             message = exhausted_template.replace("{service_code}", str(service.code)).replace(
                                 "{config_name}", service.username
                             )

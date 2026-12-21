@@ -2,11 +2,29 @@
 
 from telethon import Button
 
+from app.i18n import normalize_language, t
+from app.telegram.shared.guards.language_gate import LANGUAGE_NAMES, language_pick_rows
+
 from .settings import sts_txt
 
+USER_LANGUAGE_MENU = b"user_setting.language"
+USER_LANGUAGE_SET_PREFIX = "user_setting.set_language."
 
-def create_buttons_user_settings(user):
+
+def create_buttons_user_language(lang: str) -> list:
     return [
+        *language_pick_rows(USER_LANGUAGE_SET_PREFIX),
+        [Button.inline(t("language.back", lang), b"user_setting.language_back")],
+    ]
+
+
+def create_buttons_user_settings(user, *, language_choice: bool = False):
+    language_row = []
+    if language_choice:
+        label = t("language.settings_button", user.language, language=LANGUAGE_NAMES[normalize_language(user.language)])
+        language_row = [[Button.inline(label, USER_LANGUAGE_MENU)]]
+    return [
+        *language_row,
         [Button.inline("¦¦—— تنظیمات سرویس ——¦¦", b"no_action")],
         [
             Button.inline(

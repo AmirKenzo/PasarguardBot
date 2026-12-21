@@ -10,8 +10,9 @@ from telethon.errors import MessageNotModifiedError
 from telethon.tl.custom import Message
 
 from app import Kenzo
-from app.db.crud.keyboards import get_button_text
+from app.db.crud.keyboards import get_button_labels
 from app.logger import get_logger
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.common import is_keyboard_config_step
 from app.telegram.keyboards.help import get_help_buttons
 from app.telegram.keyboards.home import home_back_button
@@ -22,7 +23,6 @@ from app.telegram.shared.utils.help_download import app_download_manager, ios_ap
 from app.telegram.shared.utils.maintenance import bot_is_offline
 from app.telegram.shared.utils.rate_limit import debounce_callback
 from app.telegram.state import get_step
-from app.telegram.user.start.helpers import get_user_lang
 from app.utils.text.bot_texts import get_bot_text
 from app.utils.text.default_texts import DEFAULT_BOT_TEXTS
 
@@ -36,7 +36,7 @@ logger = get_logger(__name__)
 @bot_is_offline
 @debounce_callback()
 async def callback_back_to_help(event: events.CallbackQuery.Event):
-    lang = await get_user_lang(event.sender_id)
+    lang = await get_user_language(event.sender_id)
     try:
         help_message_text = await get_bot_text(
             key="help_message",
@@ -133,8 +133,7 @@ async def help_menu_filter(event: Message) -> bool:
     msg = event.message.text or event.message.message or ""
     if msg == "/help":
         return True
-    menu_text = await get_button_text("bt.menu_help", "📚 راهنما")
-    return msg in {menu_text, "📚 راهنما"}
+    return msg in await get_button_labels("bt.menu_help", "📚 راهنما")
 
 
 @bot_is_offline
@@ -143,7 +142,7 @@ async def help_menu_handler(event: Message):
         raise events.StopPropagation
 
     user_id = event.sender_id
-    lang = await get_user_lang(user_id)
+    lang = await get_user_language(user_id)
     help_message_text = await get_bot_text(
         key="help_message",
         default=DEFAULT_BOT_TEXTS["help_message"],

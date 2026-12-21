@@ -957,7 +957,6 @@ async def handle_manage_user_service_callbacks(event: events.CallbackQuery.Event
         username_message = await get_bot_text(
             key="enter_username_message",
             default=DEFAULT_BOT_TEXTS["enter_username_message"],
-            lang="fa",
         )
         await event.edit(
             username_message,

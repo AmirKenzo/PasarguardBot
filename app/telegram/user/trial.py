@@ -13,7 +13,7 @@ from telethon.tl.custom import Message
 from telethon.tl.types import KeyboardInlineButtonRow, ReplyInlineMarkup
 
 from app import Kenzo
-from app.db.crud.keyboards import get_button_text
+from app.db.crud.keyboards import get_button_labels
 from app.db.crud.services import ServiceCRUD
 from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD
@@ -25,6 +25,7 @@ from app.services.panels.config_links import get_selected_single_config_links_te
 from app.services.panels.settings import panel_default_group_ids, panel_test_duration_days, panel_test_volume_gb
 from app.services.panels.trials import admin_unlimited_trial, trial_panels
 from app.services.subscriptions.links import format_subscription_links_for_message
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.common import (
     is_keyboard_config_step,
     styled_callback_button,
@@ -48,8 +49,6 @@ MODULE_NAME = "user.trial"
 MODULE_REQUIRED = True
 MODULE_DESCRIPTION = "User free trial flow"
 
-BOT_LANGUAGE = "fa"
-
 
 def _resolve_panel_group_ids(panel, groups_resp: PanelGroupsResponse) -> list[int]:
     selected_ids = sorted(
@@ -58,11 +57,6 @@ def _resolve_panel_group_ids(panel, groups_resp: PanelGroupsResponse) -> list[in
     if selected_ids:
         return selected_ids
     return [g.id for g in groups_resp.groups]
-
-
-async def _user_lang(user_id: int) -> str:
-    info = await UserCRUD().read_user(user_id)
-    return info.language if info and info.language else BOT_LANGUAGE
 
 
 logger = get_logger(__name__)
@@ -95,7 +89,7 @@ def _trial_picker_buttons(panels) -> ReplyInlineMarkup:
 async def trial_panel_pick_callback(event: events.CallbackQuery.Event):
     """Deliver the trial from the panel the user picked."""
     user_id = event.sender_id
-    lang = await _user_lang(user_id)
+    lang = await get_user_language(user_id)
     try:
         code = int(event.data.decode().removeprefix(TRIAL_PICK_PREFIX))
     except TypeError, ValueError:
@@ -141,8 +135,7 @@ async def free_trial_filter(event: Message) -> bool:
     param = extract_start_param(event)
     if param and param.lower() == "free":
         return True
-    menu_text = await get_button_text("bt.menu_get_trial", "🎁 دریافت تست")
-    return msg in {menu_text, "🎁 دریافت تست"}
+    return msg in await get_button_labels("bt.menu_get_trial", "🎁 دریافت تست")
 
 
 @bot_is_offline
@@ -153,7 +146,7 @@ async def free_trial_handler(event: Message):
     if not unlimited and not await ensure_channel_membership(event):
         raise events.StopPropagation
 
-    lang = await _user_lang(user_id)
+    lang = await get_user_language(user_id)
     if not unlimited and paneltest.test_mode == 0:
         await event.respond("😢 دریافت تست از سمت ادمین غیرفعال شده", buttons=await bhome_buttons(user_id, lang))
         raise events.StopPropagation
@@ -211,7 +204,7 @@ async def trial_phone_verify_filter(event: Message) -> bool:
 async def trial_phone_verify_handler(event: Message):
     contact = event.message.contact
     user_id = event.sender_id
-    lang = await _user_lang(user_id)
+    lang = await get_user_language(user_id)
     user = await event.get_sender()
     username = user.username if user.username else "یوزرنیم موجود نیست"
     full_name = f"{user.first_name} {user.last_name or ''}".strip()
@@ -374,7 +367,6 @@ async def deliver_trial(event, user_id: int, lang: str, panel, *, mark_tested: b
         txt_template = await get_bot_text(
             key="test_config_delivery_message",
             default=DEFAULT_BOT_TEXTS["test_config_delivery_message"],
-            lang="fa",
         )
         txt_template = txt_template.replace("`{subscription_url}`", "{subscription_url}")
         txt = (

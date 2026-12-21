@@ -7,7 +7,7 @@ from telethon.tl.custom import Message
 
 from app import Kenzo
 from app.db.crud.settings import SettingsManager
-from app.db.crud.user import UserCRUD, add_user, get_user_status
+from app.db.crud.user import add_user, get_user_status
 from app.db.models.settings import DEFAULT_CORE_SETTINGS
 from app.db.redis import get_redis
 from app.logger import get_logger
@@ -33,7 +33,6 @@ from app.utils.text.default_texts import DEFAULT_BOT_TEXTS
 
 logger = get_logger(__name__)
 
-BOT_LANGUAGE = "fa"
 _START_REACTION_KEY = "feature:start_reaction"
 
 
@@ -46,12 +45,7 @@ def _core_setting(setting, key: str):
     return default if setting is None else getattr(setting, key, default)
 
 
-async def get_user_lang(user_id: int) -> str:
-    info = await UserCRUD().read_user(user_id)
-    return info.language if info and info.language else BOT_LANGUAGE
-
-
-async def fetch_welcome_text(lang: str = BOT_LANGUAGE) -> str:
+async def fetch_welcome_text(lang: str | None = None) -> str:
     """The admin's start message; in mini-app-only mode it carries the app button."""
     return await get_bot_text(key="start_message", default=DEFAULT_START_MESSAGE, lang=lang)
 

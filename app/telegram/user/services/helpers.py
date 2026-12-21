@@ -108,7 +108,7 @@ async def display_user_services(user_id, current_page, edit_message=False, origi
 
     if not total_services:
         no_services_text = await get_bot_text(
-            key="no_services_message", default=DEFAULT_BOT_TEXTS["no_services_message"], lang="fa"
+            key="no_services_message", default=DEFAULT_BOT_TEXTS["no_services_message"]
         )
         buy_button = [await buy_empty_list_button()]
         await Kenzo.send_message(entity=user_id, message=no_services_text, buttons=buy_button)
@@ -146,9 +146,7 @@ async def display_user_services(user_id, current_page, edit_message=False, origi
     if current_page < num_pages:
         navigation_buttons.append(Button.inline("<- صفحه بعدی", data=f"NextService:{current_page}"))
 
-    my_services_intro = await get_bot_text(
-        key="my_services_intro", default=DEFAULT_BOT_TEXTS["my_services_intro"], lang="fa"
-    )
+    my_services_intro = await get_bot_text(key="my_services_intro", default=DEFAULT_BOT_TEXTS["my_services_intro"])
     message_text = (
         f"{my_services_intro}\n"
         f"**💡 تعداد اشتراک‌های شما :** {total_services}\n"
@@ -367,7 +365,6 @@ async def build_service_info_message_text(serv_msg, info_panel, user: UserRespon
     service_info_template = await get_bot_text(
         key="service_info_message",
         default=DEFAULT_BOT_TEXTS["service_info_message"],
-        lang="fa",
     )
 
     service_info_text = service_info_template.replace("{status}", status_value)

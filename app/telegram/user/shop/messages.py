@@ -9,7 +9,7 @@ from telethon.tl.custom import Message
 
 from app import Kenzo
 from app.db.crud.discount_codes import DiscountCodeManager
-from app.db.crud.keyboards import get_button_text
+from app.db.crud.keyboards import get_button_labels
 from app.db.crud.panels import PanelsManager
 from app.db.crud.settings import SettingsManager
 from app.logger import get_logger
@@ -20,6 +20,7 @@ from app.services.panels.settings import (
     is_custom_buy_ready,
     panel_custom_buy_settings,
 )
+from app.services.users.language import get_user_language
 from app.telegram.keyboards.buy import (
     build_buy_confirm_button_rows,
     build_buy_service_selection_rows,
@@ -55,7 +56,6 @@ from app.telegram.user.shop.helpers import (
     _buy_username_context,
     _confirm_buy_username,
     _format_bot_text,
-    _user_lang,
     resolve_buy_plan_from_session,
     show_buy_vpn_plans,
 )
@@ -73,7 +73,7 @@ async def buy_service_handler(event: Message):
         raise events.StopPropagation
 
     user_id = event.sender_id
-    lang = await _user_lang(user_id)
+    lang = await get_user_language(user_id)
     is_callback = hasattr(event, "answer")
     setting = await SettingsManager().get_settings()
     if setting and not setting.sale_mode:
@@ -153,7 +153,7 @@ async def custom_buy_input_handler(event: Message):
         days_prompt = await _format_bot_text(
             key="custom_buy_enter_days_message",
             default=(DEFAULT_BOT_TEXTS["custom_buy_enter_days_message"]),
-            lang=await _user_lang(user_id),
+            lang=await get_user_language(user_id),
             gb=format_gb_value(value),
             min_days=settings["min_days"],
             max_days=settings["max_days"],
@@ -186,7 +186,7 @@ async def custom_buy_input_handler(event: Message):
         username_message = await get_bot_text(
             key="enter_username_message",
             default=DEFAULT_BOT_TEXTS["enter_username_message"],
-            lang=await _user_lang(user_id),
+            lang=await get_user_language(user_id),
         )
         await _edit(
             f"**🧩 خرید دلخواه**\n"
@@ -235,7 +235,7 @@ async def buy_username_message_handler(event: Message):
 @bot_is_offline
 async def buy_discount_code_handler(event: Message):
     msg = event.message.message
-    lang = await _user_lang(event.sender_id)
+    lang = await get_user_language(event.sender_id)
     status, res = await DiscountCodeManager().validate_discount_code(code=msg, user_id=event.sender_id)
     msgid_buy = await get_data(event.sender_id, "msgid_Buy")
     await event.client.delete_messages(event.chat_id, msgid_buy)
@@ -266,7 +266,6 @@ async def buy_discount_code_handler(event: Message):
     confirm_text_template = await get_bot_text(
         key="config_purchase_discount_confirm",
         default=DEFAULT_BOT_TEXTS["config_purchase_discount_confirm"],
-        lang="fa",
     )
     confirm_text = (
         fill_locations(confirm_text_template, locations)
@@ -318,8 +317,7 @@ async def buy_service_filter(event: Message) -> bool:
         return True
     if msg == "/buy":
         return True
-    menu_text = await get_button_text("bt.menu_buy_service", "🛍 خرید سرویس")
-    return msg in {menu_text, "🛍 خرید سرویس"}
+    return msg in await get_button_labels("bt.menu_buy_service", "🛍 خرید سرویس")
 
 
 def register(client):

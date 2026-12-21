@@ -25,6 +25,9 @@ class PanelKeyboardButton(BaseModel):
     title: str | None = None
     default_text: str | None = None
     text: str | None = None
+    # Label for people who use the bot in English; empty falls back to the packaged one.
+    default_text_en: str | None = None
+    text_en: str | None = None
     style: str | None = None
     # Colour the bot uses while ``style`` is unset (null).
     default_style: str | None = None
@@ -56,6 +59,8 @@ class PanelKeyboardLayoutRequest(PanelRequest):
 class PanelKeyboardButtonSaveRequest(PanelRequest):
     key: str = Field(..., min_length=1, max_length=100)
     text: str = Field("", max_length=100)
+    # None leaves the stored English label alone; an empty value clears it.
+    text_en: str | None = Field(None, max_length=100)
     style: str = Field("", max_length=20)
     icon: str = Field("", max_length=64)
 
