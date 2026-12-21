@@ -55,6 +55,7 @@ export interface BotServiceToggleRequest extends PanelAuthRequest {
 
 export interface BotSettings {
   sale_mode: boolean;
+  min_start_balance: number;
 }
 
 export interface BotSettingsResponse extends PanelOk {
@@ -64,7 +65,8 @@ export interface BotSettingsResponse extends PanelOk {
 }
 
 export interface BotSettingsSaveRequest extends PanelAuthRequest {
-  settings: BotSettings;
+  /** Only the fields sent are saved. */
+  settings: Partial<BotSettings>;
 }
 
 export interface BotGrantTerms {

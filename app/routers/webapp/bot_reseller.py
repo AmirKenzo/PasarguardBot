@@ -117,6 +117,7 @@ async def bot_reseller_state(request: WebAppAuthRequest) -> BotResellerStateResp
             bytes_by_service[row.service_id] += int(row.bytes or 0)
             amount_24h += float(row.amount or 0)
         burn = amount_24h / 24
+        minimum = await core.min_start_balance()
         services = []
         for grant in ctx.approved():
             service = ctx.services[grant.service_id]
@@ -150,6 +151,8 @@ async def bot_reseller_state(request: WebAppAuthRequest) -> BotResellerStateResp
             pending=pending,
             username_prefix=core.affix_value(ctx.reseller.username_prefix, ctx.reseller.telegram_id),
             username_suffix=core.affix_value(ctx.reseller.username_suffix, ctx.reseller.telegram_id),
+            min_start_balance=minimum,
+            start_short=core.start_short(balance, minimum, sum(counts.values())) if services else 0,
         )
 
     return await _run(BotResellerStateResponse, call)
@@ -184,7 +187,7 @@ async def bot_reseller_offers(request: WebAppAuthRequest) -> BotResellerOffersRe
                     reject_reason=grant.reject_reason if grant is not None else None,
                 )
             )
-        return BotResellerOffersResponse(open=True, offers=offers)
+        return BotResellerOffersResponse(open=True, offers=offers, min_start_balance=await core.min_start_balance())
 
     return await _run(BotResellerOffersResponse, call)
 

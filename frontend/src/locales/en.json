@@ -3118,6 +3118,9 @@
     "notActiveHint": "Send a request from the bot: Buy reseller, then Bot reseller.",
     "pending": "Your request for {{services}} is waiting for approval.",
     "requestHint": "Pick a service below and send a request; an admin reviews it.",
+    "minStart": "To start selling you need at least {{amount}} in your wallet; you pay only for what your users use.",
+    "startShort": "Top up {{amount}} more to make your first user.",
+    "minRestart": "Your users come back once your wallet reaches {{amount}}.",
     "salesClosed": "Reseller requests are closed right now.",
     "requestSent": "Request sent",
     "requestService": "Send request",
@@ -3279,6 +3282,12 @@
         "title": "Disable this user?",
         "body": "{{name}} can't connect until you enable it again.",
         "yes": "Disable"
+      },
+      "minStart": {
+        "label": "Minimum wallet to start selling (toman)",
+        "save": "Save",
+        "on": "On: a reseller needs {{amount}} in the wallet to make their first user, and again to get users back after running out.",
+        "off": "Off (0): any balance above zero is enough. Anyone approved can top up a few GB and use the wholesale price for themselves."
       },
       "reset": {
         "title": "Reset usage?",

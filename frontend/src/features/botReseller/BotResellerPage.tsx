@@ -91,6 +91,12 @@ function ServiceOffers() {
 
   return (
     <div className="space-y-3">
+      {offers.data.min_start_balance > 0 && (
+        <p className="flex items-center gap-1.5 rounded-xl bg-primary/10 px-3 py-2 text-xs text-primary">
+          <Wallet size={14} className="shrink-0" />
+          {t("botReseller.minStart", { amount: formatToman(offers.data.min_start_balance) })}
+        </p>
+      )}
       {offers.data.offers.map((offer) => (
         <Card key={offer.id} className="space-y-3 p-4">
           <div className="flex items-start justify-between gap-3">
@@ -200,6 +206,7 @@ function StatusBanner({ data }: { data: BotResellerStateResponse }) {
       <Card className="border-danger/30 bg-danger/10 p-3 text-sm text-danger">
         <p className="font-bold">{t("botReseller.frozenTitle")}</p>
         <p className="mt-1">{t("botReseller.frozenBody")}</p>
+        {data.min_start_balance > 0 && <p className="mt-1">{t("botReseller.minRestart", { amount: formatToman(data.min_start_balance) })}</p>}
         <Link to="/balance" className="mt-2 inline-block font-bold underline">
           {t("botReseller.topUp")}
         </Link>
@@ -208,6 +215,17 @@ function StatusBanner({ data }: { data: BotResellerStateResponse }) {
   }
   if (data.status === "suspended") {
     return <Card className="border-warning/30 bg-warning/10 p-3 text-sm text-warning">{t("botReseller.suspended")}</Card>;
+  }
+  if (data.start_short > 0) {
+    return (
+      <Card className="border-primary/30 bg-primary/10 p-3 text-sm text-primary">
+        <p className="font-bold">{t("botReseller.startShort", { amount: formatToman(data.start_short) })}</p>
+        <p className="mt-1">{t("botReseller.minStart", { amount: formatToman(data.min_start_balance) })}</p>
+        <Link to="/balance" className="mt-2 inline-block font-bold underline">
+          {t("botReseller.topUp")}
+        </Link>
+      </Card>
+    );
   }
   return null;
 }

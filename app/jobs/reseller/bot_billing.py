@@ -111,6 +111,7 @@ async def run_bot_reseller_billing() -> None:
         log.error("bot reseller billing read failed: %s", exc, exc_info=True)
         return
 
+    resume_at = core.resume_threshold(await core.min_start_balance())
     resellers = await crud.list_resellers()
     balances = await crud.balances(r.telegram_id for r in resellers)
     for reseller in resellers:
@@ -131,7 +132,7 @@ async def run_bot_reseller_billing() -> None:
                 if user_counters:
                     await core.freeze(reseller, balance)
                     stats.frozen += 1
-            elif reseller.status == RESELLER_FROZEN and balance > 0:
+            elif reseller.status == RESELLER_FROZEN and balance >= resume_at:
                 await core.unfreeze(reseller)
                 stats.unfrozen += 1
             elif reseller.status == RESELLER_ACTIVE and user_counters:

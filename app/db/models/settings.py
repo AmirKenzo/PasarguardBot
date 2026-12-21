@@ -123,6 +123,10 @@ DEFAULT_RESELLER_SETTINGS: dict[str, Any] = {
     "reseller_expiry_reminder_days": [3, 1],
     "reseller_usage_debt": True,
     "bot_reseller_sale_mode": True,
+    # Toman a bot reseller needs in the wallet to make their first user, and to get users back after
+    # running dry (0 = off). Without it anyone can sign up, top up a few GB and use the wholesale
+    # price for themselves.
+    "bot_reseller_min_start_balance": 0,
 }
 
 SETTINGS_SECTION_DEFAULTS: dict[str, dict[str, Any]] = {

@@ -59,6 +59,14 @@ class BotServiceToggleRequest(PanelRequest):
 
 class BotSettings(BaseModel):
     sale_mode: bool = True
+    min_start_balance: int = 0
+
+
+class BotSettingsUpdate(BaseModel):
+    """Only the fields sent are saved."""
+
+    sale_mode: bool | None = None
+    min_start_balance: int | None = Field(None, ge=0)
 
 
 class BotSettingsResponse(PanelResponse):
@@ -68,7 +76,7 @@ class BotSettingsResponse(PanelResponse):
 
 
 class BotSettingsSaveRequest(PanelRequest):
-    settings: BotSettings
+    settings: BotSettingsUpdate
 
 
 class BotGrantTerms(BaseModel):

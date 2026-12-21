@@ -15,6 +15,7 @@ from pasarguard.enums import UserDataLimitResetStrategy, UserStatus
 
 from app.db.crud.bot_reseller import GB, BotResellerCRUD, load_group_ids
 from app.db.crud.panels import PanelsManager
+from app.db.crud.settings import SettingsManager
 from app.db.models.bot_reseller import (
     DISABLED_BY_ADMIN,
     DISABLED_BY_RESELLER,
@@ -46,6 +47,7 @@ USERNAME_MAX = 32
 NOT_FOUND = "یوزر یافت نشد."
 NOT_RESELLER = "نمایندگی ربات برای شما فعال نیست."
 ALREADY_PENDING = "درخواست این سرویس قبلاً ثبت شده و در انتظار بررسی است."
+MIN_START_RULE = "برای شروع فروش، حداقل {amount} تومان موجودی کیف پول لازم است."
 
 
 class Refused(Exception):
@@ -343,6 +345,25 @@ async def settle_user(reseller: BotReseller, user: BotResellerUser, panel_user) 
         raise Refused("ثبت مصرف این یوزر ممکن نشد، دوباره تلاش کنید.")
 
 
+async def min_start_balance(settings=None) -> int:
+    """Toman needed to start selling and to restart after the wallet ran dry; 0 = no minimum."""
+    if settings is None:
+        settings = await SettingsManager().get_settings()
+    return max(0, int(getattr(settings, "bot_reseller_min_start_balance", 0) or 0))
+
+
+def start_short(balance: int, minimum: int, live_users: int) -> int:
+    """Toman still missing before a reseller with no users may make one (0 = nothing missing)."""
+    if minimum <= 0 or live_users > 0:
+        return 0
+    return max(0, minimum - int(balance))
+
+
+def resume_threshold(minimum: int) -> int:
+    """Balance at which a frozen reseller's users come back on."""
+    return max(1, minimum)
+
+
 async def create_user(
     ctx: ResellerContext, *, service_id: int, name: str, gb: float, days: int, note: str | None
 ) -> tuple[BotResellerUser, str]:
@@ -360,7 +381,11 @@ async def create_user(
     balance = (await crud.balances([ctx.reseller.telegram_id])).get(ctx.reseller.telegram_id, 0)
     if balance <= 0:
         raise Refused("برای ساخت یوزر موجودی کیف پول باید بیشتر از صفر باشد.")
-    if terms.max_users and (await crud.count_users(ctx.reseller.id)).get(int(service_id), 0) >= terms.max_users:
+    counts = await crud.count_users(ctx.reseller.id)
+    minimum = await min_start_balance()
+    if start_short(balance, minimum, sum(counts.values())):
+        raise Refused(MIN_START_RULE.format(amount=f"{minimum:,}"))
+    if terms.max_users and counts.get(int(service_id), 0) >= terms.max_users:
         raise Refused(f"ظرفیت این سرویس ({terms.max_users} یوزر) پر است.")
 
     service = ctx.services[int(service_id)]
@@ -498,6 +523,9 @@ async def freeze(reseller: BotReseller, balance: int) -> None:
     count = await _switch_users(reseller, enabled=False, mark=DISABLED_BY_SYSTEM, only_marked=False)
     await BotResellerCRUD().update_reseller(reseller.id, status=RESELLER_FROZEN, frozen_at=_now())
     await notify.notify_reseller(reseller.telegram_id, "bot_reseller_frozen", count=count, balance=f"{balance:,}")
+    minimum = await min_start_balance()
+    if minimum > 0:
+        await notify.notify_reseller(reseller.telegram_id, "bot_reseller_min_restart", amount=f"{minimum:,}")
     await notify.log_event(
         "⛔️ قطع نمایندگی ربات (موجودی)",
         [f"👤 <b>کاربر:</b> <code>{reseller.telegram_id}</code>", f"👥 <b>یوزر قطع‌شده:</b> <code>{count}</code>"],
