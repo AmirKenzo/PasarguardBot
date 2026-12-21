@@ -13,6 +13,7 @@ from app.db.crud.panels import PanelsManager
 from app.db.crud.reseller_accounts import ResellerAccountCRUD
 from app.db.crud.reseller_plans import ResellerPlanManager
 from app.db.crud.user import UserCRUD, debit_Money_if_sufficient, update_Money
+from app.db.crud.wallet_ledger import Reason
 from app.logger import get_logger
 from app.services.billing.reseller_pricing import calculate_purchase_price
 from app.services.panels.admins import (
@@ -102,7 +103,13 @@ async def renew_reseller_account(
         return False, "ظرفیت استفاده از این کد تخفیف تمام شده است."
 
     # Debit first (atomic), then mutate panel/DB; refund on failure.
-    new_balance = await debit_Money_if_sufficient(user_id=telegram_id, amount=charge)
+    new_balance = await debit_Money_if_sufficient(
+        user_id=telegram_id,
+        amount=charge,
+        reason=Reason.RESELLER_RENEW,
+        ref_type="reseller_account",
+        ref_id=getattr(account, "id", None),
+    )
     if new_balance is None:
         if discount_code:
             await DiscountCodeManager().release_discount_use(discount_code)
@@ -128,7 +135,13 @@ async def renew_reseller_account(
             status="admin_paused" if keep_locked else "active",
         )
     except Exception as exc:
-        refund_balance = await update_Money(user_id=telegram_id, Money=charge)
+        refund_balance = await update_Money(
+            user_id=telegram_id,
+            Money=charge,
+            reason=Reason.REFUND,
+            ref_type="reseller_account",
+            ref_id=getattr(account, "id", None),
+        )
         if discount_code:
             await DiscountCodeManager().release_discount_use(discount_code)
         log.warning(

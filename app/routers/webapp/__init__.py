@@ -10,6 +10,7 @@ instead of growing one large file:
   - buy: new purchase flow (delegates to WebAppPurchaseService)
   - balance: balance top-up methods and deposit flows
   - transactions: unified payment transaction history
+  - wallet_history: wallet ledger (every balance change and why)
   - upgrade: extend-time / extra-volume purchases and config transfer
   - reseller: reseller (panel admin) purchase and self-service management
   - state: shared in-memory auth state (OTP sessions, revoked tokens, locks)
@@ -35,6 +36,7 @@ from app.routers.webapp.tonpays import router as tonpays_router
 from app.routers.webapp.transactions import router as transactions_router
 from app.routers.webapp.upgrade import router as upgrade_router
 from app.routers.webapp.usage_chart import router as usage_chart_router
+from app.routers.webapp.wallet_history import router as wallet_history_router
 
 logger = get_logger(__name__)
 webapp_router = APIRouter()
@@ -52,6 +54,7 @@ webapp_router.include_router(balance_router)
 webapp_router.include_router(tonpays_router)
 webapp_router.include_router(ir_gateways_router)
 webapp_router.include_router(transactions_router)
+webapp_router.include_router(wallet_history_router)
 webapp_router.include_router(upgrade_router)
 webapp_router.include_router(reseller_router)
 webapp_router.include_router(bot_reseller_router)

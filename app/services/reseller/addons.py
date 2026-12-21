@@ -13,6 +13,7 @@ from pasarguard import AdminModify, RoleLimits
 
 from app.db.crud.reseller_accounts import ResellerAccountCRUD
 from app.db.crud.user import debit_Money_if_sufficient, update_Money
+from app.db.crud.wallet_ledger import Reason
 from app.logger import get_logger
 from app.services.panels.admins import activate_reseller_admin, get_reseller_admin, modify_reseller_admin
 from app.services.reseller.logging import (
@@ -140,7 +141,13 @@ async def buy_addon(
     if error:
         return False, error, None
 
-    new_balance = await debit_Money_if_sufficient(user_id=telegram_id, amount=quote.total)
+    new_balance = await debit_Money_if_sufficient(
+        user_id=telegram_id,
+        amount=quote.total,
+        reason=Reason.RESELLER_ADDON,
+        ref_type="reseller_account",
+        ref_id=getattr(account, "id", None),
+    )
     if new_balance is None:
         return False, f"موجودی کافی نیست. نیاز: {quote.total:,} تومان", quote
 
@@ -149,7 +156,13 @@ async def buy_addon(
         if not await ResellerAccountCRUD().update_account(account.code, **columns):
             raise RuntimeError("account update failed")
     except Exception as exc:
-        refund_balance = await update_Money(user_id=telegram_id, Money=quote.total)
+        refund_balance = await update_Money(
+            user_id=telegram_id,
+            Money=quote.total,
+            reason=Reason.REFUND,
+            ref_type="reseller_account",
+            ref_id=getattr(account, "id", None),
+        )
         log.warning(
             "reseller addon rolled back account=%s addon=%s user=%s refund_balance=%s error=%s",
             account.code,

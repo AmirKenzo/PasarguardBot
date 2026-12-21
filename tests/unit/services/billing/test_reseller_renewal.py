@@ -72,7 +72,7 @@ def env(monkeypatch):
         state["updates"].append(kwargs)
         return True
 
-    async def debit(user_id, amount):
+    async def debit(user_id, amount, **_ledger):
         state["debits"].append(amount)
         return state["balance"] - amount
 

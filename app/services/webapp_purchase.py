@@ -15,6 +15,7 @@ from app.db.crud.plans import PlanManager
 from app.db.crud.services import ServiceCRUD
 from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD, debit_Money_if_sufficient, update_Money
+from app.db.crud.wallet_ledger import Reason
 from app.logger import LogType, get_logger
 from app.services.billing.referral_rewards import process_referral_reward_payout
 from app.services.log_language import en_value, lt
@@ -248,7 +249,9 @@ class WebAppPurchaseService:
                 except Exception as cleanup_error:
                     logger.error("Failed to cleanup panel user after discount claim failure: %s", cleanup_error)
             return {"ok": False, "error": "ظرفیت استفاده از این کد تخفیف تمام شده است."}
-        new_balance = await debit_Money_if_sufficient(user_id=user_id, amount=price.final_price)
+        new_balance = await debit_Money_if_sufficient(
+            user_id=user_id, amount=price.final_price, reason=Reason.PURCHASE, ref_type="service", ref_id=username
+        )
         if new_balance is None:
             if price.discount_code:
                 await self.discounts.release_discount_use(price.discount_code)
@@ -274,7 +277,13 @@ class WebAppPurchaseService:
             is_test=False,
         )
         if not service_ok:
-            await update_Money(user_id=user_id, Money=int(price.final_price))
+            await update_Money(
+                user_id=user_id,
+                Money=int(price.final_price),
+                reason=Reason.REFUND,
+                ref_type="service",
+                ref_id=username,
+            )
             if price.discount_code:
                 await self.discounts.release_discount_use(price.discount_code)
             if panel_userid is not None:

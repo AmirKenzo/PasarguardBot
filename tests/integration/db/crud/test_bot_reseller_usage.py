@@ -18,6 +18,7 @@ from app.db.models.bot_reseller import (
     BotResellerUser,
 )
 from app.db.models.user import User
+from app.db.models.wallet_ledger import WalletLedgerEntry
 
 MB = 1024 * 1024
 VIP, GAMING = 1, 2
@@ -31,6 +32,7 @@ def db(monkeypatch: pytest.MonkeyPatch, tmp_path):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'bot_reseller.db'}", poolclass=NullPool)
     tables = [
         User.__table__,
+        WalletLedgerEntry.__table__,
         BotResellerService.__table__,
         BotReseller.__table__,
         BotResellerGrant.__table__,

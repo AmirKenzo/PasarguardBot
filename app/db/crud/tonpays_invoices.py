@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.future import select
 
 from app.db.base import AsyncSessionLocal as Session
+from app.db.crud.wallet_ledger import Reason, add_entry
 from app.db.models.tonpays_invoice import TonPaysInvoice
 from app.db.models.user import User
 from app.logger import get_logger
@@ -132,6 +133,15 @@ class TonPaysInvoiceCRUD:
                     return None
                 now = int(time.time())
                 user.amount = int(user.amount or 0) + int(total_amount)
+                add_entry(
+                    session,
+                    user_id=user.id,
+                    delta=int(total_amount),
+                    balance_after=int(user.amount),
+                    reason=Reason.TOPUP_TONPAYS,
+                    ref_type="tonpays",
+                    ref_id=invoice.id,
+                )
                 invoice.status = "completed"
                 invoice.credited_amount = int(total_amount)
                 invoice.paid_at = now

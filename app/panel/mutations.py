@@ -16,6 +16,7 @@ from app.db.crud.receipt_hash import ReceiptHashCRUD
 from app.db.crud.settings import SettingsManager
 from app.db.crud.transactions import TransactionCRUD
 from app.db.crud.user import invalidate_user_status
+from app.db.crud.wallet_ledger import Reason, add_entry
 from app.db.models.discount_codes import DiscountCode
 from app.db.models.panels import Panels
 from app.db.models.plans import Plan
@@ -74,6 +75,14 @@ async def adjust_balance(ctx: PanelActor, user_id: int, delta: int, *, notify: b
         current = int(user.amount or 0)
         new_balance = max(0, current + int(delta))
         user.amount = new_balance
+        add_entry(
+            session,
+            user_id=user_id,
+            delta=new_balance - current,
+            balance_after=new_balance,
+            reason=Reason.ADMIN_ADJUST,
+            actor_id=ctx.user_id,
+        )
         await session.commit()
 
     await _audit(

@@ -14,6 +14,7 @@ from app.db.crud import referral, referral_payouts
 from app.db.crud.referral_payouts import PAYOUT_CARD, PAYOUT_WALLET, ReferralPayoutCRUD
 from app.db.models.referral import ReferralPayout, ReferralReward
 from app.db.models.user import User
+from app.db.models.wallet_ledger import WalletLedgerEntry
 
 REFERRER = 1
 INVITED = (2, 3, 4)
@@ -33,7 +34,12 @@ def db(monkeypatch: pytest.MonkeyPatch, tmp_path):
         async with engine.begin() as conn:
             await conn.run_sync(
                 User.metadata.create_all,
-                tables=[User.__table__, ReferralReward.__table__, ReferralPayout.__table__],
+                tables=[
+                    User.__table__,
+                    ReferralReward.__table__,
+                    ReferralPayout.__table__,
+                    WalletLedgerEntry.__table__,
+                ],
             )
         maker = async_sessionmaker(engine, expire_on_commit=False)
         async with maker() as session:

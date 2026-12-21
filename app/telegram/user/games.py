@@ -12,6 +12,7 @@ from telethon.tl.types import InputMediaDice
 
 from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD, update_Money
+from app.db.crud.wallet_ledger import Reason
 from app.db.models.settings import DEFAULT_CORE_SETTINGS
 from app.logger import LogType, get_logger
 from app.services.log_language import lt
@@ -174,7 +175,7 @@ async def dice_shortcut(event) -> None:
     value = await _roll(event, "🎲")
     if value == 6:
         prize = random.choice(DICE_SHORTCUT_REWARDS)
-        new_amount = await update_Money(user_id=user_id, Money=prize)
+        new_amount = await update_Money(user_id=user_id, Money=prize, reason=Reason.GAME_PRIZE)
         await event.reply(_win_text("با آوردن عدد 6", prize), buttons=_balance_button("موجودی جدید شما", new_amount))
         await send_log_message(
             LogType.OTHER,
@@ -228,7 +229,7 @@ async def play_game(event) -> None:
         return
 
     prize = random.choice(REWARDS)
-    new_amount = await update_Money(user_id=user_id, Money=prize)
+    new_amount = await update_Money(user_id=user_id, Money=prize, reason=Reason.GAME_PRIZE)
     await event.edit(
         _win_text(game.win_how.format(value=value), prize), buttons=_balance_button("موجودی جدید شما", new_amount)
     )
@@ -267,7 +268,7 @@ async def rps_choice(event) -> None:
         await event.edit(text + "😔 متأسفانه این بار برنده نشدید! شانس خود را فردا دوباره امتحان کنید! 🍀")
         return
 
-    new_amount = await update_Money(user_id=user_id, Money=prize)
+    new_amount = await update_Money(user_id=user_id, Money=prize, reason=Reason.GAME_PRIZE)
     await event.edit(text, buttons=_balance_button("موجودی جدید", new_amount))
     await send_log_message(
         LogType.OTHER,

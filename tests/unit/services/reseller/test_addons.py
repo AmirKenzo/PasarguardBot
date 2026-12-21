@@ -41,13 +41,13 @@ def env(monkeypatch):
     state["fail"] = False
     admin = SimpleNamespace(data_limit=100 * GB, permission_overrides=None)
 
-    async def debit(user_id, amount):
+    async def debit(user_id, amount, **_ledger):
         if amount > state["balance"]:
             return None
         state["debits"].append(amount)
         return state["balance"] - amount
 
-    async def refund(user_id, Money):
+    async def refund(user_id, Money, **_ledger):
         state["refunds"].append(Money)
 
     async def get_admin(panel, admin_id):

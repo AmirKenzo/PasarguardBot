@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from telethon import events
 
 from app.db.crud.user import update_Money
+from app.db.crud.wallet_ledger import Reason
 from app.db.redis import get_redis
 from app.logger import LogType, get_logger
 from app.services.log_language import lt
@@ -135,7 +136,7 @@ async def redeem_for_user(user_id: int, code: str) -> str:
 
     amount = int(result[1])
     try:
-        new_balance = await update_Money(user_id=user_id, Money=amount)
+        new_balance = await update_Money(user_id=user_id, Money=amount, reason=Reason.GIFT_CODE)
     except Exception as exc:
         logger.warning("Gift code credit failed for %s: %s", user_id, exc)
         new_balance = None

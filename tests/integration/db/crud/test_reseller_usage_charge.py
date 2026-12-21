@@ -16,6 +16,7 @@ from app.db.crud.reseller_billing_snapshots import (
 from app.db.models.reseller_accounts import ResellerAccount
 from app.db.models.reseller_billing_snapshots import ResellerBillingSnapshot
 from app.db.models.user import User
+from app.db.models.wallet_ledger import WalletLedgerEntry
 
 GB = 1024**3
 NOW = 2_000_000_000
@@ -27,7 +28,12 @@ async def maker(monkeypatch: pytest.MonkeyPatch, tmp_path):
     async with engine.begin() as conn:
         await conn.run_sync(
             User.metadata.create_all,
-            tables=[User.__table__, ResellerAccount.__table__, ResellerBillingSnapshot.__table__],
+            tables=[
+                User.__table__,
+                ResellerAccount.__table__,
+                ResellerBillingSnapshot.__table__,
+                WalletLedgerEntry.__table__,
+            ],
         )
     maker = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(reseller_billing_snapshots, "Session", maker)

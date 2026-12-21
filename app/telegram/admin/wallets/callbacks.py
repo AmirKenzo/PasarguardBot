@@ -211,7 +211,7 @@ async def balance_callback_handler(event: events.CallbackQuery.Event):
         )
 
         try:
-            success_count = await UserCRUD().add_balance_bulk(amount, target_ids)
+            success_count = await UserCRUD().add_balance_bulk(amount, target_ids, actor_id=event.sender_id)
             failed_count = 0
         except Exception as exc:
             logger.error("Error group charging %s users: %s", target_count, exc)

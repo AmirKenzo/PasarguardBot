@@ -13,6 +13,7 @@ from app import Kenzo
 from app.db.crud.plans import PlanManager
 from app.db.crud.services import ServiceCRUD
 from app.db.crud.user import UserCRUD
+from app.db.crud.wallet_ledger import Reason
 from app.logger import LogType, get_logger
 from app.models.webapp import (
     TimePlanItem,
@@ -103,7 +104,9 @@ async def confirm_extend_time(request: WebAppExtendTimeConfirmRequest) -> WebApp
             )
             return new_expire
 
-        charged = await charge_then_apply(user_id, price, _extend_on_panel)
+        charged = await charge_then_apply(
+            user_id, price, _extend_on_panel, reason=Reason.EXTRA_TIME, service=getattr(service, "username", None)
+        )
         if charged is None:
             return WebAppExtendTimeConfirmResponse(
                 ok=False, error="موجودی کیف پول کافی نیست. ابتدا موجودی خود را افزایش دهید."
@@ -220,7 +223,9 @@ async def confirm_extra_volume(request: WebAppExtraVolumeConfirmRequest) -> WebA
             )
             return limit
 
-        charged = await charge_then_apply(user_id, price, _add_volume_on_panel)
+        charged = await charge_then_apply(
+            user_id, price, _add_volume_on_panel, reason=Reason.EXTRA_VOLUME, service=getattr(service, "username", None)
+        )
         if charged is None:
             return WebAppExtraVolumeConfirmResponse(
                 ok=False, error="موجودی کیف پول کافی نیست. ابتدا موجودی خود را افزایش دهید."

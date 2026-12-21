@@ -18,7 +18,7 @@ def wallet(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     state = SimpleNamespace(balance=0)
     lock = asyncio.Lock()
 
-    async def debit_Money_if_sufficient(user_id: int, amount: int) -> int | None:
+    async def debit_Money_if_sufficient(user_id: int, amount: int, **_ledger) -> int | None:
         async with lock:  # stands in for SELECT ... FOR UPDATE
             await asyncio.sleep(0)
             if state.balance < amount:
@@ -26,7 +26,7 @@ def wallet(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
             state.balance -= amount
             return state.balance
 
-    async def update_Money(user_id: int, Money: int, *, allow_negative: bool = True) -> int:
+    async def update_Money(user_id: int, Money: int, *, allow_negative: bool = True, **_ledger) -> int:
         state.balance += Money
         return state.balance
 

@@ -1,14 +1,17 @@
 import re
 import time
 from collections.abc import Sequence
+from typing import Any
 
-from sqlalchemy import and_, case, distinct, func, or_, update
+from sqlalchemy import BigInteger, and_, case, distinct, func, insert, literal, or_, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.future import select
 
 from app.db.base import AsyncSessionLocal as Session
+from app.db.crud.wallet_ledger import Reason, add_entry
 from app.db.models.services import Service
 from app.db.models.user import User
+from app.db.models.wallet_ledger import WalletLedgerEntry
 from app.logger import get_logger
 from app.utils.text.digits import to_ascii_digits
 
@@ -422,22 +425,43 @@ class UserCRUD:
                 "members_today": int(getattr(row, "members_today", 0) or 0),
             }
 
-    async def Add_Money(self, user_id, Money):
-        return await update_Money(user_id, Money)
+    async def Add_Money(self, user_id, Money, **ledger: Any):
+        return await update_Money(user_id, Money, **ledger)
 
-    async def add_balance_bulk(self, amount: int, user_ids: Sequence[int] | None = None) -> int:
+    async def add_balance_bulk(
+        self, amount: int, user_ids: Sequence[int] | None = None, *, actor_id: int | None = None
+    ) -> int:
         """Add `amount` to many wallets in one transaction and return the number of updated rows.
 
         `user_ids=None` targets every user. Ids are de-duplicated and updated in chunks inside a
         single session, so either every matched wallet is charged or none is (rolled back on error).
+        Each changed wallet gets a wallet-ledger entry (reason ``admin_bulk``) in the same transaction.
         """
         amount = int(amount)
         new_amount = func.coalesce(User.amount, 0) + amount
+
+        def ledger_rows(where=None):
+            cols = select(
+                User.id,
+                literal(amount),
+                User.amount,
+                literal(Reason.ADMIN_BULK),
+                literal(actor_id, type_=BigInteger),
+                literal(int(time.time())),
+            )
+            if where is not None:
+                cols = cols.where(where)
+            return insert(WalletLedgerEntry).from_select(
+                ["user_id", "delta", "balance_after", "reason", "actor_id", "created_at"], cols
+            )
+
         async with Session() as session:
             try:
                 if user_ids is None:
                     result = await session.execute(update(User).values(amount=new_amount))
                     updated = int(result.rowcount or 0)
+                    if amount:
+                        await session.execute(ledger_rows())
                 else:
                     ids = sorted({int(uid) for uid in user_ids if uid})
                     updated = 0
@@ -445,6 +469,8 @@ class UserCRUD:
                         chunk = ids[start : start + BULK_BALANCE_CHUNK_SIZE]
                         result = await session.execute(update(User).where(User.id.in_(chunk)).values(amount=new_amount))
                         updated += int(result.rowcount or 0)
+                        if amount:
+                            await session.execute(ledger_rows(User.id.in_(chunk)))
                 await session.commit()
                 return updated
             except SQLAlchemyError:
@@ -574,8 +600,8 @@ class UserManager:
             existing_user = await session.execute(select(User).filter_by(id=user_id))
             return existing_user.scalars().first()
 
-    async def update_user_balance(self, user_id: int, amount: float):
-        new_balance = await update_Money(user_id, amount)
+    async def update_user_balance(self, user_id: int, amount: float, **ledger: Any):
+        new_balance = await update_Money(user_id, amount, **ledger)
         if new_balance is None:
             return None
         return await self.get_user_by_id(user_id)
@@ -631,7 +657,18 @@ async def add_user(user_id, step, time_s=None, language=None):
         _invalidate_status_local(user_id)
 
 
-async def update_Money(user_id, Money, *, allow_negative: bool = True):
+async def update_Money(
+    user_id,
+    Money,
+    *,
+    allow_negative: bool = True,
+    reason: str = Reason.UNSPECIFIED,
+    ref_type: str | None = None,
+    ref_id: Any = None,
+    actor_id: int | None = None,
+    note: str | None = None,
+):
+    """Add ``Money`` (negative to take) to the wallet and write a wallet-ledger entry in the same commit."""
     async with Session() as session:
         stmt = select(User).filter_by(id=user_id)
         dialect = session.bind.dialect if session.bind is not None else None
@@ -645,16 +682,27 @@ async def update_Money(user_id, Money, *, allow_negative: bool = True):
                 await session.rollback()
                 return None
             existing_user.amount = new_balance
+            add_entry(
+                session,
+                user_id=user_id,
+                delta=int(Money),
+                balance_after=new_balance,
+                reason=reason,
+                ref_type=ref_type,
+                ref_id=ref_id,
+                actor_id=actor_id,
+                note=note,
+            )
             await session.commit()
             return existing_user.amount
         return None
 
 
-async def debit_Money_if_sufficient(user_id, amount):
+async def debit_Money_if_sufficient(user_id, amount, **ledger: Any):
     amount = int(amount)
     if amount < 0:
         raise ValueError("amount must be positive")
-    return await update_Money(user_id, -amount, allow_negative=False)
+    return await update_Money(user_id, -amount, allow_negative=False, **ledger)
 
 
 async def get_Money(user_id):

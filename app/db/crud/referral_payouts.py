@@ -22,6 +22,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.base import AsyncSessionLocal as Session
+from app.db.crud.wallet_ledger import Reason, add_entry
 from app.db.models.referral import ReferralPayout, ReferralReward
 from app.db.models.user import User
 from app.logger import get_logger
@@ -204,6 +205,15 @@ class ReferralPayoutCRUD:
                 if method == PAYOUT_WALLET:
                     await session.execute(
                         update(User).where(User.id == user_id).values(amount=func.coalesce(User.amount, 0) + total)
+                    )
+                    add_entry(
+                        session,
+                        user_id=user_id,
+                        delta=total,
+                        balance_after=None,
+                        reason=Reason.REFERRAL,
+                        ref_type="referral_payout",
+                        ref_id=payout.id,
                     )
                 await session.commit()
                 await session.refresh(payout)

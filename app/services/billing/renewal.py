@@ -10,6 +10,7 @@ from pasarguard.enums import UserDataLimitResetStrategy
 
 from app.db.crud.services import ServiceCRUD
 from app.db.crud.user import debit_Money_if_sufficient, update_Money
+from app.db.crud.wallet_ledger import Reason
 from app.logger import get_logger
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.settings import panel_renew_volume_remaining_mode
@@ -142,7 +143,13 @@ async def execute_paid_service_renewal(
     api = PasarguardAPI(panel.base_url)
     panel_userid = require_panel_userid(service)
 
-    new_balance = await debit_Money_if_sufficient(user_id=user_id, amount=int(price))
+    new_balance = await debit_Money_if_sufficient(
+        user_id=user_id,
+        amount=int(price),
+        reason=Reason.RENEW,
+        ref_type="service",
+        ref_id=getattr(service, "username", None),
+    )
     if new_balance is None:
         raise PaidRenewalError("موجودی کیف پول کافی نیست یا کاربر برای کسر موجودی یافت نشد")
 
@@ -164,7 +171,13 @@ async def execute_paid_service_renewal(
         )
         return new_hajm, int(new_balance)
     except Exception as exc:
-        refund_balance = await update_Money(user_id=user_id, Money=int(price))
+        refund_balance = await update_Money(
+            user_id=user_id,
+            Money=int(price),
+            reason=Reason.REFUND,
+            ref_type="service",
+            ref_id=getattr(service, "username", None),
+        )
         logger.warning(
             "Paid renewal rolled back balance service=%s user=%s refund_balance=%s error=%s",
             getattr(service, "code", None),

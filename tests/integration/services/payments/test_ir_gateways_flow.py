@@ -21,6 +21,7 @@ from sqlalchemy.pool import NullPool
 from app.db.crud import ir_gateway_payments
 from app.db.models.ir_gateway_payment import IrGatewayPayment
 from app.db.models.user import User
+from app.db.models.wallet_ledger import WalletLedgerEntry
 from app.services.payments.ir_gateways import config, service
 from app.services.payments.ir_gateways.providers import GATEWAYS, GatewayError
 
@@ -114,7 +115,8 @@ def api(monkeypatch: pytest.MonkeyPatch, tmp_path) -> FakeApi:
     async def setup():
         async with engine.begin() as conn:
             await conn.run_sync(
-                IrGatewayPayment.metadata.create_all, tables=[IrGatewayPayment.__table__, User.__table__]
+                IrGatewayPayment.metadata.create_all,
+                tables=[IrGatewayPayment.__table__, User.__table__, WalletLedgerEntry.__table__],
             )
         maker = async_sessionmaker(engine, expire_on_commit=False)
         async with maker() as session:

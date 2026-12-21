@@ -39,7 +39,7 @@ async def _run_hourly(monkeypatch, *, rate: int, minutes: int, carry: float = 0.
         patches.append(dict(updates or {}))
         return updates
 
-    async def fake_debit(user_id, amount):
+    async def fake_debit(user_id, amount, **_ledger):
         debits.append(amount)
         return 100 if balance_ok else None
 

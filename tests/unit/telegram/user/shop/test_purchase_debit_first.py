@@ -34,7 +34,7 @@ def env(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     async def groups(panel):
         return []
 
-    async def debit(user_id: int, amount: int):
+    async def debit(user_id: int, amount: int, **_ledger: Any):
         if state.balance < amount:
             return None
         state.balance -= amount
