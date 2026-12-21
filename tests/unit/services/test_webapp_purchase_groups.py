@@ -7,6 +7,7 @@ A panel admin role may allow `groups.read_simple` but not `groups.read`. The Web
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from types import SimpleNamespace
 
 import httpx
@@ -68,10 +69,8 @@ def test_confirm_purchase_uses_simple_groups_lookup(monkeypatch):
     monkeypatch.setattr(service.users, "read_user", read_user)
     monkeypatch.setattr(service, "_generate_service_code", service_code)
 
-    try:
+    with contextlib.suppress(_Stop):
         asyncio.run(service.confirm_purchase(user_id=1, panel_code=1, plan_id=1, username="abc123"))
-    except _Stop:
-        pass
 
     assert seen.get("panel") is PANEL
     assert seen.get("group_ids") == [7]
