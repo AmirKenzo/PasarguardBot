@@ -1,5 +1,6 @@
 """Text templates for user balance."""
 
+from app.services.log_language import lt
 from app.utils.text.default_texts import DEFAULT_BOT_TEXTS
 
 MANUAL_CARD_INFO_DEFAULT = DEFAULT_BOT_TEXTS["manual_card_info"]
@@ -128,7 +129,10 @@ AUTO_CARD_INVOICE_TEMPLATE = (
     "⚠️ توجه کنید :  مبلغ به ریالی که ربات نمایش داده رو کپی کنید درغیراینصورت تراکنش شما به صورت خودکار تایید نمیشود ( به سه رقم آخر مبلغ ریالی، دقت فرمایید )"
 )
 
-DUPLICATE_RECEIPT_LOG_HEADER = "🚫 #کارت_به_کارت_تکراری\n"
-MANUAL_RECEIPT_LOG_HEADER = "💳 #کارت_به_کارت\n"
+DUPLICATE_RECEIPT_LOG_HEADER = lt("🚫 #کارت_به_کارت_تکراری\n", "🚫 #card_to_card_duplicate\n")
+MANUAL_RECEIPT_LOG_HEADER = lt("💳 #کارت_به_کارت\n", "💳 #card_to_card\n")
 # Admin receipt log line when the receipt image could not be hashed (no duplicate check, no auto-approve).
-DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE = "⚠️ **بررسی رسید تکراری انجام نشد** (پردازش تصویر ناموفق بود؛ فقط تایید دستی)"
+DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE = lt(
+    "⚠️ **بررسی رسید تکراری انجام نشد** (پردازش تصویر ناموفق بود؛ فقط تایید دستی)",
+    "⚠️ **Duplicate-receipt check not done** (image processing failed; manual approval only)",
+)

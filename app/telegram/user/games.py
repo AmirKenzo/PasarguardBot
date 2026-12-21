@@ -14,6 +14,7 @@ from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD, update_Money
 from app.db.models.settings import DEFAULT_CORE_SETTINGS
 from app.logger import LogType, get_logger
+from app.services.log_language import lt
 from app.telegram.plugins import PluginContext
 from app.telegram.shared.utils.logging import send_log_message
 from app.telegram.shared.utils.maintenance import bot_is_offline
@@ -54,17 +55,31 @@ class DiceGame:
     win_how: str
     log_how: str
     lose: str
+    log_how_en: str = ""
 
 
 DICE_GAMES: dict[str, DiceGame] = {
-    "dice": DiceGame("🎲", 6, "با آوردن عدد 6", "با انداختن تاس، عدد 6 آورد", "🎲 تاس شما روی عدد {value} ایستاد!"),
-    "darts": DiceGame(
-        "🎯", 6, "با امتیاز {value}", "با دارت، امتیاز {value} آورد", "🎯 دارت شما روی امتیاز {value} ایستاد!"
+    "dice": DiceGame(
+        "🎲", 6, "با آوردن عدد 6", "با انداختن تاس، عدد 6 آورد", "🎲 تاس شما روی عدد {value} ایستاد!", "rolled a 6"
     ),
-    "basketball": DiceGame("🏀", 4, "با شوت موفق", "با بسکتبال، شوت موفق زد", "🏀 شوت شما موفق نبود!"),
-    "football": DiceGame("⚽", 6, "با گل زدن", "با فوتبال، گل زد", "⚽ گل شما موفق نبود!"),
-    "slot": DiceGame("🎰", 6, "با ترکیب موفق", "با ماشین اسلات، ترکیب موفق کرد", "🎰 ترکیب شما موفق نبود!"),
-    "bowling": DiceGame("🎳", 6, "با استرایک", "با بولینگ، استرایک کرد", "🎳 استرایک شما موفق نبود!"),
+    "darts": DiceGame(
+        "🎯",
+        6,
+        "با امتیاز {value}",
+        "با دارت، امتیاز {value} آورد",
+        "🎯 دارت شما روی امتیاز {value} ایستاد!",
+        "scored {value} at darts",
+    ),
+    "basketball": DiceGame(
+        "🏀", 4, "با شوت موفق", "با بسکتبال، شوت موفق زد", "🏀 شوت شما موفق نبود!", "scored a basketball shot"
+    ),
+    "football": DiceGame("⚽", 6, "با گل زدن", "با فوتبال، گل زد", "⚽ گل شما موفق نبود!", "scored a football goal"),
+    "slot": DiceGame(
+        "🎰", 6, "با ترکیب موفق", "با ماشین اسلات، ترکیب موفق کرد", "🎰 ترکیب شما موفق نبود!", "hit a slot-machine win"
+    ),
+    "bowling": DiceGame(
+        "🎳", 6, "با استرایک", "با بولینگ، استرایک کرد", "🎳 استرایک شما موفق نبود!", "bowled a strike"
+    ),
 }
 
 
@@ -163,14 +178,20 @@ async def dice_shortcut(event) -> None:
         await event.reply(_win_text("با آوردن عدد 6", prize), buttons=_balance_button("موجودی جدید شما", new_amount))
         await send_log_message(
             LogType.OTHER,
-            message=f"🎲 کاربر خوش‌شانس {user_id} با انداختن تاس، عدد 6 آورد و برنده مبلغ {prize:,} تومان شد! 🎉",
+            message=lt(
+                f"🎲 کاربر خوش‌شانس {user_id} با انداختن تاس، عدد 6 آورد و برنده مبلغ {prize:,} تومان شد! 🎉",
+                f"🎲 Lucky user {user_id} rolled a 6 and won {prize:,} toman! 🎉",
+            ),
             buttons=_balance_button("موجودی جدید کاربر", new_amount),
         )
     else:
         await event.reply(f"🎲 تاس شما روی عدد {value} ایستاد!{LOSE_TAIL}")
         await send_log_message(
             LogType.OTHER,
-            message=f"🎲 کاربر {user_id} با انداختن تاس، عدد {value} را آورد. متأسفانه برنده نشد. 😥",
+            message=lt(
+                f"🎲 کاربر {user_id} با انداختن تاس، عدد {value} را آورد. متأسفانه برنده نشد. 😥",
+                f"🎲 User {user_id} rolled a {value} and did not win. 😥",
+            ),
             buttons=_balance_button("موجودی فعلی کاربر", getattr(user, "amount", 0)),
         )
     raise events.StopPropagation
@@ -213,7 +234,10 @@ async def play_game(event) -> None:
     )
     await send_log_message(
         LogType.OTHER,
-        message=f"{game.emoji} کاربر خوش‌شانس {user_id} {game.log_how.format(value=value)} و برنده مبلغ {prize:,} تومان شد! 🎉",
+        message=lt(
+            f"{game.emoji} کاربر خوش‌شانس {user_id} {game.log_how.format(value=value)} و برنده مبلغ {prize:,} تومان شد! 🎉",
+            f"{game.emoji} Lucky user {user_id} {game.log_how_en.format(value=value)} and won {prize:,} toman! 🎉",
+        ),
     )
 
 
@@ -245,7 +269,13 @@ async def rps_choice(event) -> None:
 
     new_amount = await update_Money(user_id=user_id, Money=prize)
     await event.edit(text, buttons=_balance_button("موجودی جدید", new_amount))
-    await send_log_message(LogType.OTHER, message=f"✂️ کاربر {user_id} در سنگ کاغذ قیچی {prize:,} تومان برنده شد! 🎉")
+    await send_log_message(
+        LogType.OTHER,
+        message=lt(
+            f"✂️ کاربر {user_id} در سنگ کاغذ قیچی {prize:,} تومان برنده شد! 🎉",
+            f"✂️ User {user_id} won {prize:,} toman at rock-paper-scissors! 🎉",
+        ),
+    )
 
 
 def setup(kenzo: PluginContext) -> None:

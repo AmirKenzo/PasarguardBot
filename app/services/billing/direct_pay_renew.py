@@ -15,6 +15,7 @@ from app.services.billing.renewal import (
     execute_paid_service_renewal,
     require_panel_userid,
 )
+from app.services.log_language import en_value, lt
 from app.services.panels.api_client import PasarguardAPI
 from app.telegram.shared.utils.logging import send_log_message
 from app.telegram.state import clear_user
@@ -122,34 +123,66 @@ async def create_vpn_renew_for_user(
     )
 
     if discount_code:
-        log_text = (
-            f"📢 ** تمدید جدید با کدتخفیف (پرداخت مستقیم)**\n\n"
-            f"👤 شناسه کاربر: `{user_id}`\n"
-            f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
-            f"📅 تاریخ خرید (شمسی): `{Time_Date()['jf']}`\n"
-            f"🎫 کد سرویس: `{service_code_int}`\n"
-            f"🎟 **کدتخفیف استفاده شده:** `{discount_code}`\n"
-            f"**🔷 اسم کانفیگ:** `{config_name}`\n"
-            f"**📥 حجم انتخابی کاربر:** {plan_name}\n"
-            f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
-            f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
-            f"💸 مبلغ بدون تخفیف: `{int(plan.price):,}` تومان\n"
-            f"💸 مبلغ پرداخت شده: `{price:,}` تومان\n"
-            f"💵 موجودی جدید کاربر: `{new_balance:,}` تومان\n."
+        log_text = lt(
+            (
+                f"📢 ** تمدید جدید با کدتخفیف (پرداخت مستقیم)**\n\n"
+                f"👤 شناسه کاربر: `{user_id}`\n"
+                f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
+                f"📅 تاریخ خرید (شمسی): `{Time_Date()['jf']}`\n"
+                f"🎫 کد سرویس: `{service_code_int}`\n"
+                f"🎟 **کدتخفیف استفاده شده:** `{discount_code}`\n"
+                f"**🔷 اسم کانفیگ:** `{config_name}`\n"
+                f"**📥 حجم انتخابی کاربر:** {plan_name}\n"
+                f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
+                f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
+                f"💸 مبلغ بدون تخفیف: `{int(plan.price):,}` تومان\n"
+                f"💸 مبلغ پرداخت شده: `{price:,}` تومان\n"
+                f"💵 موجودی جدید کاربر: `{new_balance:,}` تومان\n."
+            ),
+            (
+                f"📢 ** New renewal with discount code (direct payment)**\n\n"
+                f"👤 User ID: `{user_id}`\n"
+                f"📅 Purchase date: `{Time_Date()['mf']}`\n"
+                f"📅 Purchase date (Persian calendar): `{Time_Date()['jf']}`\n"
+                f"🎫 Service code: `{service_code_int}`\n"
+                f"🎟 **Discount code used:** `{discount_code}`\n"
+                f"**🔷 Config name:** `{config_name}`\n"
+                f"**📥 Data chosen:** {en_value(plan_name)}\n"
+                f"**📥 New data total:** `{en_value(format_size(new_hajm, decimal_places=2))}`\n"
+                f"**⏳ New config duration: {plan.duration} days**\n"
+                f"💸 Price before discount: `{int(plan.price):,}` toman\n"
+                f"💸 Amount paid: `{price:,}` toman\n"
+                f"💵 User's new balance: `{new_balance:,}` toman\n."
+            ),
         )
     else:
-        log_text = (
-            f"📢 ** تمدید جدید بدون کدتخفیف (پرداخت مستقیم)**\n\n"
-            f"👤 شناسه کاربر: `{user_id}`\n"
-            f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
-            f"📅 تاریخ خرید (شمسی): `{Time_Date()['jf']}`\n"
-            f"🎫 کد سرویس: `{service_code_int}`\n"
-            f"**🔷 اسم کانفیگ:** `{config_name}`\n"
-            f"**📥 حجم انتخابی کاربر:** {plan_name}\n"
-            f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
-            f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
-            f"💸 مبلغ پرداخت شده: `{price:,}` تومان\n"
-            f"💵 موجودی جدید کاربر: `{new_balance:,}` تومان\n."
+        log_text = lt(
+            (
+                f"📢 ** تمدید جدید بدون کدتخفیف (پرداخت مستقیم)**\n\n"
+                f"👤 شناسه کاربر: `{user_id}`\n"
+                f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
+                f"📅 تاریخ خرید (شمسی): `{Time_Date()['jf']}`\n"
+                f"🎫 کد سرویس: `{service_code_int}`\n"
+                f"**🔷 اسم کانفیگ:** `{config_name}`\n"
+                f"**📥 حجم انتخابی کاربر:** {plan_name}\n"
+                f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
+                f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
+                f"💸 مبلغ پرداخت شده: `{price:,}` تومان\n"
+                f"💵 موجودی جدید کاربر: `{new_balance:,}` تومان\n."
+            ),
+            (
+                f"📢 ** New renewal, no discount code (direct payment)**\n\n"
+                f"👤 User ID: `{user_id}`\n"
+                f"📅 Purchase date: `{Time_Date()['mf']}`\n"
+                f"📅 Purchase date (Persian calendar): `{Time_Date()['jf']}`\n"
+                f"🎫 Service code: `{service_code_int}`\n"
+                f"**🔷 Config name:** `{config_name}`\n"
+                f"**📥 Data chosen:** {en_value(plan_name)}\n"
+                f"**📥 New data total:** `{en_value(format_size(new_hajm, decimal_places=2))}`\n"
+                f"**⏳ New config duration: {plan.duration} days**\n"
+                f"💸 Amount paid: `{price:,}` toman\n"
+                f"💵 User's new balance: `{new_balance:,}` toman\n."
+            ),
         )
 
     try:

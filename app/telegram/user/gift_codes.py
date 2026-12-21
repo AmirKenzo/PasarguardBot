@@ -12,6 +12,7 @@ from telethon import events
 from app.db.crud.user import update_Money
 from app.db.redis import get_redis
 from app.logger import LogType, get_logger
+from app.services.log_language import lt
 from app.telegram.plugins import PluginContext
 from app.telegram.shared.url_presets import get_bot_username
 from app.telegram.shared.utils.logging import send_log_message
@@ -147,9 +148,11 @@ async def redeem_for_user(user_id: int, code: str) -> str:
 
     await send_log_message(
         LogType.OTHER,
-        message=(
+        message=lt(
             f"🎁 کاربر `{user_id}` کد هدیه `{code}` را استفاده کرد و {amount:,} تومان شارژ شد.\n"
-            f"💳 موجودی جدید: {int(new_balance):,} تومان"
+            f"💳 موجودی جدید: {int(new_balance):,} تومان",
+            f"🎁 User `{user_id}` used gift code `{code}` and got {amount:,} toman.\n"
+            f"💳 New balance: {int(new_balance):,} toman",
         ),
     )
     return (

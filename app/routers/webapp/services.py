@@ -33,6 +33,7 @@ from app.models.webapp import (
 from app.routers.webapp.auth import authenticate_user
 from app.routers.webapp.errors import internal_error
 from app.services.billing.renewal import require_panel_userid
+from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.config_links import (
     config_link_display_name,
@@ -394,14 +395,25 @@ async def _change_user_link(service_code: int, user_id: int) -> None:
         subscription_url_log = f"{panel.base_url}{subscription_url_log}"
 
     await enqueue(
-        message=(
-            f"🔗 **تغییر لینک اتصال (وب‌اپ)**\n\n"
-            f"👻 شناسه کاربر: `{user_id}`\n"
-            f"📅 تاریخ تغییر (میلادی): `{Time_Date()['mf']}`\n"
-            f"📅 تاریخ تغییر (شمسی): `{Time_Date()['jf']}`\n"
-            f"🔖 کد پنل: `{panel.code}`\n"
-            f"🎫 کد سرویس: `{service_code}`\n"
-            f"🔗 لینک جدید: `{subscription_url_log}`"
+        message=lt(
+            (
+                f"🔗 **تغییر لینک اتصال (وب‌اپ)**\n\n"
+                f"👻 شناسه کاربر: `{user_id}`\n"
+                f"📅 تاریخ تغییر (میلادی): `{Time_Date()['mf']}`\n"
+                f"📅 تاریخ تغییر (شمسی): `{Time_Date()['jf']}`\n"
+                f"🔖 کد پنل: `{panel.code}`\n"
+                f"🎫 کد سرویس: `{service_code}`\n"
+                f"🔗 لینک جدید: `{subscription_url_log}`"
+            ),
+            (
+                f"🔗 **Connection link changed (web app)**\n\n"
+                f"👻 User ID: `{user_id}`\n"
+                f"📅 Change date: `{Time_Date()['mf']}`\n"
+                f"📅 Change date (Persian calendar): `{Time_Date()['jf']}`\n"
+                f"🔖 Panel code: `{panel.code}`\n"
+                f"🎫 Service code: `{service_code}`\n"
+                f"🔗 New link: `{subscription_url_log}`"
+            ),
         ),
         log_type=LogType.OTHER,
     )
@@ -433,14 +445,25 @@ async def _change_user_subscription(service_code: int, user_id: int) -> str:
         subscription_url = f"{panel.base_url}{subscription_url}"
 
     await enqueue(
-        message=(
-            f"🔗 **تغییر لینک ساب (وب‌اپ)**\n\n"
-            f"👻 شناسه کاربر: `{user_id}`\n"
-            f"📅 تاریخ تغییر (میلادی): `{Time_Date()['mf']}`\n"
-            f"📅 تاریخ تغییر (شمسی): `{Time_Date()['jf']}`\n"
-            f"🔖 کد پنل: `{panel.code}`\n"
-            f"🎫 کد سرویس: `{service_code}`\n"
-            f"🔗 لینک جدید: `{subscription_url}`"
+        message=lt(
+            (
+                f"🔗 **تغییر لینک ساب (وب‌اپ)**\n\n"
+                f"👻 شناسه کاربر: `{user_id}`\n"
+                f"📅 تاریخ تغییر (میلادی): `{Time_Date()['mf']}`\n"
+                f"📅 تاریخ تغییر (شمسی): `{Time_Date()['jf']}`\n"
+                f"🔖 کد پنل: `{panel.code}`\n"
+                f"🎫 کد سرویس: `{service_code}`\n"
+                f"🔗 لینک جدید: `{subscription_url}`"
+            ),
+            (
+                f"🔗 **Subscription link changed (web app)**\n\n"
+                f"👻 User ID: `{user_id}`\n"
+                f"📅 Change date: `{Time_Date()['mf']}`\n"
+                f"📅 Change date (Persian calendar): `{Time_Date()['jf']}`\n"
+                f"🔖 Panel code: `{panel.code}`\n"
+                f"🎫 Service code: `{service_code}`\n"
+                f"🔗 New link: `{subscription_url}`"
+            ),
         ),
         log_type=LogType.OTHER,
     )

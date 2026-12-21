@@ -18,6 +18,7 @@ from app.db.crud.user import set_user_status
 from app.db.redis import get_redis
 from app.logger import LogTag, get_logger
 from app.services.broadcast.markup import deserialize_buttons, serialize_reply_markup
+from app.services.log_language import render_log_kwargs
 from app.services.telegram.rich_message import prepare_rich_markdown
 from app.telegram.state.keys import get_redis_namespace
 from config import LOG_CHANNEL, SEND_QUEUE_DELAY_SEC, SEND_QUEUE_ENABLED, SEND_QUEUE_MAX_LEN
@@ -235,6 +236,8 @@ async def enqueue(
     payload = dict(kwargs)
     if message is not None:
         payload["message"] = message
+    # A LogText (Persian + English) becomes the configured log language before it is queued.
+    await render_log_kwargs(payload)
 
     try:
         prepared = _prepare_kwargs(payload)

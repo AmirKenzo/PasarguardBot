@@ -156,8 +156,8 @@ def test_unhashable_receipt_caption_flags_missing_duplicate_check(
 
     assert _send(b"definitely not an image").ok is True
     assert len(sent) == 1
-    assert balance.DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE in sent[0]
+    assert balance.DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE.fa in sent[0]
 
     sent.clear()
     assert _send(_png((1, 2, 3))).ok is True
-    assert balance.DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE not in sent[0]
+    assert balance.DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE.fa not in sent[0]

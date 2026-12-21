@@ -45,6 +45,7 @@ from app.routers.webapp.state import (
     try_register_otp_start,
 )
 from app.services.billing import payment_stats
+from app.services.log_language import lt
 from app.services.payments.ir_gateways.providers import GATEWAYS
 from app.services.send_queue import enqueue
 from app.utils.formatting.conversions import to_unix_timestamp
@@ -87,6 +88,9 @@ async def _send_telegram_code(user_id: int, code: str) -> None:
         await Kenzo.send_message(user_id, text)
 
 
+_LOGIN_METHODS_EN = {"شماره تلفن و کد تایید": "phone number and code", "کلید API": "API key"}
+
+
 async def _send_login_notification(
     user_id: int, login_method: str, user_info: str | None = None, user_record: Any | None = None
 ) -> None:
@@ -99,12 +103,21 @@ async def _send_login_notification(
 
         phone = user_record.number or "نامشخص"
 
-        notification_text = (
-            f"🔐 **ورود به وب‌سایت**\n\n"
-            f"📱 **شماره:** {phone}\n"
-            f"🆔 **آیدی:** `{user_id}`\n"
-            f"🌐 **روش ورود:** {login_method}\n"
-            f"⏰ **زمان:** {Time_Date()['jf']}"
+        notification_text = lt(
+            (
+                f"🔐 **ورود به وب‌سایت**\n\n"
+                f"📱 **شماره:** {phone}\n"
+                f"🆔 **آیدی:** `{user_id}`\n"
+                f"🌐 **روش ورود:** {login_method}\n"
+                f"⏰ **زمان:** {Time_Date()['jf']}"
+            ),
+            (
+                f"🔐 **Web app login**\n\n"
+                f"📱 **Phone:** {phone if user_record.number else 'unknown'}\n"
+                f"🆔 **ID:** `{user_id}`\n"
+                f"🌐 **Login method:** {_LOGIN_METHODS_EN.get(login_method, login_method)}\n"
+                f"⏰ **Time:** {Time_Date()['mf']}"
+            ),
         )
 
         await enqueue(message=notification_text, log_type=LogType.USER_REGISTRATION)

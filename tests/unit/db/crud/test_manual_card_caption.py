@@ -23,6 +23,7 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _caption(from_webapp: bool) -> str:
+    # The Persian half: what is sent when the log language is Persian (the default).
     return asyncio.run(
         rules.build_manual_card_log_caption(
             user_id=1,
@@ -31,7 +32,7 @@ def _caption(from_webapp: bool) -> str:
             reduser=SimpleNamespace(amount=0, number=None),
             from_webapp=from_webapp,
         )
-    )
+    ).fa
 
 
 def test_rebuilt_webapp_caption_keeps_tag_and_is_detected_again() -> None:

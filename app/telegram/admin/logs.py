@@ -5,7 +5,9 @@ from telethon.tl.custom import Message
 
 from app import Kenzo
 from app.db.crud.log_channels import LogChannelManager
+from app.db.crud.settings import SettingsManager
 from app.logger import get_logger
+from app.services.log_language import LOG_LANGUAGE_FLOW, LOG_LANGUAGE_LABELS, LOG_LANGUAGE_SETTING, get_log_language
 from app.telegram.keyboards.admin import Panel_Admin_Buttons
 from app.telegram.keyboards.common import glass_inline_button
 from app.telegram.plugins import PluginContext
@@ -45,6 +47,8 @@ LOG_SET_ALL = "log_set_all"
 
 LOG_TYPE_PREFIX = "log_type:"
 
+LOG_LANGUAGE_TOGGLE = "log_language_toggle"
+
 ALL_LOG_TYPES: tuple[tuple[str, str], ...] = (
     ("manual_card", "💳 کارت به کارت دستی"),
     ("auto_card", "🤖 کارت به کارت خودکار"),
@@ -58,7 +62,11 @@ ALL_LOG_TYPES: tuple[tuple[str, str], ...] = (
 )
 
 
-def main_menu_buttons() -> list:
+def log_language_button_label(language: str) -> str:
+    return f"🌐 زبان لاگ‌ها: {LOG_LANGUAGE_LABELS.get(language, LOG_LANGUAGE_LABELS['fa'])}"
+
+
+def main_menu_buttons(language: str = "fa") -> list:
     rows = []
     log_types = list(ALL_LOG_TYPES)
     for i in range(0, len(log_types), 2):
@@ -66,6 +74,7 @@ def main_menu_buttons() -> list:
         rows.append([glass_inline_button(label, data=f"{LOG_TYPE_PREFIX}{key}") for key, label in pair])
     rows.append([glass_inline_button("⚡ ست همه لاگ‌ها با یک آیدی", data=LOG_SET_ALL)])
     rows.append([glass_inline_button("📊 وضعیت لاگ‌ها", data=LOG_SHOW_STATUS)])
+    rows.append([glass_inline_button(log_language_button_label(language), data=LOG_LANGUAGE_TOGGLE)])
     rows.append([glass_inline_button("🔙 بازگشت به پنل", data=BACK_TO_ADMIN_PANEL)])
     return rows
 
@@ -108,7 +117,9 @@ def log_type_label(log_type: str) -> str:
 LOG_MANAGEMENT_TEXT = (
     "📝 **مدیریت لاگ‌ها**\n\n"
     "از این بخش می‌توانید کانال‌ها و گروه‌های مقصد برای ارسال لاگ‌ها را تنظیم کنید.\n\n"
-    "برای تنظیم سریع همه لاگ‌ها با یک آیدی، از گزینه **⚡ ست همه لاگ‌ها با یک آیدی** استفاده کنید."
+    "برای تنظیم سریع همه لاگ‌ها با یک آیدی، از گزینه **⚡ ست همه لاگ‌ها با یک آیدی** استفاده کنید.\n\n"
+    "🌐 **زبان لاگ‌ها:** فارسی، انگلیسی یا هر دو (فارسی و زیر آن انگلیسی). با هر بار زدن دکمه عوض می‌شود. "
+    "کارت عمومی گزارش خرید همیشه با متن خودش ارسال می‌شود."
 )
 
 SET_ALL_DESTINATION_TEXT = (
@@ -269,6 +280,7 @@ def log_callback_filter(event: events.CallbackQuery.Event) -> bool:
         BACK_TO_ADMIN_PANEL,
         LOG_SHOW_STATUS,
         LOG_SET_ALL,
+        LOG_LANGUAGE_TOGGLE,
     }:
         return True
     return bool(
@@ -282,8 +294,19 @@ async def _show_log_management_menu(event: events.CallbackQuery.Event) -> None:
     await set_step(user_id=event.sender_id, step=LOG_MANAGEMENT_STEP)
     await event.edit(
         LOG_MANAGEMENT_TEXT,
-        buttons=main_menu_buttons(),
+        buttons=main_menu_buttons(await get_log_language()),
     )
+
+
+async def _toggle_log_language(event: events.CallbackQuery.Event) -> None:
+    settings = await SettingsManager().get_settings()
+    if settings is None:
+        await event.answer("❌ تنظیمات ربات پیدا نشد.", alert=True)
+        return
+    new_language = LOG_LANGUAGE_FLOW.get(await get_log_language(), "fa")
+    await SettingsManager().update_setting(settings.id, **{LOG_LANGUAGE_SETTING: new_language})
+    await event.answer(f"🌐 زبان لاگ‌ها: {LOG_LANGUAGE_LABELS[new_language]}")
+    await _show_log_management_menu(event)
 
 
 async def callback_log_admin(event: events.CallbackQuery.Event):
@@ -299,6 +322,9 @@ async def callback_log_admin(event: events.CallbackQuery.Event):
             f"**🌺به پنل مدیریت خوش آمدید.**\nایدی عددی شما: `{event.sender_id}`\nنام کاربری شما: @{username}\n",
             buttons=Panel_Admin_Buttons,
         )
+
+    elif data == LOG_LANGUAGE_TOGGLE:
+        await _toggle_log_language(event)
 
     elif data == LOG_SHOW_STATUS:
         await set_step(user_id=event.sender_id, step=SHOW_LOG_STATUS_STEP)
@@ -405,7 +431,7 @@ async def message_handler_log_admin(event: Message):
         await set_step(user_id=event.sender_id, step=LOG_MANAGEMENT_STEP)
         await event.respond(
             LOG_MANAGEMENT_TEXT,
-            buttons=main_menu_buttons(),
+            buttons=main_menu_buttons(await get_log_language()),
         )
         raise events.StopPropagation
 

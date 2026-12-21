@@ -17,6 +17,7 @@ from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD, debit_Money_if_sufficient, update_Money
 from app.logger import LogType, get_logger
 from app.services.billing.referral_rewards import process_referral_reward_payout
+from app.services.log_language import en_value, lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.config_links import get_selected_single_config_links_text
 from app.services.panels.locations import location_lines, resolve_plan_locations
@@ -301,18 +302,33 @@ class WebAppPurchaseService:
             getattr(plan, "plan_type", None),
             getattr(plan, "data_limit_reset_strategy", None),
         )
-        log_text = (
-            f"📢 **خرید جدید از وب‌اپ**\n\n"
-            f"👤 شناسه کاربر: `{user_id}`\n"
-            f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
-            f"📅 تاریخ خرید (شمسی): `{Time_Date()['jf']}`\n"
-            f"🎫 کد سرویس: `{code}`\n"
-            f"**🔷 اسم کانفیگ:** `{username}`\n"
-            f"📏 حجم خریداری شده: {volume_text}\n"
-            f"**🔌 محدودیت کاربر:** {format_ip_limit(getattr(plan, 'ip_limit', 0))}\n"
-            f"💸 مبلغ پرداخت شده: `{price.final_price:,}` تومان\n"
-            f"💵 موجودی جدید کاربر: `{new_balance:,}` تومان\n"
-            f"🔗 لینک کانفیگ:\n{links_text}"
+        log_text = lt(
+            (
+                f"📢 **خرید جدید از وب‌اپ**\n\n"
+                f"👤 شناسه کاربر: `{user_id}`\n"
+                f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
+                f"📅 تاریخ خرید (شمسی): `{Time_Date()['jf']}`\n"
+                f"🎫 کد سرویس: `{code}`\n"
+                f"**🔷 اسم کانفیگ:** `{username}`\n"
+                f"📏 حجم خریداری شده: {volume_text}\n"
+                f"**🔌 محدودیت کاربر:** {format_ip_limit(getattr(plan, 'ip_limit', 0))}\n"
+                f"💸 مبلغ پرداخت شده: `{price.final_price:,}` تومان\n"
+                f"💵 موجودی جدید کاربر: `{new_balance:,}` تومان\n"
+                f"🔗 لینک کانفیگ:\n{links_text}"
+            ),
+            (
+                f"📢 **New purchase from the web app**\n\n"
+                f"👤 User ID: `{user_id}`\n"
+                f"📅 Purchase date: `{Time_Date()['mf']}`\n"
+                f"📅 Purchase date (Persian calendar): `{Time_Date()['jf']}`\n"
+                f"🎫 Service code: `{code}`\n"
+                f"**🔷 Config name:** `{username}`\n"
+                f"📏 Data bought: {en_value(volume_text)}\n"
+                f"**🔌 Device limit:** {en_value(format_ip_limit(getattr(plan, 'ip_limit', 0)))}\n"
+                f"💸 Amount paid: `{price.final_price:,}` toman\n"
+                f"💵 User's new balance: `{new_balance:,}` toman\n"
+                f"🔗 Config link:\n{links_text}"
+            ),
         )
         if price.discount_code:
             log_text += f"\n🎫 کد تخفیف: `{price.discount_code}`"
