@@ -32,6 +32,8 @@ class WebAppRenewOptionsResponse(BaseModel):
     service_code: str | None = None
     panel_name: str | None = None
     is_fair_usage: bool = False
+    # True: renewing adds the plan's days after the current expiry; False: the new period starts today.
+    renew_time_add_mode: bool = False
     durations: list[int] | None = None
     plans: list[RenewPlanItem] | None = None
     error: str | None = None

@@ -69,6 +69,9 @@ MAX_EXPIRED_GRACE_DAYS = 365
 DEFAULT_RENEWAL_SETTINGS: dict[str, Any] = {
     "webhook_notifications_enabled": False,
     "renew_volume_remaining_mode": False,
+    # Renewal adds the plan's days after the current expiry (instead of from today) while the
+    # service has not expired yet, so renewing early does not lose the days left.
+    "renew_time_add_mode": False,
     # Paid services are removed from panel and bot this many days after expiry.
     "expired_auto_delete_enabled": True,
     "expired_grace_days": DEFAULT_EXPIRED_GRACE_DAYS,
@@ -139,6 +142,7 @@ LEGACY_FIELD_TO_JSON: dict[str, tuple[str, str]] = {
     "test_duration_days": ("test_settings", "duration_days"),
     "webhook_notifications_enabled": ("renewal_settings", "webhook_notifications_enabled"),
     "renew_volume_remaining_mode": ("renewal_settings", "renew_volume_remaining_mode"),
+    "renew_time_add_mode": ("renewal_settings", "renew_time_add_mode"),
     "expired_auto_delete_enabled": ("renewal_settings", "expired_auto_delete_enabled"),
     "expired_grace_days": ("renewal_settings", "expired_grace_days"),
 }
@@ -864,6 +868,10 @@ def panel_webhook_notifications_enabled(panel) -> bool:
 
 def panel_renew_volume_remaining_mode(panel) -> bool:
     return bool(renewal_settings(panel).get("renew_volume_remaining_mode", False))
+
+
+def panel_renew_time_add_mode(panel) -> bool:
+    return bool(renewal_settings(panel).get("renew_time_add_mode", False))
 
 
 def panel_expired_auto_delete_enabled(panel) -> bool:

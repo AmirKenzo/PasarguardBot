@@ -34,6 +34,7 @@ PANEL_ADMIN_PREFIXES = (
     "panel_ms_reseller_btn:",
     "panel_webhook_notifications:",
     "panel_renew_volume_mode:",
+    "panel_renew_time_mode:",
     "panel_expired_delete:",
     "panel_expired_delete_toggle:",
     "panel_expired_grace:",

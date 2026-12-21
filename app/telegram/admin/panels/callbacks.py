@@ -58,6 +58,7 @@ from app.services.panels.settings import (
     panel_display_mode,
     panel_expired_auto_delete_enabled,
     panel_node_prefixes,
+    panel_renew_time_add_mode,
     panel_renew_volume_remaining_mode,
     panel_reseller_button_settings,
     panel_reseller_sale_flag,
@@ -1371,6 +1372,31 @@ async def panel_admin_callback_handler(event: events.CallbackQuery.Event):
 
             status_text = "باقیمانده + ریست مصرف (مناسب وب\u200cهوک)" if new_status else "جمع حجم کل (پیش\u200cفرض)"
             await event.answer(f"✅ حالت تمدید حجم: {status_text}", alert=True)
+
+            info_string = (
+                f"<b>┄┄مشخصات پنل┄┄</b>\n"
+                f"🏷️ <b>اسم پنل:</b> {panel.name}\n"
+                f"🧷 <b>کدپنل:</b> {panel.code}\n"
+                f"📶 <b>وضعیت:</b> {'فعال ✅' if panel.enable else 'غیرفعال ❌'}\n"
+                f"🌐 <b>آدرس پنل:</b> {panel.base_url}\n"
+                f"🔄 <b>لینک تانل:</b> {panel.tunnel_url}\n"
+            )
+            server_status = "وضعیت سرور در حال بررسی است..."
+            await update_panel_buttons(event, panel, info_string, server_status)
+
+    elif data.startswith("panel_renew_time_mode:"):
+        panel_code = int(data.split(":")[1])
+        panel_manager = PanelsManager()
+        panel = await panel_manager.get_panel_by_code(panel_code)
+
+        if panel:
+            current_status = panel_renew_time_add_mode(panel)
+            new_status = not current_status
+            await panel_manager.update_panel(panel_code, renew_time_add_mode=new_status)
+            panel = await panel_manager.get_panel_by_code(panel_code)
+
+            status_text = "اضافه به بعد از پایان فعلی" if new_status else "شروع از امروز (پیش\u200cفرض)"
+            await event.answer(f"✅ حالت تمدید زمان: {status_text}", alert=True)
 
             info_string = (
                 f"<b>┄┄مشخصات پنل┄┄</b>\n"
