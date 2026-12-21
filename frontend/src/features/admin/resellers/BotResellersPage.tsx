@@ -120,15 +120,17 @@ function SaleSwitchCard() {
 function MinStartField({ current, busy, onSave }: { current: number; busy: boolean; onSave: (value: number) => void }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(String(current));
-  const parsed = Number(value.replace(/[^\d]/g, "") || "0");
-  const changed = parsed !== current;
+  // Persian (۰-۹) and Arabic (٠-٩) digits are read as 0-9; thousands separators are ignored.
+  const latin = value.replace(/[\u06F0-\u06F9\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) & 0xf)).replace(/[,\s\u066C]/g, "");
+  const parsed = /^\d+$/.test(latin) ? Number(latin) : null;
+  const changed = parsed !== null && parsed !== current;
   return (
     <div className="mt-3 space-y-1.5 border-t border-border pt-3">
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
           <Input dense label={t("panel.botResellers.minStart.label")} inputMode="numeric" ltr value={value} onChange={(e) => setValue(e.target.value)} />
         </div>
-        <Button size="sm" disabled={!changed || busy} onClick={() => onSave(parsed)}>
+        <Button size="sm" disabled={!changed || busy} onClick={() => parsed !== null && onSave(parsed)}>
           <Check size={16} />
           {t("panel.botResellers.minStart.save")}
         </Button>
