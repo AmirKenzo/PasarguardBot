@@ -1,4 +1,4 @@
-"""Web app panel of a bot reseller: their services, users and usage.
+"""Web app panel of a bot reseller: their services, users and usage, and asking to become one.
 
 Every call re-checks ownership and limits in ``app.services.bot_reseller.core``; the page only
 shows what those rules allow.
@@ -18,7 +18,10 @@ from app.logger import get_logger
 from app.models.webapp.bot_reseller import (
     BotResellerCreateRequest,
     BotResellerEditRequest,
+    BotResellerOfferItem,
+    BotResellerOffersResponse,
     BotResellerOk,
+    BotResellerRequestRequest,
     BotResellerServiceItem,
     BotResellerStateResponse,
     BotResellerToggleRequest,
@@ -34,12 +37,14 @@ from app.models.webapp.common import WebAppAuthRequest
 from app.routers.webapp.auth import authenticate_user
 from app.routers.webapp.errors import internal_error
 from app.services.bot_reseller import core, panel as panel_api
+from app.services.reseller.purchase import bot_reseller_sale_open
 from app.telegram.state.lock import acquire_user_lock, release_user_lock
 
 log = get_logger(__name__)
 router = APIRouter()
 
 LOCK_BUSY = "درخواست قبلی شما هنوز در حال انجام است."
+SALE_CLOSED = "فروش نمایندگی فعلاً بسته است."
 USAGE_DAYS = 7
 
 
@@ -148,6 +153,58 @@ async def bot_reseller_state(request: WebAppAuthRequest) -> BotResellerStateResp
         )
 
     return await _run(BotResellerStateResponse, call)
+
+
+@router.post("/webapp/bot-reseller/offers", response_model=BotResellerOffersResponse)
+async def bot_reseller_offers(request: WebAppAuthRequest) -> BotResellerOffersResponse:
+    """The services a user may ask for, as the bot's own reseller menu lists them."""
+
+    async def call() -> BotResellerOffersResponse:
+        user_id = await _user(request)
+        if not await bot_reseller_sale_open():
+            return BotResellerOffersResponse(open=False)
+        crud = BotResellerCRUD()
+        grants = {}
+        reseller = await crud.get_reseller_by_user(user_id)
+        if reseller is not None:
+            grants = {g.service_id: g for g in await crud.list_grants(reseller_id=reseller.id)}
+        offers = []
+        for service in await crud.list_services(sale_only=True):
+            grant = grants.get(service.id)
+            offers.append(
+                BotResellerOfferItem(
+                    id=service.id,
+                    name=service.name,
+                    description=service.description or None,
+                    price_per_gb=int(service.price_per_gb or 0),
+                    max_users=int(service.max_users or 0),
+                    max_user_gb=float(service.max_user_gb or 0),
+                    max_user_days=int(service.max_user_days or 0),
+                    status=grant.status if grant is not None else None,
+                    reject_reason=grant.reject_reason if grant is not None else None,
+                )
+            )
+        return BotResellerOffersResponse(open=True, offers=offers)
+
+    return await _run(BotResellerOffersResponse, call)
+
+
+@router.post("/webapp/bot-reseller/request", response_model=BotResellerOk)
+async def bot_reseller_request(request: BotResellerRequestRequest) -> BotResellerOk:
+    """Ask for a service; an admin approves it in the panel, exactly as a request from the bot."""
+
+    async def call() -> BotResellerOk:
+        user_id = await _user(request)
+
+        async def ask() -> BotResellerOk:
+            if not await bot_reseller_sale_open():
+                raise core.Refused(SALE_CLOSED)
+            await core.request_service(user_id, request.service_id)
+            return BotResellerOk()
+
+        return await _locked(user_id, ask)
+
+    return await _run(BotResellerOk, call)
 
 
 @router.post("/webapp/bot-reseller/users", response_model=BotResellerUsersResponse)
