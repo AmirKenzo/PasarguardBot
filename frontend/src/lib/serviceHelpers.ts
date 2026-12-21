@@ -74,6 +74,15 @@ export function formatPlanLabel(
   return volumeText;
 }
 
+/** t.me link that adds a Telegram proxy in one tap, or null for any other link. */
+export function telegramProxyOpenUrl(url: string): string | null {
+  const text = url.trim();
+  const lower = text.toLowerCase();
+  if (lower.startsWith("tg://proxy?") || lower.startsWith("tg://socks?")) return `https://t.me/${text.slice(5)}`;
+  if (lower.startsWith("https://t.me/proxy?") || lower.startsWith("https://t.me/socks?")) return text;
+  return null;
+}
+
 export function configLinksFromUrls(urls: string[]): { index: number; name: string; url: string }[] {
   return urls
     .map((raw, index) => {

@@ -37,6 +37,7 @@ from app.services.billing.renewal import (
     require_panel_userid,
 )
 from app.services.billing.wallet_charge import charge_then_apply
+from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.config_links import fetch_user_config_links
 from app.services.panels.settings import (
@@ -548,18 +549,33 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                     .replace("{new_balance}", f"{new_Amount:,}")
                 )
 
-                log_text = (
-                    f"📢 ** تمدید جدید بدون کدتخفیف**\n\n"
-                    f"👤 شناسه کاربر: `{event.sender_id}`\n"
-                    f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
-                    f"📅 تاریخ خرید (شمسی): `{Time_Date()['jf']}`\n"
-                    f"🎫 کد سرویس: `{ConfigID}`\n"
-                    f"**🔷 اسم کانفیگ:** `{serv_msg.username}`\n"
-                    f"**📥 حجم انتخابی کاربر:** {convert_storage(float(gig), getattr(plan, 'plan_type', None), getattr(plan, 'data_limit_reset_strategy', None))}\n"
-                    f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
-                    f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
-                    f"💸 مبلغ پرداخت شده: `{int(plan.price):,}` تومان\n"
-                    f"💵 موجودی جدید کاربر: `{new_Amount:,}` تومان\n."
+                log_text = lt(
+                    (
+                        f"📢 ** تمدید جدید بدون کدتخفیف**\n\n"
+                        f"👤 شناسه کاربر: `{event.sender_id}`\n"
+                        f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
+                        f"📅 تاریخ خرید (شمسی): `{Time_Date()['jf']}`\n"
+                        f"🎫 کد سرویس: `{ConfigID}`\n"
+                        f"**🔷 اسم کانفیگ:** `{serv_msg.username}`\n"
+                        f"**📥 حجم انتخابی کاربر:** {convert_storage(float(gig), getattr(plan, 'plan_type', None), getattr(plan, 'data_limit_reset_strategy', None))}\n"
+                        f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
+                        f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
+                        f"💸 مبلغ پرداخت شده: `{int(plan.price):,}` تومان\n"
+                        f"💵 موجودی جدید کاربر: `{new_Amount:,}` تومان\n."
+                    ),
+                    (
+                        f"📢 ** New renewal, no discount code**\n\n"
+                        f"👤 User ID: `{event.sender_id}`\n"
+                        f"📅 Purchase date: `{Time_Date()['mf']}`\n"
+                        f"📅 Purchase date (Persian calendar): `{Time_Date()['jf']}`\n"
+                        f"🎫 Service code: `{ConfigID}`\n"
+                        f"**🔷 Config name:** `{serv_msg.username}`\n"
+                        f"**📥 Data chosen:** {convert_storage(float(gig), getattr(plan, 'plan_type', None), getattr(plan, 'data_limit_reset_strategy', None))}\n"
+                        f"**📥 New data total:** `{format_size(new_hajm, decimal_places=2)}`\n"
+                        f"**⏳ New config duration: {plan.duration} days**\n"
+                        f"💸 Amount paid: `{int(plan.price):,}` toman\n"
+                        f"💵 User's new balance: `{new_Amount:,}` toman\n."
+                    ),
                 )
                 _back_tamdid2 = await _back_to_service(event.sender_id, str(ConfigID))
                 inline_service = [
@@ -715,20 +731,37 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                         .replace("{new_balance}", f"{new_Amount:,}")
                     )
 
-                    log_text = (
-                        f"📢 ** تمدید جدید با کدتخفیف**\n\n"
-                        f"👤 شناسه کاربر: `{event.sender_id}`\n"
-                        f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
-                        f"📅 تاریخ خرید (شمسی): `{Time_Date()['jf']}`\n"
-                        f"🎫 کد سرویس: `{ConfigID}`\n"
-                        f"🎟 **کدتخفیف استفاده شده:** `{code_takhfif}`\n"
-                        f"**📥 حجم انتخابی کاربر:** {convert_storage(float(gig), getattr(plan, 'plan_type', None), getattr(plan, 'data_limit_reset_strategy', None))}\n"
-                        f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
-                        f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
-                        f"💸 مبلغ بدون تخفیف: `{int(plan.price):,}` تومان\n"
-                        f"💸 مبلغ پرداخت شده: `{int(new_price):,}` تومان\n"
-                        f"💸 مقدارتخفیف  : `{int(float(plan.price) - float(new_price)):,}` تومان\n"
-                        f"💵 موجودی جدید کاربر: `{new_Amount:,}` تومان\n."
+                    log_text = lt(
+                        (
+                            f"📢 ** تمدید جدید با کدتخفیف**\n\n"
+                            f"👤 شناسه کاربر: `{event.sender_id}`\n"
+                            f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
+                            f"📅 تاریخ خرید (شمسی): `{Time_Date()['jf']}`\n"
+                            f"🎫 کد سرویس: `{ConfigID}`\n"
+                            f"🎟 **کدتخفیف استفاده شده:** `{code_takhfif}`\n"
+                            f"**📥 حجم انتخابی کاربر:** {convert_storage(float(gig), getattr(plan, 'plan_type', None), getattr(plan, 'data_limit_reset_strategy', None))}\n"
+                            f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
+                            f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
+                            f"💸 مبلغ بدون تخفیف: `{int(plan.price):,}` تومان\n"
+                            f"💸 مبلغ پرداخت شده: `{int(new_price):,}` تومان\n"
+                            f"💸 مقدارتخفیف  : `{int(float(plan.price) - float(new_price)):,}` تومان\n"
+                            f"💵 موجودی جدید کاربر: `{new_Amount:,}` تومان\n."
+                        ),
+                        (
+                            f"📢 ** New renewal with discount code**\n\n"
+                            f"👤 User ID: `{event.sender_id}`\n"
+                            f"📅 Purchase date: `{Time_Date()['mf']}`\n"
+                            f"📅 Purchase date (Persian calendar): `{Time_Date()['jf']}`\n"
+                            f"🎫 Service code: `{ConfigID}`\n"
+                            f"🎟 **Discount code used:** `{code_takhfif}`\n"
+                            f"**📥 Data chosen:** {convert_storage(float(gig), getattr(plan, 'plan_type', None), getattr(plan, 'data_limit_reset_strategy', None))}\n"
+                            f"**📥 New data total:** `{format_size(new_hajm, decimal_places=2)}`\n"
+                            f"**⏳ New config duration: {plan.duration} days**\n"
+                            f"💸 Price before discount: `{int(plan.price):,}` toman\n"
+                            f"💸 Amount paid: `{int(new_price):,}` toman\n"
+                            f"💸 Discount: `{int(float(plan.price) - float(new_price)):,}` toman\n"
+                            f"💵 User's new balance: `{new_Amount:,}` toman\n."
+                        ),
                     )
 
                     _back_tamdid3 = await _back_to_service(event.sender_id, str(ConfigID))
@@ -806,7 +839,9 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                     await event.answer("❌ پنل یافت نشد!", alert=True)
                     return
 
-                links = await fetch_user_config_links(info_panel, require_panel_userid(serv_msg))
+                links = await fetch_user_config_links(
+                    info_panel, require_panel_userid(serv_msg), hide_placeholders=True
+                )
 
                 if 0 <= index < len(links):
                     page = index // SUB_LINKS_PAGE_LIMIT + 1
@@ -833,7 +868,7 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
 
             await event.answer("⏳ در حال دریافت لینک‌های کانفیگ...")
 
-            links = await fetch_user_config_links(info_panel, require_panel_userid(serv_msg))
+            links = await fetch_user_config_links(info_panel, require_panel_userid(serv_msg), hide_placeholders=True)
 
             if not links:
                 await event.respond("❌ هیچ لینکی برای این سرویس پیدا نشد.")
@@ -1031,7 +1066,11 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
             await event.edit("سرویس از دیتابیس حذف شد.", buttons=[[Button.inline("بازگشت", data="BackToServiceList")]])
 
             await send_log_message(
-                LogType.OTHER, message=f"کانفیگ [{serv_msg.username}] توسط [{event.sender_id}]  از دیتابیس پاک شد"
+                LogType.OTHER,
+                message=lt(
+                    f"کانفیگ [{serv_msg.username}] توسط [{event.sender_id}]  از دیتابیس پاک شد",
+                    f"Config [{serv_msg.username}] deleted from the database by [{event.sender_id}]",
+                ),
             )
             await set_step(event.sender_id, "ToService")
             return
@@ -1054,7 +1093,13 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
             "سرویس با موفقیت حذف شد.",
             buttons=[[Button.inline("بازگشت", data="BackToServiceList")]],
         )
-        await send_log_message(LogType.OTHER, message=f"کانفیگ [{serv_msg.username}] توسط [{event.sender_id}] حذف شد")
+        await send_log_message(
+            LogType.OTHER,
+            message=lt(
+                f"کانفیگ [{serv_msg.username}] توسط [{event.sender_id}] حذف شد",
+                f"Config [{serv_msg.username}] deleted by [{event.sender_id}]",
+            ),
+        )
         await set_step(event.sender_id, "ToService")
 
     elif data.startswith("ChangeLink:"):
@@ -1085,14 +1130,25 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
         subscription_url_log = revoke.subscription_url
         if subscription_url_log and not subscription_url_log.startswith("http"):
             subscription_url_log = f"{InfoPanel.base_url}{subscription_url_log}"
-        log_text = (
-            f"🔗 **تغییر لینک اتصال**\n\n"
-            f"👻 شناسه کاربر: `{event.sender_id}`\n"
-            f"📅 تاریخ تغییر (میلادی): `{Time_Date()['mf']}`\n"
-            f"📅 تاریخ تغییر (شمسی): `{Time_Date()['jf']}`\n"
-            f"🔖 کد پنل: `{panel_code}`\n"
-            f"🎫 کد سرویس: `{service_code}`\n"
-            f"🔗 لینک جدید: `{subscription_url_log}`"
+        log_text = lt(
+            (
+                f"🔗 **تغییر لینک اتصال**\n\n"
+                f"👻 شناسه کاربر: `{event.sender_id}`\n"
+                f"📅 تاریخ تغییر (میلادی): `{Time_Date()['mf']}`\n"
+                f"📅 تاریخ تغییر (شمسی): `{Time_Date()['jf']}`\n"
+                f"🔖 کد پنل: `{panel_code}`\n"
+                f"🎫 کد سرویس: `{service_code}`\n"
+                f"🔗 لینک جدید: `{subscription_url_log}`"
+            ),
+            (
+                f"🔗 **Connection link changed**\n\n"
+                f"👻 User ID: `{event.sender_id}`\n"
+                f"📅 Change date: `{Time_Date()['mf']}`\n"
+                f"📅 Change date (Persian calendar): `{Time_Date()['jf']}`\n"
+                f"🔖 Panel code: `{panel_code}`\n"
+                f"🎫 Service code: `{service_code}`\n"
+                f"🔗 New link: `{subscription_url_log}`"
+            ),
         )
 
         await send_log_message(LogType.OTHER, message=log_text)
@@ -1129,14 +1185,25 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
         subscription_url_log = revoke.subscription_url
         if subscription_url_log and not subscription_url_log.startswith("http"):
             subscription_url_log = f"{InfoPanel.base_url}{subscription_url_log}"
-        log_text = (
-            f"🔗 **تغییر لینک ساب**\n\n"
-            f"👻 شناسه کاربر: `{event.sender_id}`\n"
-            f"📅 تاریخ تغییر (میلادی): `{Time_Date()['mf']}`\n"
-            f"📅 تاریخ تغییر (شمسی): `{Time_Date()['jf']}`\n"
-            f"🔖 کد پنل: `{panel_code}`\n"
-            f"🎫 کد سرویس: `{service_code}`\n"
-            f"🔗 لینک جدید: `{subscription_url_log}`"
+        log_text = lt(
+            (
+                f"🔗 **تغییر لینک ساب**\n\n"
+                f"👻 شناسه کاربر: `{event.sender_id}`\n"
+                f"📅 تاریخ تغییر (میلادی): `{Time_Date()['mf']}`\n"
+                f"📅 تاریخ تغییر (شمسی): `{Time_Date()['jf']}`\n"
+                f"🔖 کد پنل: `{panel_code}`\n"
+                f"🎫 کد سرویس: `{service_code}`\n"
+                f"🔗 لینک جدید: `{subscription_url_log}`"
+            ),
+            (
+                f"🔗 **Subscription link changed**\n\n"
+                f"👻 User ID: `{event.sender_id}`\n"
+                f"📅 Change date: `{Time_Date()['mf']}`\n"
+                f"📅 Change date (Persian calendar): `{Time_Date()['jf']}`\n"
+                f"🔖 Panel code: `{panel_code}`\n"
+                f"🎫 Service code: `{service_code}`\n"
+                f"🔗 New link: `{subscription_url_log}`"
+            ),
         )
 
         await send_log_message(LogType.OTHER, message=log_text)
@@ -1250,17 +1317,31 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                 f"**💰 موجودی جدید:** `{int(new_Amount):,}` تومان",
                 buttons=[[Button.inline("بازگشت", data=back_data)]],
             )
-            log_text = (
-                f"🔼 **خرید حجم**\n\n"
-                f"👻 شناسه کاربر: `{event.sender_id}`\n"
-                f"🎫 کد سرویس: `{service_code}`\n"
-                f"**🔷 اسم کانفیگ:** `{serv_msg.username}`\n"
-                f"📦 حجم: `{size}`\n"
-                f"📦 حجم جدید: `{format_size(new_hajm, decimal_places=2)}`\n"
-                f"📅 تاریخ ارتقاء (میلادی): `{Time_Date()['mf']}`\n"
-                f"📅 تاریخ ارتقاء (شمسی): `{Time_Date()['jf']}`\n"
-                f"💵 مبلغ کسر شده: `{int(price):,}` **تومان**\n"
-                f"💰 موجودی جدید: `{new_Amount:,}` **تومان**"
+            log_text = lt(
+                (
+                    f"🔼 **خرید حجم**\n\n"
+                    f"👻 شناسه کاربر: `{event.sender_id}`\n"
+                    f"🎫 کد سرویس: `{service_code}`\n"
+                    f"**🔷 اسم کانفیگ:** `{serv_msg.username}`\n"
+                    f"📦 حجم: `{size}`\n"
+                    f"📦 حجم جدید: `{format_size(new_hajm, decimal_places=2)}`\n"
+                    f"📅 تاریخ ارتقاء (میلادی): `{Time_Date()['mf']}`\n"
+                    f"📅 تاریخ ارتقاء (شمسی): `{Time_Date()['jf']}`\n"
+                    f"💵 مبلغ کسر شده: `{int(price):,}` **تومان**\n"
+                    f"💰 موجودی جدید: `{new_Amount:,}` **تومان**"
+                ),
+                (
+                    f"🔼 **Extra data bought**\n\n"
+                    f"👻 User ID: `{event.sender_id}`\n"
+                    f"🎫 Service code: `{service_code}`\n"
+                    f"**🔷 Config name:** `{serv_msg.username}`\n"
+                    f"📦 Data: `{size}`\n"
+                    f"📦 New data total: `{format_size(new_hajm, decimal_places=2)}`\n"
+                    f"📅 Upgrade date: `{Time_Date()['mf']}`\n"
+                    f"📅 Upgrade date (Persian calendar): `{Time_Date()['jf']}`\n"
+                    f"💵 Amount charged: `{int(price):,}` **toman**\n"
+                    f"💰 New balance: `{new_Amount:,}` **toman**"
+                ),
             )
 
             await send_log_message(LogType.OTHER, message=log_text)
@@ -1358,17 +1439,31 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                 f"**💰 موجودی جدید:** `{int(new_Amount):,}` تومان",
                 buttons=[[Button.inline("بازگشت", data=back_data)]],
             )
-            log_text = (
-                f"⏳ **افزایش مدت زمان اعتبار**\n\n"
-                f"👻 شناسه کاربر: `{event.sender_id}`\n"
-                f"🎫 کد سرویس: `{service_code}`\n"
-                f"**🔷 اسم کانفیگ:** `{serv_msg.username}`\n"
-                f"📅 مدت زمان خریداری شده: `{day_time}` روز\n"
-                f"📅 مدت زمان جدید: `{timestamp_to_persian_expiry(new_time)}`\n"
-                f"📅 تاریخ افزایش (میلادی): `{Time_Date()['mf']}`\n"
-                f"📅 تاریخ افزایش (شمسی): `{Time_Date()['jf']}`\n"
-                f"💵 مبلغ کسر شده: `{int(price):,}` **تومان**\n"
-                f"💰 موجودی جدید: `{new_Amount:,}` **تومان**"
+            log_text = lt(
+                (
+                    f"⏳ **افزایش مدت زمان اعتبار**\n\n"
+                    f"👻 شناسه کاربر: `{event.sender_id}`\n"
+                    f"🎫 کد سرویس: `{service_code}`\n"
+                    f"**🔷 اسم کانفیگ:** `{serv_msg.username}`\n"
+                    f"📅 مدت زمان خریداری شده: `{day_time}` روز\n"
+                    f"📅 مدت زمان جدید: `{timestamp_to_persian_expiry(new_time)}`\n"
+                    f"📅 تاریخ افزایش (میلادی): `{Time_Date()['mf']}`\n"
+                    f"📅 تاریخ افزایش (شمسی): `{Time_Date()['jf']}`\n"
+                    f"💵 مبلغ کسر شده: `{int(price):,}` **تومان**\n"
+                    f"💰 موجودی جدید: `{new_Amount:,}` **تومان**"
+                ),
+                (
+                    f"⏳ **Time extended**\n\n"
+                    f"👻 User ID: `{event.sender_id}`\n"
+                    f"🎫 Service code: `{service_code}`\n"
+                    f"**🔷 Config name:** `{serv_msg.username}`\n"
+                    f"📅 Days bought: `{day_time}` days\n"
+                    f"📅 New expiry: `{timestamp_to_persian_expiry(new_time)}`\n"
+                    f"📅 Extension date: `{Time_Date()['mf']}`\n"
+                    f"📅 Extension date (Persian calendar): `{Time_Date()['jf']}`\n"
+                    f"💵 Amount charged: `{int(price):,}` **toman**\n"
+                    f"💰 New balance: `{new_Amount:,}` **toman**"
+                ),
             )
 
             await send_log_message(LogType.OTHER, message=log_text)

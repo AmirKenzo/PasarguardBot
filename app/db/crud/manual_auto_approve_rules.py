@@ -10,21 +10,22 @@ from app.db.crud.transactions import TransactionCRUD
 from app.db.crud.user import UserCRUD
 from app.db.models.manual_auto_approve_rule import ManualAutoApproveRule
 from app.db.models.transaction import Transaction
+from app.services.log_language import LogText, lt
 
 
-def _format_review_duration(seconds: int) -> str:
+def _format_review_duration(seconds: int) -> LogText:
     seconds = max(0, int(seconds))
     if seconds < 60:
-        return f"{seconds} ثانیه"
+        return lt(f"{seconds} ثانیه", f"{seconds} s")
     minutes, secs = divmod(seconds, 60)
     if minutes < 60:
         if secs:
-            return f"{minutes} دقیقه و {secs} ثانیه"
-        return f"{minutes} دقیقه"
+            return lt(f"{minutes} دقیقه و {secs} ثانیه", f"{minutes} min {secs} s")
+        return lt(f"{minutes} دقیقه", f"{minutes} min")
     hours, minutes = divmod(minutes, 60)
     if minutes:
-        return f"{hours} ساعت و {minutes} دقیقه"
-    return f"{hours} ساعت"
+        return lt(f"{hours} ساعت و {minutes} دقیقه", f"{hours} h {minutes} min")
+    return lt(f"{hours} ساعت", f"{hours} h")
 
 
 def _rule_range(rule: ManualAutoApproveRule) -> str:
@@ -159,18 +160,28 @@ class ManualAutoApproveRuleCRUD:
     @staticmethod
     def format_status_line(
         rule: ManualAutoApproveRule | None, *, auto_approve_at: int | None, successful_count: int
-    ) -> str:
+    ) -> LogText:
+        manual_only = lt(
+            f"⏳ **تایید:** فقط دستی | 📈 تراکنش موفق: `{successful_count}`",
+            f"⏳ **Approval:** manual only | 📈 Successful payments: `{successful_count}`",
+        )
         if rule is None:
-            return f"⏳ **تایید:** فقط دستی | 📈 تراکنش موفق: `{successful_count}`"
+            return manual_only
         if not rule.is_active or rule.auto_approve_delay_minutes <= 0:
-            return f"⏳ **تایید:** فقط دستی (قانون {_rule_range(rule)})\n📈 **تراکنش موفق:** `{successful_count}`"
+            return lt(
+                f"⏳ **تایید:** فقط دستی (قانون {_rule_range(rule)})\n📈 **تراکنش موفق:** `{successful_count}`",
+                f"⏳ **Approval:** manual only (rule {_rule_range(rule)})\n"
+                f"📈 **Successful payments:** `{successful_count}`",
+            )
         if auto_approve_at:
             dt = datetime.fromtimestamp(auto_approve_at).strftime("%Y-%m-%d %H:%M")
-            return (
+            return lt(
                 f"⏱ **تایید خودکار:** {rule.auto_approve_delay_minutes} دقیقه (تا {dt})\n"
-                f"📈 **تراکنش موفق:** `{successful_count}` | 📋 قانون: `{_rule_range(rule)}`"
+                f"📈 **تراکنش موفق:** `{successful_count}` | 📋 قانون: `{_rule_range(rule)}`",
+                f"⏱ **Auto-approve:** in {rule.auto_approve_delay_minutes} min (by {dt})\n"
+                f"📈 **Successful payments:** `{successful_count}` | 📋 Rule: `{_rule_range(rule)}`",
             )
-        return f"⏳ **تایید:** فقط دستی | 📈 تراکنش موفق: `{successful_count}`"
+        return manual_only
 
 
 WEBAPP_RECEIPT_TAG = "#WebApp"
@@ -184,17 +195,17 @@ async def build_manual_card_log_caption(
     *,
     user_id: int,
     amount: int,
-    header: str,
+    header: LogText | str,
     reduser=None,
     new_balance: int | None = None,
     bonus: int = 0,
     total: int | None = None,
     bonus_percent: int = 0,
-    extra_line: str | None = None,
+    extra_line: LogText | str | None = None,
     created_at: int | None = None,
     completed_at: int | None = None,
     from_webapp: bool = False,
-) -> str:
+) -> LogText:
     """Full manual-card log caption (same fields as receipt / admin approve).
 
     ``from_webapp`` keeps the Mini App tag when the log message is rebuilt on review.
@@ -217,36 +228,50 @@ async def build_manual_card_log_caption(
     except Exception:
         user_first_name = user_last_name = user_username = None
 
-    user_info_parts = [f"👤 **شناسه کاربر:** `{user_id}` | [پروفایل کاربر](tg://user?id={user_id})"]
+    user_info: LogText | str = lt(
+        f"👤 **شناسه کاربر:** `{user_id}` | [پروفایل کاربر](tg://user?id={user_id})",
+        f"👤 **User ID:** `{user_id}` | [User profile](tg://user?id={user_id})",
+    )
     if user_first_name or user_last_name:
-        user_info_parts.append(f"✏️ **نام:** {' '.join(filter(None, [user_first_name, user_last_name]))}")
+        full_name = " ".join(filter(None, [user_first_name, user_last_name]))
+        user_info += lt(f"\n✏️ **نام:** {full_name}", f"\n✏️ **Name:** {full_name}")
     if user_username:
-        user_info_parts.append(f"📱 **یوزرنیم:** @{user_username}")
-    user_info = "\n".join(user_info_parts)
+        user_info += lt(f"\n📱 **یوزرنیم:** @{user_username}", f"\n📱 **Username:** @{user_username}")
 
     wallet_before = int(getattr(reduser, "amount", 0) or 0) if reduser else 0
     if new_balance is not None and total is not None:
         wallet_before = new_balance - total
 
     source_tag = f" {WEBAPP_RECEIPT_TAG}" if from_webapp else ""
-    log_message = f"💳 #کارت_به_کارت{source_tag}\n{header}\n{user_info}\n"
+    log_message = (
+        lt(f"💳 #کارت_به_کارت{source_tag}\n", f"💳 #card_to_card{source_tag}\n") + header + "\n" + user_info + "\n"
+    )
     if created_at is not None and completed_at is not None:
         duration = _format_review_duration(completed_at - created_at)
-        log_message += f"⏱ **مدت بررسی:** {duration}\n"
+        log_message += lt("⏱ **مدت بررسی:** ", "⏱ **Review time:** ") + duration + "\n"
     if reduser and getattr(reduser, "number", None):
-        log_message += f"🔢 **شماره تلفن:** {reduser.number}\n"
-    log_message += f"💰 **موجودی:** `{wallet_before:,}` تومان\n"
-    log_message += f"🛡️ **مبلغ وارد شده** `{int(amount):,}` تومان\n"
+        log_message += lt(f"🔢 **شماره تلفن:** {reduser.number}\n", f"🔢 **Phone:** {reduser.number}\n")
+    log_message += lt(f"💰 **موجودی:** `{wallet_before:,}` تومان\n", f"💰 **Balance:** `{wallet_before:,}` toman\n")
+    log_message += lt(
+        f"🛡️ **مبلغ وارد شده** `{int(amount):,}` تومان\n", f"🛡️ **Amount entered** `{int(amount):,}` toman\n"
+    )
     if extra_line:
-        log_message += f"{extra_line}\n"
+        log_message += extra_line + "\n"
     if bonus > 0:
-        log_message += f"🎁 **بونوس:** +{bonus:,} تومان ({bonus_percent}%)\n"
+        log_message += lt(
+            f"🎁 **بونوس:** +{bonus:,} تومان ({bonus_percent}%)\n",
+            f"🎁 **Bonus:** +{bonus:,} toman ({bonus_percent}%)\n",
+        )
         if total is not None:
-            log_message += f"💰 **مجموع:** {total:,} تومان\n"
+            log_message += lt(f"💰 **مجموع:** {total:,} تومان\n", f"💰 **Total:** {total:,} toman\n")
     if new_balance is not None:
-        log_message += f"💰 **موجودی جدید:** `{new_balance:,} تومان`\n"
-    log_message += (
+        log_message += lt(
+            f"💰 **موجودی جدید:** `{new_balance:,} تومان`\n", f"💰 **New balance:** `{new_balance:,} toman`\n"
+        )
+    log_message += lt(
         f"📊 **دستی:** تایید `{manual_approved:,}` | رد `{manual_rejected:,}`\n"
-        f"🤖 **خودکار:** تایید `{auto_approved:,}` | رد `{auto_rejected:,}`\n"
+        f"🤖 **خودکار:** تایید `{auto_approved:,}` | رد `{auto_rejected:,}`\n",
+        f"📊 **Manual:** approved `{manual_approved:,}` | rejected `{manual_rejected:,}`\n"
+        f"🤖 **Automatic:** approved `{auto_approved:,}` | rejected `{auto_rejected:,}`\n",
     )
     return log_message

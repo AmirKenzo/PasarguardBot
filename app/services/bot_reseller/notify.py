@@ -6,6 +6,7 @@ from app import Kenzo
 from app.db.crud.keyboards import KeyboardButtonCRUD
 from app.i18n import use_language
 from app.logger import LogType, get_logger
+from app.services.reseller.logging import reseller_log_text
 from app.services.send_queue import enqueue
 from app.services.users.language import get_user_language
 from app.telegram.keyboards.common import _get_keyboard_button_config, styled_webview_button
@@ -53,4 +54,4 @@ async def notify_reseller(telegram_id: int, key: str, *, with_panel_button: bool
 
 async def log_event(title: str, lines: list[str]) -> None:
     message = "\n".join([f"<b>{title}</b>", "", *[line for line in lines if line]]).strip()
-    await enqueue(message=message, log_type=LogType.RESELLER, parse_mode="html")
+    await enqueue(message=reseller_log_text(message), log_type=LogType.RESELLER, parse_mode="html")

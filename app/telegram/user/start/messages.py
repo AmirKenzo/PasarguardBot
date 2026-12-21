@@ -18,6 +18,7 @@ from app.services.billing.referral_rewards import (
     describe_referral_bonus,
     referral_side_mode,
 )
+from app.services.log_language import lt
 from app.services.users.language import get_user_language
 from app.telegram.keyboards.home import bhome_buttons
 from app.telegram.shared.guards.channel_gate import (
@@ -63,12 +64,21 @@ async def start_command_handler(event: Message):
                     message=f"⚠️ شما قبلاً عضو ربات هستید و نمی‌توانید از سیستم دعوت استفاده کنید.\n\n{wlc}",
                     buttons=await bhome_buttons(event.sender_id, lang),
                 )
-                log_message = (
-                    f"🚫 **تلاش عضویت در referral توسط کاربر موجود**\n\n"
-                    f"👤 آیدی کاربر: `{event.sender_id}`\n"
-                    f"👥 آیدی referrer: `{referrer_id}`\n"
-                    f"📊 وضعیت کاربر: موجود در دیتابیس\n"
-                    f"⏰ زمان: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+                log_message = lt(
+                    (
+                        f"🚫 **تلاش عضویت در referral توسط کاربر موجود**\n\n"
+                        f"👤 آیدی کاربر: `{event.sender_id}`\n"
+                        f"👥 آیدی referrer: `{referrer_id}`\n"
+                        f"📊 وضعیت کاربر: موجود در دیتابیس\n"
+                        f"⏰ زمان: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+                    ),
+                    (
+                        f"🚫 **Existing user tried to join via a referral link**\n\n"
+                        f"👤 User ID: `{event.sender_id}`\n"
+                        f"👥 Referrer ID: `{referrer_id}`\n"
+                        f"📊 User status: already in the database\n"
+                        f"⏰ Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+                    ),
                 )
                 await send_log_message(LogType.REFERRAL, message=log_message)
                 raise events.StopPropagation
@@ -127,12 +137,21 @@ async def start_command_handler(event: Message):
                     ),
                 )
 
-                log_message = (
-                    f"✅ **عضویت موفق در referral**\n\n"
-                    f"👤 آیدی کاربر جدید: `{event.sender_id}`\n"
-                    f"👥 آیدی referrer: `{referrer_id}`\n"
-                    f"🎁 هدیهٔ دعوت شده: {bonus or '—'}\n"
-                    f"⏰ زمان: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+                log_message = lt(
+                    (
+                        f"✅ **عضویت موفق در referral**\n\n"
+                        f"👤 آیدی کاربر جدید: `{event.sender_id}`\n"
+                        f"👥 آیدی referrer: `{referrer_id}`\n"
+                        f"🎁 هدیهٔ دعوت شده: {bonus or '—'}\n"
+                        f"⏰ زمان: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+                    ),
+                    (
+                        f"✅ **New user joined via a referral link**\n\n"
+                        f"👤 New user ID: `{event.sender_id}`\n"
+                        f"👥 Referrer ID: `{referrer_id}`\n"
+                        f"🎁 Invitee gift: {bonus or '—'}\n"
+                        f"⏰ Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+                    ),
                 )
                 await send_log_message(LogType.REFERRAL, message=log_message)
                 raise events.StopPropagation

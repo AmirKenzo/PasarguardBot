@@ -9,6 +9,7 @@ from app.db.crud.services import ServiceCRUD
 from app.db.crud.user import set_user_status
 from app.logger import LogTag, LogType, get_logger
 from app.services.billing.renewal import require_panel_userid
+from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.settings import panel_webhook_notifications_enabled
 from app.services.users.language import get_user_language
@@ -161,12 +162,21 @@ async def check_low_volume() -> None:
                             )
                             await send_log_message(
                                 LogType.OTHER,
-                                message=(
-                                    f"🧪 <b>کانفیگ تست پاک شد</b> (به دلیل اتمام حجم)\n\n"
-                                    f"◾️ کد سرویس: <code>{service.code}</code>\n"
-                                    f"◾️ اسم کانفیگ: <code>{service.username}</code>\n"
-                                    f"◾️ شناسه کاربر: <code>{service.id}</code>\n"
-                                    f"◾️ پنل: {panel.name}"
+                                message=lt(
+                                    (
+                                        f"🧪 <b>کانفیگ تست پاک شد</b> (به دلیل اتمام حجم)\n\n"
+                                        f"◾️ کد سرویس: <code>{service.code}</code>\n"
+                                        f"◾️ اسم کانفیگ: <code>{service.username}</code>\n"
+                                        f"◾️ شناسه کاربر: <code>{service.id}</code>\n"
+                                        f"◾️ پنل: {panel.name}"
+                                    ),
+                                    (
+                                        f"🧪 <b>Trial config deleted</b> (data used up)\n\n"
+                                        f"◾️ Service code: <code>{service.code}</code>\n"
+                                        f"◾️ Config name: <code>{service.username}</code>\n"
+                                        f"◾️ User ID: <code>{service.id}</code>\n"
+                                        f"◾️ Panel: {panel.name}"
+                                    ),
                                 ),
                                 parse_mode="html",
                             )

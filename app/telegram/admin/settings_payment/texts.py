@@ -1,5 +1,6 @@
 """Text templates for admin settings_payment."""
 
+from app.services.log_language import lt
 from app.utils.text.default_texts import DEFAULT_BOT_TEXTS
 
 GATEWAY_SETTINGS_TRIGGER = "💳 تنظیمات درگاه"
@@ -71,8 +72,8 @@ TX_ALREADY_REVIEWED = "این تراکنش قبلا بررسی شده است"
 TX_INVALID_AMOUNT = "❌ مبلغ نامعتبر است"
 TX_INVALID_REQUEST = "❌ خطا در پردازش درخواست"
 
-TX_APPROVED_ADMIN_HEADER = "✅ تراکنش تایید شد."
-TX_REJECTED_ADMIN_HEADER = "❌ تراکنش رد شد."
+TX_APPROVED_ADMIN_HEADER = lt("✅ تراکنش تایید شد.", "✅ Payment approved.")
+TX_REJECTED_ADMIN_HEADER = lt("❌ تراکنش رد شد.", "❌ Payment rejected.")
 TX_APPROVED_ADMIN_BUTTON = "🌟 تراکنش توسط ادمین تایید شده"
 TX_REJECTED_ADMIN_BUTTON = "⛔️ تراکنش توسط ادمین رد شد ⛔️"
 
@@ -143,7 +144,7 @@ def is_auto_card_visible(settings, user) -> bool:
     if not settings or not settings.auto_cart:
         return False
     if auto_card_visibility_mode(settings) == MANUAL_CARD_VISIBILITY_SAFE_MODE:
-        return user is not None and bool(getattr(user, "safe", False))
+        return user is not None and getattr(user, "safe_mode", None) is True
     return True
 
 

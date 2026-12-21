@@ -14,6 +14,7 @@ from app import Kenzo
 from app.db.base import AsyncSessionLocal as Session
 from app.db.models.stars_transaction import StarsTransaction
 from app.logger import LogType, get_logger
+from app.services.log_language import lt
 from app.services.send_queue import enqueue
 
 from .base import BasePaymentProcessor
@@ -57,7 +58,10 @@ class StarsExpiryProcessor(BasePaymentProcessor):
                     buttons=[[Button.inline("🚫 منقضی شد", b"no_action")]],
                 )
                 await enqueue(
-                    message=f"#Stars\nفاکتور `{tx.invoice_no}` کاربر `{tx.user_id}` منقضی شد.",
+                    message=lt(
+                        f"#Stars\nفاکتور `{tx.invoice_no}` کاربر `{tx.user_id}` منقضی شد.",
+                        f"#Stars\nInvoice `{tx.invoice_no}` of user `{tx.user_id}` expired.",
+                    ),
                     log_type=LogType.STARS,
                     buttons=[[Button.inline("🚫 منقضی شد", b"no_action")]],
                 )

@@ -30,6 +30,7 @@ from app.services.billing.direct_pay_flow import (
 from app.services.billing.direct_pay_store import KIND_VPN
 from app.services.billing.referral_rewards import process_referral_reward_payout
 from app.services.billing.sticky_discount import discounted_price, get_sticky_discount
+from app.services.log_language import en_value, lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.auth import fetch_panel_groups_with_auth
 from app.services.panels.config_links import get_selected_single_config_links_text
@@ -548,7 +549,7 @@ async def create_vpn_purchase_for_user(
     )
     discount_line = f"🎫 کد تخفیف: `{discount_code}`\n" if discount_code else ""
     log_title = "خرید جدید باکدتخفیف" if discount_code else " خرید جدید بدون کدتخفیف"
-    log_text = (
+    log_text = lt(
         f"📢 **{log_title}**\n\n"
         f"👤 شناسه کاربر: `{user_id}`\n"
         f"📅 تاریخ خرید (میلادی): `{Time_Date()['mf']}`\n"
@@ -560,7 +561,19 @@ async def create_vpn_purchase_for_user(
         f"**🔌 محدودیت کاربر :** {ip_limit_text}\n"
         f"💸 مبلغ پرداخت شده: `{int(amount):,}` تومان\n"
         f"💵 موجودی جدید کاربر: `{new_amount:,}` تومان\n."
-        f"🔗 لینک کانفیگ:\n{subscription_links_text}"
+        f"🔗 لینک کانفیگ:\n{subscription_links_text}",
+        f"📢 **{'New purchase with a discount code' if discount_code else 'New purchase, no discount code'}**\n\n"
+        f"👤 User ID: `{user_id}`\n"
+        f"📅 Purchase date: `{Time_Date()['mf']}`\n"
+        f"📅 Purchase date (Persian calendar): `{Time_Date()['jf']}`\n"
+        f"🎫 Service code: `{code_service}`\n"
+        f"**🔷 Config name:** `{username}`\n"
+        + (f"🎫 Discount code: `{discount_code}`\n" if discount_code else "")
+        + f"📏 Data bought: {en_value(volume_text)}\n"
+        f"**🔌 Device limit:** {en_value(ip_limit_text)}\n"
+        f"💸 Amount paid: `{int(amount):,}` toman\n"
+        f"💵 User's new balance: `{new_amount:,}` toman\n."
+        f"🔗 Config link:\n{subscription_links_text}",
     )
 
     try:

@@ -13,6 +13,7 @@ from app.logger import LogType, get_logger
 from app.models.router_models import WebhookEvent
 from app.routers.webhook.helpers import find_service_by_username
 from app.services.billing.renewal import require_panel_userid
+from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.settings import (
     panel_expired_auto_delete_enabled,
@@ -65,12 +66,21 @@ async def handle_user_expired(event: WebhookEvent) -> None:
             await set_user_status(service.id, "BlockedBot")
         except Exception as e:
             logger.error(f"Test service delete notify failed for {service.id}: {e}")
-        log_msg = (
-            f"🧪 <b>کانفیگ تست پاک شد</b> (وب‌هوک: اتمام زمان)\n\n"
-            f"◾️ کد سرویس: <code>{service.code}</code>\n"
-            f"◾️ اسم کانفیگ: <code>{service.username}</code>\n"
-            f"◾️ شناسه کاربر: <code>{service.id}</code>\n"
-            f"◾️ پنل: {panel.name if panel else '—'}"
+        log_msg = lt(
+            (
+                f"🧪 <b>کانفیگ تست پاک شد</b> (وب‌هوک: اتمام زمان)\n\n"
+                f"◾️ کد سرویس: <code>{service.code}</code>\n"
+                f"◾️ اسم کانفیگ: <code>{service.username}</code>\n"
+                f"◾️ شناسه کاربر: <code>{service.id}</code>\n"
+                f"◾️ پنل: {panel.name if panel else '—'}"
+            ),
+            (
+                f"🧪 <b>Trial config deleted</b> (webhook: time ran out)\n\n"
+                f"◾️ Service code: <code>{service.code}</code>\n"
+                f"◾️ Config name: <code>{service.username}</code>\n"
+                f"◾️ User ID: <code>{service.id}</code>\n"
+                f"◾️ Panel: {panel.name if panel else '—'}"
+            ),
         )
         await send_log_message(LogType.OTHER, message=log_msg, parse_mode="html")
         return

@@ -85,12 +85,12 @@ export default function BalanceHubPage() {
               description={`${t("balanceHub.autoCardDesc")}${bonusText(methods.auto_bonus_percent, t)}`}
             />
           )}
-          {methods.arz_mode && (
+          {methods.crypto_currencies.length > 0 && (
             <MethodLink
               to="/balance/crypto"
               icon={DollarSign}
               title={t("balanceHub.cryptoPay")}
-              description={`TRX, USDT, TON${bonusText(methods.crypto_bonus_percent, t)}`}
+              description={`${cryptoLabels(methods.crypto_currencies, t)}${bonusText(methods.crypto_bonus_percent, t)}`}
             />
           )}
         </div>
@@ -101,9 +101,13 @@ export default function BalanceHubPage() {
 
 function hasAnyMethod(methods: NonNullable<ReturnType<typeof useBalanceMethodsQuery>["data"]>) {
   return (
-    methods.pay_mode || methods.arz_mode || methods.cart_sta || methods.auto_cart || methods.tonpays_enabled ||
-    methods.ir_gateways.length > 0
+    methods.pay_mode || methods.crypto_currencies.length > 0 || methods.cart_sta || methods.auto_cart ||
+    methods.tonpays_enabled || methods.ir_gateways.length > 0
   );
+}
+
+function cryptoLabels(currencies: readonly string[], t: TFunction) {
+  return currencies.map((c) => t(`cryptoDeposit.currency.${c}`)).join(", ");
 }
 
 function bonusText(percent: number, t: TFunction) {

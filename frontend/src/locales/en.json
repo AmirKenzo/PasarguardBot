@@ -252,7 +252,16 @@
     "amountPlaceholder": "e.g. 50000",
     "createInvoice": "Create Invoice",
     "amountRangeError": "Enter an amount between {{min}} and {{max}} Toman.",
-    "genericError": "Error"
+    "genericError": "Error",
+    "noWallet": "No crypto wallet is set up yet.",
+    "currency": {
+      "trx": "TRX",
+      "usdt": "USDT (TRC20)",
+      "usdt-ton": "USDT (TON)",
+      "usdt-bep20": "USDT (BEP20)",
+      "ton": "TON",
+      "pol": "POL"
+    }
   },
   "manualDeposit": {
     "title": "Card-to-Card Deposit",
@@ -482,7 +491,8 @@
     "hint": "Tap any config to copy its link",
     "noLinks": "No links found",
     "copied": "Copied ✓",
-    "clickToCopy": "Tap to copy link"
+    "clickToCopy": "Tap to copy link",
+    "tapToAddProxy": "Tap to add proxy to Telegram"
   },
   "clients": {
     "title": "Subscription Clients",

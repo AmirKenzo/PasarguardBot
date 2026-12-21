@@ -43,6 +43,7 @@ from app.models.webapp import (
 )
 from app.routers.webapp.auth import authenticate_user
 from app.routers.webapp.errors import internal_error
+from app.services.log_language import CAPTION_LIMIT, LogText, join_log, lt, render_log_text
 from app.services.payments.ir_gateways import config as ir_gateway_config
 from app.services.payments.tonpays_config import (
     deposit_limits as tonpays_limits,
@@ -51,7 +52,7 @@ from app.services.payments.tonpays_config import (
 )
 from app.services.pricing.crypto_amounts import crypto_amount_picker
 from app.services.send_queue import enqueue
-from app.telegram.admin.settings_payment.texts import is_auto_card_visible
+from app.telegram.admin.settings_payment.texts import is_auto_card_visible, is_manual_card_visible
 from app.telegram.state import set_step
 from app.telegram.user.balance import states
 from app.telegram.user.balance.keyboards import transaction_review_buttons
@@ -84,6 +85,18 @@ def _phone_verify_required(settings, user) -> bool:
     return bool(getattr(settings, "pay_phone_verify", True)) and not (getattr(user, "number", None) if user else None)
 
 
+# Same coins and order as the bot's crypto menu (create_inline_crypto_payment_buttons).
+CRYPTO_CURRENCIES = ("trx", "usdt", "usdt-ton", "usdt-bep20", "ton", "pol")
+
+
+async def _enabled_crypto_currencies(settings) -> list[str]:
+    """Coins the user can pay with: like the bot's menu, only those with a registered wallet."""
+    if not settings.arz_mode:
+        return []
+    wallets = WalletCRUD()
+    return [currency for currency in CRYPTO_CURRENCIES if await wallets.get_wallet_by_type(currency.upper())]
+
+
 @router.post("/webapp/balance/methods", response_model=BalanceMethodsResponse)
 async def get_balance_methods(request: BalanceMethodsRequest) -> BalanceMethodsResponse:
     """Get balance top-up methods (same as bot: manual card, crypto)."""
@@ -97,9 +110,11 @@ async def get_balance_methods(request: BalanceMethodsRequest) -> BalanceMethodsR
             return BalanceMethodsResponse(ok=False, error="تنظیمات یافت نشد")
         user = await UserCRUD().read_user(user_id)
         phone_verify_required = _phone_verify_required(settings, user)
+        manual_card_visible = is_manual_card_visible(settings, user)
+        auto_card_visible = is_auto_card_visible(settings, user)
         card_number = None
         card_name = None
-        if settings.pay_mode and not phone_verify_required:
+        if manual_card_visible and not phone_verify_required:
             cards = await ManualCardManager().get_all_cards()
             if settings.manual_card_random_mode and cards:
                 card = random.choice(cards)
@@ -112,20 +127,21 @@ async def get_balance_methods(request: BalanceMethodsRequest) -> BalanceMethodsR
                     card_name = getattr(active, "name", None)
         return BalanceMethodsResponse(
             ok=True,
-            pay_mode=bool(settings.pay_mode),
+            pay_mode=manual_card_visible,
             arz_mode=bool(settings.arz_mode),
             cart_sta=bool(getattr(settings, "cart_sta", False)),
-            auto_cart=is_auto_card_visible(settings, user),
+            auto_cart=auto_card_visible,
             manual_deposit_min=int(settings.manual_deposit_min or 0),
             manual_deposit_max=int(settings.manual_deposit_max or 0),
             auto_deposit_min=int(getattr(settings, "auto_deposit_min", 0) or 0),
             auto_deposit_max=int(getattr(settings, "auto_deposit_max", 0) or 0),
             crypto_deposit_min=int(settings.crypto_deposit_min or 0),
             crypto_deposit_max=int(settings.crypto_deposit_max or 0),
+            crypto_currencies=await _enabled_crypto_currencies(settings),
             card_number=card_number,
             card_name=card_name,
-            auto_card_number=getattr(settings, "cart_num", None),
-            auto_card_name=getattr(settings, "cart_name", None),
+            auto_card_number=getattr(settings, "cart_num", None) if auto_card_visible else None,
+            auto_card_name=getattr(settings, "cart_name", None) if auto_card_visible else None,
             manual_bonus_percent=int(getattr(settings, "manual_bonus_percent", 0) or 0),
             crypto_bonus_percent=int(getattr(settings, "crypto_bonus_percent", 0) or 0),
             auto_bonus_percent=int(getattr(settings, "auto_bonus_percent", 0) or 0)
@@ -192,9 +208,9 @@ async def deposit_manual(request: BalanceDepositManualRequest) -> BalanceDeposit
             session_token=request.session_token,
         )
         settings = await SettingsManager().get_settings()
-        if not settings or not settings.pay_mode:
-            return BalanceDepositManualResponse(ok=False, error="پرداخت کارت به کارت غیرفعال است")
         user = await UserCRUD().read_user(user_id)
+        if not is_manual_card_visible(settings, user):
+            return BalanceDepositManualResponse(ok=False, error="پرداخت کارت به کارت غیرفعال است")
         if _phone_verify_required(settings, user):
             return BalanceDepositManualResponse(ok=False, error="ابتدا باید شماره تلفن خود را تایید کنید.")
         amount = request.amount
@@ -325,18 +341,26 @@ async def _log_duplicate_receipt(user_id: int, amount: int, content: bytes, file
     if not target:
         return
     user_record = await UserCRUD().read_user(user_id)
-    lines = [f"{DUPLICATE_RECEIPT_LOG_HEADER}👤 **شناسه کاربر:** `{user_id}` {WEBAPP_RECEIPT_TAG}"]
+    lines: list[LogText | str] = [
+        DUPLICATE_RECEIPT_LOG_HEADER
+        + lt(
+            f"👤 **شناسه کاربر:** `{user_id}` {WEBAPP_RECEIPT_TAG}",
+            f"👤 **User ID:** `{user_id}` {WEBAPP_RECEIPT_TAG}",
+        )
+    ]
     if user_record and getattr(user_record, "number", None):
-        lines.append(f"🔢 **شماره تلفن:** {user_record.number}")
-    lines.append(f"🛡️ **مبلغ وارد شده** `{int(amount):,}` تومان")
-    lines.append("❌ **وضعیت:** رسید تکراری (hash قبلاً ثبت شده)")
+        lines.append(lt(f"🔢 **شماره تلفن:** {user_record.number}", f"🔢 **Phone:** {user_record.number}"))
+    lines.append(lt(f"🛡️ **مبلغ وارد شده** `{int(amount):,}` تومان", f"🛡️ **Amount entered** `{int(amount):,}` toman"))
+    lines.append(
+        lt("❌ **وضعیت:** رسید تکراری (hash قبلاً ثبت شده)", "❌ **Status:** duplicate receipt (hash already on file)")
+    )
     photo_buf = BytesIO(content)
     photo_buf.name = filename or "receipt.jpg"
     try:
         await Kenzo.send_file(
             target["chat_id"],
             photo_buf,
-            caption="\n".join(lines),
+            caption=await render_log_text(join_log(lines, "\n"), CAPTION_LIMIT),
             force_document=False,
             reply_to=target.get("topic_id"),
         )
@@ -412,17 +436,25 @@ async def deposit_manual_receipt(
             auto_approve_at=getattr(tx, "auto_approve_at", None),
             successful_count=successful_count,
         )
-        user_info = f"👤 **شناسه کاربر:** `{user_id}`"
+        user_info = lt(f"👤 **شناسه کاربر:** `{user_id}`", f"👤 **User ID:** `{user_id}`")
         if user_record:
             if getattr(user_record, "number", None):
-                user_info += f"\n🔢 **شماره تلفن:** {user_record.number}"
-            user_info += f"\n💰 **موجودی:** `{int(getattr(user_record, 'amount', 0) or 0):,}` تومان"
-        user_info += f"\n🛡️ **مبلغ واریزی:** `{amount:,}` تومان"
-        user_info += f"\n{auto_status}"
+                user_info += lt(f"\n🔢 **شماره تلفن:** {user_record.number}", f"\n🔢 **Phone:** {user_record.number}")
+            wallet_balance = int(getattr(user_record, "amount", 0) or 0)
+            user_info += lt(
+                f"\n💰 **موجودی:** `{wallet_balance:,}` تومان", f"\n💰 **Balance:** `{wallet_balance:,}` toman"
+            )
+        user_info += lt(f"\n🛡️ **مبلغ واریزی:** `{amount:,}` تومان", f"\n🛡️ **Amount paid:** `{amount:,}` toman")
+        user_info += "\n" + auto_status
         if duplicate_check_failed:
-            user_info += f"\n{DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE}"
-        user_info += f"\n📊 **دستی:** تایید `{manual_approved}` | رد `{manual_rejected}`"
-        log_message = f"💳 #کارت_به_کارت {WEBAPP_RECEIPT_TAG}\n{user_info}"
+            user_info += "\n" + DUPLICATE_CHECK_UNAVAILABLE_LOG_LINE
+        user_info += lt(
+            f"\n📊 **دستی:** تایید `{manual_approved}` | رد `{manual_rejected}`",
+            f"\n📊 **Manual:** approved `{manual_approved}` | rejected `{manual_rejected}`",
+        )
+        log_message = (
+            lt(f"💳 #کارت_به_کارت {WEBAPP_RECEIPT_TAG}\n", f"💳 #card_to_card {WEBAPP_RECEIPT_TAG}\n") + user_info
+        )
         buttons = transaction_review_buttons(tx.id)
         target = await LogChannelManager().get_log_channel_destination(LogType.MANUAL_CARD.value)
         if target:
@@ -432,7 +464,7 @@ async def deposit_manual_receipt(
             message = await Kenzo.send_file(
                 chat_id,
                 photo_buf,
-                caption=log_message,
+                caption=await render_log_text(log_message, CAPTION_LIMIT),
                 buttons=buttons,
                 force_document=False,
                 reply_to=topic_id,
@@ -465,7 +497,7 @@ async def deposit_crypto(request: BalanceDepositCryptoRequest) -> BalanceDeposit
         if not settings or not settings.arz_mode:
             return BalanceDepositCryptoResponse(ok=False, error="پرداخت ارزی غیرفعال است")
         currency = (request.currency or "").strip().lower()
-        if currency not in ("trx", "usdt", "usdt-ton", "usdt-bep20", "ton", "pol"):
+        if currency not in CRYPTO_CURRENCIES:
             return BalanceDepositCryptoResponse(
                 ok=False, error="ارز نامعتبر. trx, usdt, usdt-ton, usdt-bep20, ton یا pol انتخاب کنید."
             )
@@ -505,12 +537,17 @@ async def deposit_crypto(request: BalanceDepositCryptoRequest) -> BalanceDeposit
         amount_crypto = saved["record"]["amount"]
 
         await enqueue(
-            message=(
+            message=lt(
                 f"#فاکتور_جدید_{currency.upper()} (وب‌اپ)\n"
                 f"👤 شناسه کاربر: `{user_id}`\n"
                 f"💡 شماره فاکتور: `{order_id}`\n"
                 f"💵 مبلغ فاکتور: `{amount:,}` تومان\n"
-                f"💰 مقدار {currency.upper()}: `{amount_crypto}`"
+                f"💰 مقدار {currency.upper()}: `{amount_crypto}`",
+                f"#new_invoice_{currency.upper()} (web app)\n"
+                f"👤 User ID: `{user_id}`\n"
+                f"💡 Invoice no.: `{order_id}`\n"
+                f"💵 Invoice amount: `{amount:,}` toman\n"
+                f"💰 Amount of {currency.upper()}: `{amount_crypto}`",
             ),
             log_type=LogType.CRYPTO,
         )

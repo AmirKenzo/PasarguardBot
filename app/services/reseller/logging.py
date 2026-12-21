@@ -9,6 +9,7 @@ from app.db.crud.reseller_events import ResellerEventCRUD
 from app.db.crud.reseller_plans import ResellerPlanManager
 from app.logger import LogType, get_logger
 from app.services.billing.reseller_pricing import pricing_mode_label
+from app.services.log_language import LogText, en_value
 from app.telegram.shared.utils.logging import send_log_message
 from app.utils.formatting.dates import timestamp_to_persian_expiry
 from app.utils.formatting.traffic import format_size
@@ -80,6 +81,128 @@ EVENT_KINDS = (
 SALE_EVENT_KINDS = (EVENT_PURCHASE, EVENT_RENEW, EVENT_CAPACITY, EVENT_EXTRA_DAYS, EVENT_EXTRA_VOLUME)
 
 
+# English for the reseller log channel. Reseller logs are built from a fixed set of titles, bold
+# labels and a few values, so the English copy is the Persian one with these swapped in; anything
+# not listed (names, codes, numbers) passes through unchanged.
+_RESELLER_LOG_EN: tuple[tuple[str, str], ...] = tuple(
+    sorted(
+        (
+            # titles
+            ("⌛ انقضای نمایندگی", "⌛ Reseller account expired"),
+            ("⏳ یادآوری انقضای نمایندگی", "⏳ Reseller expiry reminder"),
+            ("⏸ غیرفعال\u200cسازی نمایندگی توسط کاربر", "⏸ Reseller account paused by the user"),
+            ("▶️ فعال\u200cسازی نمایندگی توسط ادمین", "▶️ Reseller account resumed by an admin"),
+            ("▶️ فعال\u200cسازی نمایندگی توسط کاربر", "▶️ Reseller account resumed by the user"),
+            ("⚠️ هشدار پایین بودن موجودی", "⚠️ Low balance warning"),
+            ("⚠️ یوزر نمایندگی ربات از پنل حذف شده بود", "⚠️ Bot reseller's user was already deleted from the panel"),
+            ("⛔️ تعلیق به\u200cخاطر سقف مصرف", "⛔️ Suspended: usage cap reached"),
+            ("⛔️ تعلیق نمایندگی", "⛔️ Reseller account suspended"),
+            ("⛔️ غیرفعال\u200cسازی نمایندگی توسط ادمین", "⛔️ Reseller account paused by an admin"),
+            ("⛔️ قطع نمایندگی ربات (موجودی)", "⛔️ Bot reseller cut off (balance)"),
+            ("✅ تأیید نمایندگی ربات", "✅ Bot reseller approved"),
+            ("✅ فعال\u200cسازی مجدد نمایندگی (خودکار)", "✅ Reseller account reactivated (automatic)"),
+            ("🎁 بخشیدن مصرف کسرنشده توسط ادمین", "🎁 Unbilled usage forgiven by an admin"),
+            ("👥 تغییر سقف یوزر توسط ادمین", "👥 User limit changed by an admin"),
+            ("💎 تمدید نمایندگی", "💎 Reseller account renewed"),
+            ("📅 تمدید رایگان نمایندگی توسط ادمین", "📅 Free reseller extension by an admin"),
+            ("📢 خرید نمایندگی جدید", "📢 New reseller account bought"),
+            ("📥 افزودن ادمین موجود", "📥 Existing panel admin added"),
+            ("📦 تغییر حجم نمایندگی توسط ادمین", "📦 Reseller data changed by an admin"),
+            ("📨 درخواست نمایندگی ربات", "📨 Bot reseller request"),
+            ("🔁 تغییر پلن نمایندگی توسط ادمین", "🔁 Reseller plan changed by an admin"),
+            ("🔄 همگام\u200cسازی نمایندگی با پنل توسط ادمین", "🔄 Reseller re-synced to the panel by an admin"),
+            ("🔑 تغییر رمز نمایندگی", "🔑 Reseller password changed"),
+            ("🗑 حذف خودکار نمایندگی منقضی", "🗑 Expired reseller account deleted automatically"),
+            ("🗑 حذف نمایندگی", "🗑 Reseller account deleted"),
+            ("نرخ پلن نمایندگی", "reseller plan rate"),
+            ("🧩 خرید روز اضافه", "🧩 Extra days bought"),
+            ("🧩 خرید حجم اضافه", "🧩 Extra data bought"),
+            ("🧩 خرید یوزر اضافه", "🧩 Extra users bought"),
+            ("💲 افزایش", "💲 Increase:"),
+            ("💲 کاهش", "💲 Decrease:"),
+            (" توسط ادمین", " by admin"),
+            # bold labels
+            ("<b>از:</b>", "<b>From:</b>"),
+            ("<b>انجام\u200cدهنده:</b>", "<b>Done by:</b>"),
+            ("<b>انقضا:</b>", "<b>Expires:</b>"),
+            ("<b>بعد:</b>", "<b>After:</b>"),
+            ("<b>تأیید:</b>", "<b>Approved by:</b>"),
+            ("<b>جدید:</b>", "<b>New:</b>"),
+            ("<b>حجم اضافه:</b>", "<b>Extra data:</b>"),
+            ("<b>حجم اضافه\u200cشده:</b>", "<b>Data added:</b>"),
+            ("<b>حجم بخشیده\u200cشده:</b>", "<b>Data forgiven:</b>"),
+            ("<b>حجم خرید:</b>", "<b>Data bought:</b>"),
+            ("<b>دلیل:</b>", "<b>Reason:</b>"),
+            ("<b>دوام تخمینی:</b>", "<b>Estimated runway:</b>"),
+            ("<b>روز اضافه:</b>", "<b>Extra days:</b>"),
+            ("<b>روز اضافه\u200cشده:</b>", "<b>Days added:</b>"),
+            ("<b>زمان ساخت:</b>", "<b>Created:</b>"),
+            ("<b>سرویس:</b>", "<b>Service:</b>"),
+            ("<b>سقف ترافیک:</b>", "<b>Traffic limit:</b>"),
+            ("<b>سقف جدید:</b>", "<b>New cap:</b>"),
+            ("<b>سقف یوزر:</b>", "<b>User limit:</b>"),
+            ("<b>شارژ کیف پول:</b>", "<b>Wallet charge:</b>"),
+            ("<b>قبل:</b>", "<b>Before:</b>"),
+            ("<b>قبلی:</b>", "<b>Old:</b>"),
+            ("<b>قیمت هر گیگ:</b>", "<b>Price per GB:</b>"),
+            ("<b>مبلغ مصرف جدید:</b>", "<b>New usage charge:</b>"),
+            ("<b>مبلغ:</b>", "<b>Amount:</b>"),
+            ("<b>مصرف فعلی:</b>", "<b>Current usage:</b>"),
+            ("<b>منبع:</b>", "<b>Source:</b>"),
+            ("<b>موجودی فعلی:</b>", "<b>Current balance:</b>"),
+            ("<b>موجودی:</b>", "<b>Balance:</b>"),
+            ("<b>نماینده:</b>", "<b>Reseller:</b>"),
+            ("<b>نمایندگی\u200cها:</b>", "<b>Reseller accounts:</b>"),
+            ("<b>نمایندگی\u200cهای متصل:</b>", "<b>Linked reseller accounts:</b>"),
+            ("<b>نوع پلن:</b>", "<b>Plan type:</b>"),
+            ("<b>وضعیت:</b>", "<b>Status:</b>"),
+            ("<b>پلن:</b>", "<b>Plan:</b>"),
+            ("<b>پنل:</b>", "<b>Panel:</b>"),
+            ("<b>کاربر:</b>", "<b>User:</b>"),
+            ("<b>کاربران مطلع\u200cشده:</b>", "<b>Users notified:</b>"),
+            ("<b>کد تخفیف:</b>", "<b>Discount code:</b>"),
+            ("<b>کد نمایندگی:</b>", "<b>Reseller code:</b>"),
+            ("<b>کد:</b>", "<b>Code:</b>"),
+            ("<b>یوزر ادمین:</b>", "<b>Admin username:</b>"),
+            ("<b>یوزر اضافه:</b>", "<b>Extra users:</b>"),
+            ("<b>یوزر حذف\u200cشده:</b>", "<b>Users deleted:</b>"),
+            ("<b>یوزر قطع\u200cشده:</b>", "<b>Users cut off:</b>"),
+            ("<b>یوزر:</b>", "<b>User:</b>"),
+            # values
+            ("ادمین موجود پنل (بدون ساخت ادمین جدید)", "existing panel admin (no new admin made)"),
+            ("انجام نشد", "not done"),
+            (
+                "موجودی کیف پول برای ادامه پلن ساعتی کافی نیست.",
+                "Wallet balance too low to keep the hourly plan running.",
+            ),
+            ("موجودی برای پرداخت مصرف جدید کافی نیست.", "Balance too low to pay for new usage."),
+            ("مصرف به سقف دستی", "Usage reached the manual cap"),
+            (") رسید.", ")."),
+            ("نامحدود (زمانی)", "unlimited (time-based)"),
+            ("به\u200cازای گیگ", "per GB"),
+            ("به\u200cازای ترابایت", "per TB"),
+            ("ساعتی (بر اساس زمان فعال بودن)", "hourly (by time active)"),
+            ("مصرفی (بر اساس حجم مصرف)", "usage (by data used)"),
+            ("ثابت", "fixed"),
+            ("تومان در ساعت", "toman per hour"),
+            ("تومان به ازای هر گیگابایت", "toman per GB"),
+            ("بدون محدودیت", "no limit"),
+            ("(ادمین)", "(admin)"),
+            ("(کاربر)", "(user)"),
+        ),
+        key=lambda pair: -len(pair[0]),
+    )
+)
+
+
+def reseller_log_text(persian: str) -> LogText:
+    """The reseller log in Persian plus its English copy (see ``_RESELLER_LOG_EN``)."""
+    english = persian
+    for fa, en in _RESELLER_LOG_EN:
+        english = english.replace(fa, en)
+    return LogText(persian, en_value(english))
+
+
 async def _account_context_lines(account: ResellerAccount) -> list[str]:
     panel = await PanelsManager().get_panel_by_code(code=account.panel_code)
     panel_name = panel.name if panel else "—"
@@ -145,4 +268,4 @@ async def send_reseller_log(
         parts.extend(line for line in extra_lines if line)
 
     message = "\n".join(parts).strip()
-    await send_log_message(LogType.RESELLER, message=message, parse_mode="html")
+    await send_log_message(LogType.RESELLER, message=reseller_log_text(message), parse_mode="html")

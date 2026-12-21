@@ -27,6 +27,7 @@ from app.services.billing.direct_pay_fulfillment import (
     try_fulfill_after_crypto_credit,
 )
 from app.services.billing.payment_bonus import calculate_payment_bonus
+from app.services.log_language import lt
 from app.services.payments.tonpays_config import (
     MODE_CUSTOM,
     MODE_STANDARD,
@@ -237,12 +238,21 @@ async def create_deposit(user_id: int, amount: int, *, source: str) -> TonPaysIn
     )
     await send_log_message(
         LogType.CRYPTO,
-        message=(
-            f"#فاکتور_جدید_TonPays ({'وب‌اپ' if source == 'webapp' else 'ربات'})\n"
-            f"👤 شناسه کاربر: <code>{user_id}</code> | <a href='tg://user?id={user_id}'>پروفایل کاربر</a>\n"
-            f"💡 شماره فاکتور: <code>{invoice.invoice_id}</code>\n"
-            f"💵 مبلغ: <code>{amount:,}</code> تومان | مبلغ پرداختی: <code>{int(invoice.final_amount or 0):,}</code>\n"
-            f"🧬 نوع درگاه: {'کاستوم' if mode == MODE_CUSTOM else 'معمولی'}"
+        message=lt(
+            (
+                f"#فاکتور_جدید_TonPays ({'وب‌اپ' if source == 'webapp' else 'ربات'})\n"
+                f"👤 شناسه کاربر: <code>{user_id}</code> | <a href='tg://user?id={user_id}'>پروفایل کاربر</a>\n"
+                f"💡 شماره فاکتور: <code>{invoice.invoice_id}</code>\n"
+                f"💵 مبلغ: <code>{amount:,}</code> تومان | مبلغ پرداختی: <code>{int(invoice.final_amount or 0):,}</code>\n"
+                f"🧬 نوع درگاه: {'کاستوم' if mode == MODE_CUSTOM else 'معمولی'}"
+            ),
+            (
+                f"#new_invoice_TonPays ({'web app' if source == 'webapp' else 'bot'})\n"
+                f"👤 User ID: <code>{user_id}</code> | <a href='tg://user?id={user_id}'>User profile</a>\n"
+                f"💡 Invoice no.: <code>{invoice.invoice_id}</code>\n"
+                f"💵 Amount: <code>{amount:,}</code> toman | Amount to pay: <code>{int(invoice.final_amount or 0):,}</code>\n"
+                f"🧬 Gateway type: {'custom' if mode == MODE_CUSTOM else 'standard'}"
+            ),
         ),
         parse_mode="html",
     )
@@ -356,6 +366,9 @@ async def _credit_invoice(invoice: TonPaysInvoice) -> TonPaysInvoice:
     bonus_line = (
         f"🎁 <b>بونوس:</b> +<code>{bonus:,}</code> تومان ({settings.tonpays_bonus_percent}%)\n" if bonus > 0 else ""
     )
+    bonus_line_en = (
+        f"🎁 <b>Bonus:</b> +<code>{bonus:,}</code> toman ({settings.tonpays_bonus_percent}%)\n" if bonus > 0 else ""
+    )
     try:
         if not await try_fulfill_after_crypto_credit(int(invoice.id)):
             await _notify_user(
@@ -370,17 +383,31 @@ async def _credit_invoice(invoice: TonPaysInvoice) -> TonPaysInvoice:
             )
         await send_log_message(
             LogType.CRYPTO,
-            message=(
-                "#فاکتور_TonPays\n<b>✅ فاکتور TonPays کاربر پرداخت شد</b>\n\n"
-                f"<b>👤 شناسه کاربری:</b> <code>{invoice.user_id}</code> | "
-                f"<a href='tg://user?id={invoice.user_id}'>پروفایل کاربر</a>\n"
-                f"<b>📋 شماره فاکتور:</b> <code>{invoice.invoice_id}</code>\n"
-                f"<b>🧾 شناسه سفارش:</b> <code>{invoice.order_id}</code>\n"
-                f"<b>💵 مبلغ شارژ:</b> <code>{int(invoice.amount):,}</code> تومان\n"
-                f"<b>💰 مبلغ پرداختی کاربر:</b> <code>{int(invoice.final_amount or 0):,}</code> تومان\n"
-                f"{bonus_line}"
-                f"<b>💳 موجودی جدید کاربر:</b> <code>{new_balance:,}</code> تومان\n"
-                f"<b>🧬 نوع درگاه:</b> {'کاستوم' if invoice.mode == MODE_CUSTOM else 'معمولی'}"
+            message=lt(
+                (
+                    "#فاکتور_TonPays\n<b>✅ فاکتور TonPays کاربر پرداخت شد</b>\n\n"
+                    f"<b>👤 شناسه کاربری:</b> <code>{invoice.user_id}</code> | "
+                    f"<a href='tg://user?id={invoice.user_id}'>پروفایل کاربر</a>\n"
+                    f"<b>📋 شماره فاکتور:</b> <code>{invoice.invoice_id}</code>\n"
+                    f"<b>🧾 شناسه سفارش:</b> <code>{invoice.order_id}</code>\n"
+                    f"<b>💵 مبلغ شارژ:</b> <code>{int(invoice.amount):,}</code> تومان\n"
+                    f"<b>💰 مبلغ پرداختی کاربر:</b> <code>{int(invoice.final_amount or 0):,}</code> تومان\n"
+                    f"{bonus_line}"
+                    f"<b>💳 موجودی جدید کاربر:</b> <code>{new_balance:,}</code> تومان\n"
+                    f"<b>🧬 نوع درگاه:</b> {'کاستوم' if invoice.mode == MODE_CUSTOM else 'معمولی'}"
+                ),
+                (
+                    "#TonPays_invoice\n<b>✅ User's TonPays invoice paid</b>\n\n"
+                    f"<b>👤 User ID:</b> <code>{invoice.user_id}</code> | "
+                    f"<a href='tg://user?id={invoice.user_id}'>User profile</a>\n"
+                    f"<b>📋 Invoice no.:</b> <code>{invoice.invoice_id}</code>\n"
+                    f"<b>🧾 Order ID:</b> <code>{invoice.order_id}</code>\n"
+                    f"<b>💵 Top-up amount:</b> <code>{int(invoice.amount):,}</code> toman\n"
+                    f"<b>💰 Amount the user paid:</b> <code>{int(invoice.final_amount or 0):,}</code> toman\n"
+                    f"{bonus_line_en}"
+                    f"<b>💳 User's new balance:</b> <code>{new_balance:,}</code> toman\n"
+                    f"<b>🧬 Gateway type:</b> {'custom' if invoice.mode == MODE_CUSTOM else 'standard'}"
+                ),
             ),
             parse_mode="html",
             buttons=balance_btn,
@@ -403,12 +430,21 @@ async def _close_invoice(invoice: TonPaysInvoice, status: str) -> TonPaysInvoice
     )
     await send_log_message(
         LogType.CRYPTO,
-        message=(
-            "#فاکتور_TonPays_بسته_شد\n"
-            f"👤 شناسه کاربر: <code>{invoice.user_id}</code>\n"
-            f"💡 شماره فاکتور: <code>{invoice.invoice_id}</code>\n"
-            f"💵 مبلغ: <code>{int(invoice.amount):,}</code> تومان\n"
-            f"📌 وضعیت: {status_label(status)}"
+        message=lt(
+            (
+                "#فاکتور_TonPays_بسته_شد\n"
+                f"👤 شناسه کاربر: <code>{invoice.user_id}</code>\n"
+                f"💡 شماره فاکتور: <code>{invoice.invoice_id}</code>\n"
+                f"💵 مبلغ: <code>{int(invoice.amount):,}</code> تومان\n"
+                f"📌 وضعیت: {status_label(status)}"
+            ),
+            (
+                "#TonPays_invoice_closed\n"
+                f"👤 User ID: <code>{invoice.user_id}</code>\n"
+                f"💡 Invoice no.: <code>{invoice.invoice_id}</code>\n"
+                f"💵 Amount: <code>{int(invoice.amount):,}</code> toman\n"
+                f"📌 Status: {status}"
+            ),
         ),
         parse_mode="html",
     )

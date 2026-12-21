@@ -19,6 +19,7 @@ from app.services.billing.renewal import (
     preview_remaining_after_renewal,
     require_panel_userid,
 )
+from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.users.language import get_user_language
 from app.telegram.keyboards.buy import buy_topup_button
@@ -206,7 +207,10 @@ async def service_message_handler(event: Message):
                 )
                 await send_log_message(
                     LogType.OTHER,
-                    message=f"#واگذاری_کانفیگ \nکدکانفیگ: {ConfigCode}\nتوسط: {event.sender_id} به کاربر {user.id} واگذار شد",
+                    message=lt(
+                        f"#واگذاری_کانفیگ \nکدکانفیگ: {ConfigCode}\nتوسط: {event.sender_id} به کاربر {user.id} واگذار شد",
+                        f"#config_transfer\nConfig code: {ConfigCode}\nTransferred by {event.sender_id} to user {user.id}",
+                    ),
                 )
                 await clear_user(event.sender_id)
                 await set_step(event.sender_id, "home")

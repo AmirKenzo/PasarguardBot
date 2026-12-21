@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 from datetime import UTC, datetime
-from urllib.parse import unquote
 
 from pasarguard import UserResponse
 from telethon import Button
@@ -22,7 +21,11 @@ from app.services.billing.renewal import (
     require_panel_userid,
 )
 from app.services.panels.api_client import PasarguardAPI
-from app.services.panels.config_links import fetch_user_config_links
+from app.services.panels.config_links import (
+    config_link_display_name,
+    fetch_user_config_links,
+    telegram_proxy_open_url,
+)
 from app.services.subscriptions.links import (
     build_tunnel_subscription_url,
     resolve_subscription_display_urls,
@@ -497,7 +500,7 @@ async def display_subscription_links(
             await event.answer("❌ پنل یافت نشد!", alert=True)
             return
 
-        links = await fetch_user_config_links(info_panel, require_panel_userid(serv_msg))
+        links = await fetch_user_config_links(info_panel, require_panel_userid(serv_msg), hide_placeholders=True)
 
         if not links:
             await event.edit("❌ هیچ لینکی برای این سرویس پیدا نشد.")
@@ -516,9 +519,13 @@ async def display_subscription_links(
         link_buttons: list[list[Button]] = []
         row: list[Button] = []
         for idx, link in enumerate(current_links):
-            raw_name = link.rsplit("#", 1)[-1] if "#" in link else f"Config {start_index + idx + 1}"
-            name = unquote(raw_name)
-            row.append(Button.inline(name, data=f"showSubLink:{service_code}:{start_index + idx}"))
+            name = config_link_display_name(link, start_index + idx)
+            proxy_url = telegram_proxy_open_url(link)
+            if proxy_url:
+                # Telegram proxies open in the client and get added in one tap, no copy needed.
+                row.append(Button.url(name, proxy_url))
+            else:
+                row.append(Button.inline(name, data=f"showSubLink:{service_code}:{start_index + idx}"))
             if len(row) == 2:
                 link_buttons.append(row)
                 row = []
@@ -541,8 +548,7 @@ async def display_subscription_links(
         message = ""
         if selected_index is not None and 0 <= selected_index < len(links):
             selected_link = links[selected_index]
-            raw_name = selected_link.rsplit("#", 1)[-1] if "#" in selected_link else f"Config {selected_index + 1}"
-            name = unquote(raw_name)
+            name = config_link_display_name(selected_link, selected_index)
             message += f"**{name}**\n`{selected_link}`\n\n"
         message += "لطفا یکی از کانفیگ‌ها را انتخاب کنید:"
 

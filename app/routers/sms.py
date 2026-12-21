@@ -22,6 +22,7 @@ from app.db.crud.user import UserCRUD
 from app.db.redis import get_redis
 from app.logger import LogType, get_logger
 from app.services.billing.payment_bonus import calculate_payment_bonus
+from app.services.log_language import lt
 from app.services.payments.auto_card_sms_parser import (
     build_sms_envelope,
     extract_deposit_rial,
@@ -106,12 +107,21 @@ async def _log_unparsed_sms(sms_text: str, is_deposit: bool | None) -> None:
     if is_deposit is not True and not any(hint in text for hint in _DEPOSIT_HINTS):
         return
     snippet = text if len(text) <= _UNPARSED_LOG_MAX_CHARS else text[:_UNPARSED_LOG_MAX_CHARS] + "…"
-    message = (
-        "⚠️ پیامک واریز خوانده نشد\n"
-        "مبلغ این پیامک تشخیص داده نشد و هیچ فاکتوری تایید نشد. "
-        "احتمالاً قالب پیامک این بانک هنوز در ربات تعریف نشده است.\n\n"
-        f"<blockquote>{html.escape(snippet)}</blockquote>\n\n"
-        "#auto_card #sms_unparsed"
+    message = lt(
+        (
+            "⚠️ پیامک واریز خوانده نشد\n"
+            "مبلغ این پیامک تشخیص داده نشد و هیچ فاکتوری تایید نشد. "
+            "احتمالاً قالب پیامک این بانک هنوز در ربات تعریف نشده است.\n\n"
+            f"<blockquote>{html.escape(snippet)}</blockquote>\n\n"
+            "#auto_card #sms_unparsed"
+        ),
+        (
+            "⚠️ Deposit SMS not read\n"
+            "The amount in this SMS was not recognised and no invoice was approved. "
+            "This bank's SMS format is probably not in the bot yet.\n\n"
+            f"<blockquote>{html.escape(snippet)}</blockquote>\n\n"
+            "#auto_card #sms_unparsed"
+        ),
     )
     try:
         await enqueue(message=message, log_type=LogType.AUTO_CARD, parse_mode="html")
@@ -323,8 +333,49 @@ async def _log_payment(
         ]
     )
     log_message = "\n".join(lines)
+    duration_en = " ".join(
+        part
+        for part in (
+            f"{duration_seconds // 3600} h" if duration_seconds // 3600 else "",
+            f"{duration_seconds % 3600 // 60} min" if duration_seconds % 3600 // 60 else "",
+            f"{duration_seconds % 60} s" if duration_seconds % 60 or duration_seconds < 60 else "",
+        )
+        if part
+    )
+    speed_en = {" · ⚡ تایید سریع": " · ⚡ fast approval", " · 🐢 تایید دیر": " · 🐢 slow approval"}.get(speed, speed)
+    lines_en = [
+        "✅ Automatic card-to-card invoice paid",
+        "",
+        f"🧾 Invoice no.: <code>{payment_record.code}</code>",
+        f"💵 Invoice amount: <code>{payment_record.amount:,}</code> rial",
+        f"💶 Top-up amount: <code>{payment_record.first_amount:,}</code> toman",
+    ]
+    if bonus > 0:
+        lines_en.append(f"🎁 Bonus: +<code>{int(bonus):,}</code> toman ({bonus_percent}%)")
+        lines_en.append(f"💰 Total credited: <code>{credited:,}</code> toman")
+    lines_en.extend(
+        [
+            f"🏦 Destination card: <code>{card_label}</code> — {card_owner if cart_name else 'unknown'}",
+            "",
+            f"👤 Username: {username if username.startswith('@') else 'none'}",
+            f"🆔 User ID: <code>{payment_record.id}</code> · "
+            f"<a href='tg://user?id={payment_record.id}'>open user profile</a>",
+            "",
+            f"💳 Previous balance: <code>{prev_balance:,}</code> toman",
+            f"💳 New balance: <code>{int(new_balance):,}</code> toman",
+            "",
+            f"⏰ Invoice created: <code>{created_label}</code>",
+            f"✅ Approved: <code>{confirmed_label}</code>",
+            f"⌛ Time to approval: <code>{duration_en}</code>{speed_en}",
+            "",
+            f"📊 Manual: approved {stats['manual_approved']:,} | rejected {stats['manual_rejected']:,}",
+            f"🤖 Automatic: approved {stats['auto_approved']:,} | rejected {stats['auto_rejected']:,}",
+            "",
+            lines[-1],
+        ]
+    )
     await enqueue(
-        message=log_message,
+        message=lt(log_message, "\n".join(lines_en)),
         log_type=LogType.AUTO_CARD,
         parse_mode="html",
         buttons=[[Button.inline(text=f"موجودی جدید {int(new_balance):,} تومان", data="no_action")]],

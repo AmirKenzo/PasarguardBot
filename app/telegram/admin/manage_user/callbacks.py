@@ -18,6 +18,7 @@ from app.logger import LogType, get_logger
 from app.services.billing.renewal import require_panel_userid
 from app.services.billing.reseller_pricing import calculate_purchase_price
 from app.services.billing.reseller_renewal import renew_reseller_account
+from app.services.log_language import lt
 from app.services.panels.admins import get_reseller_admin, get_reseller_admin_user_count
 from app.services.panels.api_client import PasarguardAPI
 from app.services.reseller.accounts import (
@@ -639,13 +640,23 @@ async def handle_manage_user_service_callbacks(event: events.CallbackQuery.Event
                 "panel": "فقط از پنل حذف شد.",
                 "both": "از پنل و دیتابیس ربات حذف شد.",
             }
-            log_text = (
-                f"🗑️ **حذف سرویس**\n\n"
-                f"📍 شناسه سرویس: `{Userid.id}`\n"
-                f"🔷 نام کاربری: `{Userid.username}`\n"
-                f"🕒 تاریخ حذف (میلادی): `{Time_Date()['mf']}`\n"
-                f"🕒 تاریخ حذف (شمسی): `{Time_Date()['jf']}`\n"
-                f"💬 دلیل: {log_reason}"
+            log_text = lt(
+                (
+                    f"🗑️ **حذف سرویس**\n\n"
+                    f"📍 شناسه سرویس: `{Userid.id}`\n"
+                    f"🔷 نام کاربری: `{Userid.username}`\n"
+                    f"🕒 تاریخ حذف (میلادی): `{Time_Date()['mf']}`\n"
+                    f"🕒 تاریخ حذف (شمسی): `{Time_Date()['jf']}`\n"
+                    f"💬 دلیل: {log_reason}"
+                ),
+                (
+                    f"🗑️ **Service deleted**\n\n"
+                    f"📍 Service ID: `{Userid.id}`\n"
+                    f"🔷 Username: `{Userid.username}`\n"
+                    f"🕒 Deleted on: `{Time_Date()['mf']}`\n"
+                    f"🕒 Deleted on (Persian calendar): `{Time_Date()['jf']}`\n"
+                    f"💬 Reason: {log_reason}"
+                ),
             )
             await send_log_message(LogType.OTHER, message=log_text)
             await event.edit(
@@ -660,13 +671,23 @@ async def handle_manage_user_service_callbacks(event: events.CallbackQuery.Event
                     "کاربر در پنل یافت نشد؛ فقط از دیتابیس حذف شد." if mode == "both" else "کاربر در پنل یافت نشد.",
                     buttons=[Button.inline("بازگشت", data=f"{ADMIN_SERVICE_LIST_PREFIX}:{owner_id}")],
                 )
-                log_text = (
-                    f"🗑️ **حذف سرویس**\n\n"
-                    f"📍 شناسه سرویس: `{Userid.id}`\n"
-                    f"🔷 نام کاربری: `{Userid.username}`\n"
-                    f"🕒 تاریخ حذف (میلادی): `{Time_Date()['mf']}`\n"
-                    f"🕒 تاریخ حذف (شمسی): `{Time_Date()['jf']}`\n"
-                    f"💬 دلیل: user not on panel; DB delete applied."
+                log_text = lt(
+                    (
+                        f"🗑️ **حذف سرویس**\n\n"
+                        f"📍 شناسه سرویس: `{Userid.id}`\n"
+                        f"🔷 نام کاربری: `{Userid.username}`\n"
+                        f"🕒 تاریخ حذف (میلادی): `{Time_Date()['mf']}`\n"
+                        f"🕒 تاریخ حذف (شمسی): `{Time_Date()['jf']}`\n"
+                        f"💬 دلیل: user not on panel; DB delete applied."
+                    ),
+                    (
+                        f"🗑️ **Service deleted**\n\n"
+                        f"📍 Service ID: `{Userid.id}`\n"
+                        f"🔷 Username: `{Userid.username}`\n"
+                        f"🕒 Deleted on: `{Time_Date()['mf']}`\n"
+                        f"🕒 Deleted on (Persian calendar): `{Time_Date()['jf']}`\n"
+                        f"💬 Reason: user not on panel; DB delete applied."
+                    ),
                 )
                 await send_log_message(LogType.OTHER, message=log_text)
             else:
@@ -1169,7 +1190,29 @@ async def callback_manage_user_admin(event: events.CallbackQuery.Event):
         log_text = "".join(log_parts)
         if len(log_text) > 4000:
             log_text = log_text[:3990] + "\n\n_(لاگ کوتاه شد)_"
-        await send_log_message(LogType.OTHER, message=log_text)
+
+        def _en_codes(title: str, codes: list) -> str:
+            return f"**{title} ({len(codes)}):**\n`" + "`, `".join(codes) + "`\n\n" if codes else ""
+
+        en_parts = [
+            "🗑️ **Bulk config delete**\n\n",
+            f"👤 Target user: `{target_user_id}`\n",
+            f"📋 Mode: {mode}\n",
+            f"🕒 Date: `{Time_Date()['mf']}`\n\n",
+        ]
+        if mode in ("db", "both"):
+            en_parts.append(_en_codes("✅ Deleted from the database", db_ok))
+            en_parts.append(_en_codes("❌ Failed in the database", db_fail))
+        if mode in ("panel", "both"):
+            en_parts.append(_en_codes("✅ Deleted from the panel", panel_ok))
+            if panel_fail:
+                en_parts.append(
+                    "**❌ Failed in the panel:**\n" + "\n".join(f"`{u}` — {r}" for u, r in panel_fail) + "\n"
+                )
+        log_text_en = "".join(en_parts)
+        if len(log_text_en) > 4000:
+            log_text_en = log_text_en[:3990] + "\n\n_(log shortened)_"
+        await send_log_message(LogType.OTHER, message=lt(log_text, log_text_en))
 
     elif data.startswith("UserInfo:"):
         user_id_to_check = int(data.split(":")[1])

@@ -13,6 +13,7 @@ from app.db.crud.transactions import TransactionCRUD
 from app.db.crud.user import UserCRUD
 from app.logger import get_logger
 from app.services.billing.direct_pay_fulfillment import try_fulfill_after_manual_credit
+from app.services.log_language import CAPTION_LIMIT, lt, render_log_text
 from app.services.users.language import get_user_language
 from app.telegram.admin.settings_payment.texts import TX_APPROVED_USER_MESSAGE
 from app.utils.text.bot_texts import get_bot_text
@@ -73,7 +74,7 @@ class ManualCardProcessor(BasePaymentProcessor):
                     log_text = await build_manual_card_log_caption(
                         user_id=tx.user_id,
                         amount=int(tx.amount),
-                        header="✅ تراکنش خودکار تایید شد.",
+                        header=lt("✅ تراکنش خودکار تایید شد.", "✅ Payment approved automatically."),
                         reduser=reduser,
                         new_balance=new_amount,
                         bonus=bonus,
@@ -86,7 +87,7 @@ class ManualCardProcessor(BasePaymentProcessor):
                     await Kenzo.edit_message(
                         tx.message_chat_id,
                         tx.message_id,
-                        log_text,
+                        await render_log_text(log_text, CAPTION_LIMIT),
                         buttons=[[Button.inline(text="🌟 تراکنش به صورت خودکار تایید شد", data="no_action")]],
                     )
             except errors.UserIsBlockedError:

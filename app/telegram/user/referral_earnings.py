@@ -20,6 +20,7 @@ from app.db.crud.referral_payouts import (
 )
 from app.db.crud.user import UserCRUD
 from app.logger import LogType, get_logger
+from app.services.log_language import LogText, lt
 from app.telegram.plugins import PluginContext
 from app.telegram.shared.utils.logging import send_log_message
 from app.telegram.shared.utils.maintenance import bot_is_offline
@@ -138,6 +139,30 @@ def payout_admin_text(payout, *, user_label: str) -> str:
     return "\n".join(lines)
 
 
+_PAYOUT_STATUS_LABELS_EN = {
+    PAYOUT_PENDING: "⏳ waiting for review",
+    PAYOUT_PAID: "✅ paid",
+    PAYOUT_REJECTED: "❌ rejected",
+}
+
+
+def payout_admin_log(payout, *, user_label: str) -> LogText:
+    """The payout request for the log channel, in Persian and English."""
+    lines = [
+        "💸 **Referral earnings withdrawal request**",
+        "",
+        f"🆔 Request no.: `{payout.id}`",
+        f"👤 User: {user_label} (`{payout.user_id}`)",
+        f"💰 Amount: `{payout.amount:,}` toman",
+        f"💳 Card: `{format_card(payout.card_number)}`",
+        f"🧾 Card holder: {payout.card_holder or '—'}",
+        f"📌 Status: {_PAYOUT_STATUS_LABELS_EN.get(payout.status, payout.status)}",
+    ]
+    if payout.admin_id and payout.status != PAYOUT_PENDING:
+        lines.append(f"👮 Reviewed by: `{payout.admin_id}`")
+    return lt(payout_admin_text(payout, user_label=user_label), "\n".join(lines))
+
+
 def payout_admin_buttons(payout) -> list | None:
     if payout.status != PAYOUT_PENDING:
         return None
@@ -167,7 +192,9 @@ async def notify_admins_of_payout(payout) -> None:
             await Kenzo.send_message(admin_id, text, buttons=payout_admin_buttons(payout))
         except Exception as exc:
             logger.warning("Could not notify admin %s of referral payout %s: %s", admin_id, payout.id, exc)
-    await send_log_message(LogType.REFERRAL, message=text)
+    await send_log_message(
+        LogType.REFERRAL, message=payout_admin_log(payout, user_label=await user_label(payout.user_id))
+    )
 
 
 async def notify_user_of_settlement(payout) -> None:
