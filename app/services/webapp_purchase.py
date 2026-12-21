@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from httpx import HTTPStatusError
-from pasarguard import GroupsResponse, UserCreate
+from pasarguard import UserCreate
 from pasarguard.enums import UserDataLimitResetStrategy
 
 from app.db.crud.discount_codes import DiscountCodeManager
@@ -19,6 +19,7 @@ from app.logger import LogType, get_logger
 from app.services.billing.referral_rewards import process_referral_reward_payout
 from app.services.log_language import en_value, lt
 from app.services.panels.api_client import PasarguardAPI
+from app.services.panels.auth import fetch_panel_groups_with_auth
 from app.services.panels.config_links import get_selected_single_config_links_text
 from app.services.panels.locations import location_lines, resolve_plan_locations
 from app.services.panels.settings import panel_default_group_ids, panel_display_mode, panel_shop_sale_enabled
@@ -51,7 +52,7 @@ def is_valid_config_username(name: str) -> bool:
     return bool(USERNAME_RE.fullmatch((name or "").strip()))
 
 
-def resolve_panel_group_ids(panel: Any, groups_resp: GroupsResponse) -> list[int]:
+def resolve_panel_group_ids(panel: Any, groups_resp: Any) -> list[int]:
     selected_ids = sorted(panel_default_group_ids(panel))
     if selected_ids:
         return selected_ids
@@ -205,7 +206,9 @@ class WebAppPurchaseService:
 
         code = await self._generate_service_code()
         api = PasarguardAPI(panel.base_url)
-        groups_resp: GroupsResponse = await api.get_all_groups(panel.cookie)
+        # Same lookup as the Telegram shop: /api/groups/simple first. A panel admin whose role may read
+        # only the simple group list (read_simple without read) got 403 here, so every web purchase failed.
+        groups_resp = await fetch_panel_groups_with_auth(panel)
         group_ids = resolve_panel_group_ids(panel, groups_resp)
         reset_strategy = UserDataLimitResetStrategy.NO_RESET
         if getattr(plan, "plan_type", None) in ("fair_usage", "fair") and getattr(
