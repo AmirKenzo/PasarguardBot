@@ -20,6 +20,7 @@ from app.services.bot_reseller import core, notify, panel as panel_api
 log = get_logger(__name__)
 
 WARN_LEVELS_HOURS = (24, 3)
+_restart_short_notified: dict[int, int] = {}
 
 
 @dataclass
@@ -73,6 +74,19 @@ async def _read_counters(stats: _RunStats) -> dict[int, dict[int, int]]:
                 continue
             counters[user.reseller_id][user.id] = panel_api.traffic_counter(panel_user)
     return counters
+
+
+async def _notify_restart_short(reseller, balance: int, resume_at: int) -> None:
+    """Tell a frozen reseller once per top-up that the balance is still below the restart minimum."""
+    if _restart_short_notified.get(reseller.id) == balance:
+        return
+    _restart_short_notified[reseller.id] = balance
+    await notify.notify_reseller(
+        reseller.telegram_id,
+        "bot_reseller_min_restart",
+        with_panel_button=True,
+        amount=f"{resume_at:,}",
+    )
 
 
 async def _warn_low_balance(reseller, balance: int) -> None:
@@ -135,6 +149,9 @@ async def run_bot_reseller_billing() -> None:
             elif reseller.status == RESELLER_FROZEN and balance >= resume_at:
                 await core.unfreeze(reseller)
                 stats.unfrozen += 1
+                _restart_short_notified.pop(reseller.id, None)
+            elif reseller.status == RESELLER_FROZEN and balance > 0:
+                await _notify_restart_short(reseller, balance, resume_at)
             elif reseller.status == RESELLER_ACTIVE and user_counters:
                 await _warn_low_balance(reseller, balance)
         except Exception as exc:

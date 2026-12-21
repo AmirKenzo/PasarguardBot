@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field
 from app.models.panel.common import PanelRequest, PanelResponse
 from app.models.panel.services import PanelPanelOption
 
+MAX_MIN_START_BALANCE = 1_000_000_000
+
 
 class BotServiceRow(BaseModel):
     id: int
@@ -66,7 +68,7 @@ class BotSettingsUpdate(BaseModel):
     """Only the fields sent are saved."""
 
     sale_mode: bool | None = None
-    min_start_balance: int | None = Field(None, ge=0)
+    min_start_balance: int | None = Field(None, ge=0, le=MAX_MIN_START_BALANCE)
 
 
 class BotSettingsResponse(PanelResponse):

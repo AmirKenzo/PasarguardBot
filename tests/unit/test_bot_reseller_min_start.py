@@ -100,9 +100,12 @@ def test_no_minimum_keeps_the_old_rule(monkeypatch: pytest.MonkeyPatch) -> None:
         _create(monkeypatch, balance=1, users={}, minimum=0)
 
 
-def _billing(monkeypatch: pytest.MonkeyPatch, *, balance: int, minimum: int) -> list[int]:
+def _billing(
+    monkeypatch: pytest.MonkeyPatch, *, balance: int, minimum: int, notices: list[tuple] | None = None, runs: int = 1
+) -> list[int]:
     reseller = SimpleNamespace(id=4, telegram_id=700, status=RESELLER_FROZEN)
     unfrozen: list[int] = []
+    sent = notices if notices is not None else []
 
     async def read_counters(stats):
         return {}
@@ -119,17 +122,29 @@ def _billing(monkeypatch: pytest.MonkeyPatch, *, balance: int, minimum: int) -> 
     async def unfreeze(r):
         unfrozen.append(r.id)
 
+    async def notify_reseller(telegram_id, key, **values):
+        sent.append((telegram_id, key, values.get("amount")))
+
     monkeypatch.setattr(bot_billing, "_read_counters", read_counters)
+    monkeypatch.setattr(bot_billing.notify, "notify_reseller", notify_reseller)
+    monkeypatch.setattr(bot_billing, "_restart_short_notified", {})
     monkeypatch.setattr(bot_billing.BotResellerCRUD, "list_resellers", list_resellers)
     monkeypatch.setattr(bot_billing.BotResellerCRUD, "balances", balances)
     monkeypatch.setattr(bot_billing.core, "min_start_balance", min_start)
     monkeypatch.setattr(bot_billing.core, "unfreeze", unfreeze)
-    asyncio.run(bot_billing.run_bot_reseller_billing())
+    for _ in range(runs):
+        asyncio.run(bot_billing.run_bot_reseller_billing())
     return unfrozen
 
 
 def test_small_top_up_does_not_restart_when_minimum_set(monkeypatch: pytest.MonkeyPatch) -> None:
     assert _billing(monkeypatch, balance=20_000, minimum=300_000) == []
+
+
+def test_small_top_up_is_told_the_minimum_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    notices: list[tuple] = []
+    _billing(monkeypatch, balance=20_000, minimum=300_000, notices=notices, runs=3)
+    assert notices == [(700, "bot_reseller_min_restart", "300,000")]
 
 
 def test_minimum_top_up_restarts(monkeypatch: pytest.MonkeyPatch) -> None:

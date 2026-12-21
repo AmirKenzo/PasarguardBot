@@ -111,18 +111,19 @@ function SaleSwitchCard() {
         </p>
       )}
       <p className="mt-2 text-[11px] text-muted">{t("panel.botResellers.sale.hint")}</p>
-      <MinStartField current={data.settings.min_start_balance ?? 0} busy={save.isPending} onSave={(value) => save.mutate({ settings: { min_start_balance: value } })} />
+      <MinStartField key={data.settings.min_start_balance ?? 0} current={data.settings.min_start_balance ?? 0} busy={save.isPending} onSave={(value) => save.mutate({ settings: { min_start_balance: value } })} />
     </div>
   );
 }
+
+const MAX_MIN_START_BALANCE = 1_000_000_000;
 
 /** Toman a reseller must hold to make their first user, and to get users back after running dry. */
 function MinStartField({ current, busy, onSave }: { current: number; busy: boolean; onSave: (value: number) => void }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(String(current));
-  // Persian (۰-۹) and Arabic (٠-٩) digits are read as 0-9; thousands separators are ignored.
   const latin = value.replace(/[\u06F0-\u06F9\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) & 0xf)).replace(/[,\s\u066C]/g, "");
-  const parsed = /^\d+$/.test(latin) ? Number(latin) : null;
+  const parsed = /^\d+$/.test(latin) && Number(latin) <= MAX_MIN_START_BALANCE ? Number(latin) : null;
   const changed = parsed !== null && parsed !== current;
   return (
     <div className="mt-3 space-y-1.5 border-t border-border pt-3">
