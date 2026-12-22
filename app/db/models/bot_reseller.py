@@ -4,7 +4,7 @@ The bot's own panel credential owns every user they create; these tables record 
 belongs to which reseller and bill each one per GB of traffic from the reseller's wallet.
 """
 
-from sqlalchemy import BigInteger, Boolean, Float, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, Float, Index, Integer, String, Text, UniqueConstraint, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -58,6 +58,9 @@ class BotReseller(Base):
     carry: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     warned_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
     frozen_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    renew_alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
+    # Iran date (YYYY-MM-DD) of the last finished renewal check.
+    renew_checked_day: Mapped[str | None] = mapped_column(String(10), nullable=True)
     created_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 
@@ -103,6 +106,8 @@ class BotResellerUser(Base):
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     baseline_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     disabled_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # The stage and terms the reseller was last alerted about (see services/bot_reseller/renewals.py).
+    renew_alerted: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
     deleted_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 

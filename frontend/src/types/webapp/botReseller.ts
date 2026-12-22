@@ -34,6 +34,8 @@ export interface BotResellerStateResponse extends BotResellerOk {
   min_start_balance: number;
   /** Toman still missing before the first user can be made; 0 = nothing missing. */
   start_short: number;
+  /** Daily Telegram message about users who need to be renewed. */
+  renew_alerts: boolean;
 }
 
 export interface BotResellerUserItem {
@@ -96,6 +98,10 @@ export interface BotResellerExtendRequest extends WebAppAuthRequest {
 
 export interface BotResellerToggleRequest extends WebAppAuthRequest {
   id: number;
+  enabled: boolean;
+}
+
+export interface BotResellerRenewAlertsRequest extends WebAppAuthRequest {
   enabled: boolean;
 }
 

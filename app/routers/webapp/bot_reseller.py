@@ -22,6 +22,7 @@ from app.models.webapp.bot_reseller import (
     BotResellerOfferItem,
     BotResellerOffersResponse,
     BotResellerOk,
+    BotResellerRenewAlertsRequest,
     BotResellerRequestRequest,
     BotResellerServiceItem,
     BotResellerStateResponse,
@@ -153,6 +154,7 @@ async def bot_reseller_state(request: WebAppAuthRequest) -> BotResellerStateResp
             username_prefix=core.affix_value(ctx.reseller.username_prefix, ctx.reseller.telegram_id),
             username_suffix=core.affix_value(ctx.reseller.username_suffix, ctx.reseller.telegram_id),
             min_start_balance=minimum,
+            renew_alerts=ctx.reseller.renew_alerts,
             start_short=core.start_short(balance, minimum, sum(counts.values())) if services else 0,
         )
 
@@ -249,6 +251,17 @@ async def bot_reseller_user(request: BotResellerUserRequest) -> BotResellerUserR
         )
 
     return await _run(BotResellerUserResponse, call)
+
+
+@router.post("/webapp/bot-reseller/renew-alerts", response_model=BotResellerOk)
+async def bot_reseller_renew_alerts(request: BotResellerRenewAlertsRequest) -> BotResellerOk:
+    async def call() -> BotResellerOk:
+        ctx = await core.load_context(await _user(request))
+        if not await BotResellerCRUD().update_reseller(ctx.reseller.id, renew_alerts=request.enabled):
+            return BotResellerOk(ok=False, error="ذخیره انجام نشد؛ دوباره تلاش کنید.")
+        return BotResellerOk()
+
+    return await _run(BotResellerOk, call)
 
 
 @router.post("/webapp/bot-reseller/user/create", response_model=BotResellerUserResponse)

@@ -493,6 +493,11 @@ TEXT_KEYS_CONFIG = {
             "placeholders": {"balance": "موجودی", "hours": "ساعت باقی‌مانده"},
         },
         {
+            "key": "bot_reseller_renewals_due",
+            "title": "یوزرهای نیازمند تمدید",
+            "placeholders": {"count": "تعداد یوزر", "list": "فهرست یوزرها"},
+        },
+        {
             "key": "bot_reseller_home",
             "title": "خلاصه (نمایندگی‌های من)",
             "placeholders": {

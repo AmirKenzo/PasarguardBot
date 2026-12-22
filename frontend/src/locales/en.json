@@ -3295,6 +3295,8 @@
     "addVolume": "Add volume",
     "resetOnRenew": "Reset usage on renew",
     "applyRenew": "Apply renewal",
+    "renewAlerts": "Daily renewal alert",
+    "renewAlertsHint": "A Telegram message around 10:00 Iran time when more users need to be renewed",
     "renewed": "User renewed",
     "confirm": {
       "disable": {

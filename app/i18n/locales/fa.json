@@ -75,8 +75,21 @@
     "bot_reseller_min_restart": "💰 برای وصل شدن دوباره، موجودی کیف پول باید به حداقل `{amount}` تومان برسد.",
     "bot_reseller_suspended": "⛔️ نمایندگی ربات شما توسط ادمین تعلیق شد و {count} یوزر غیرفعال شدند.",
     "bot_reseller_low_balance": "⚠️ **موجودی نمایندگی کمه**\n\n💳 موجودی: `{balance}` تومان\nبا مصرف فعلی حدوداً {hours} ساعت دیگه تموم می‌شه و همه یوزرهات قطع می‌شن.",
+    "bot_reseller_renewals_due": "🔔 **{count} یوزر باید تمدید شوند**\n\n{list}\n\nبرای اینکه قطع نشوند، از پنل نمایندگی تمدیدشان کنید.",
     "reseller_expiry_reminder": "⏳ **نمایندگی `{username}` تا {days} روز دیگر منقضی می‌شود.**\n\n⏰ تاریخ انقضا: {date}\nبعد از انقضا ادمین پنل غیرفعال می‌شود و اگر تا {grace} روز تمدید نکنید، ادمین و همه یوزرهایش حذف می‌شوند.\n\nبرای اینکه یوزرهایتان قطع نشوند، قبل از انقضا تمدید کنید.",
     "bot_reseller_home": "**🤖 نمایندگی ربات** {status}\n\n💳 موجودی کیف پول: `{balance}` تومان\n📦 سرویس‌ها: {services}\n👥 یوزرها: {users}\n📊 مصرف ۲۴ ساعت: {today}"
+  },
+  "bot_reseller_renewals": {
+    "low": "\u200f⏳ یوزر `{name}`\u200f: {left}",
+    "ended": "\u200f⛔️ یوزر `{name}`\u200f: {left}",
+    "days_left": "{days} روز مانده",
+    "one_day": "1 روز مانده",
+    "last_day": "کمتر از یک روز مانده",
+    "volume_left": "{gb} گیگ مانده",
+    "time_ended": "زمان تمام شده",
+    "volume_ended": "حجم تمام شده",
+    "separator": "، ",
+    "more": "\u200fو {count} یوزر دیگر"
   },
   "buttons": {
     "bt.menu_my_services": "🔑 سرویس های من",

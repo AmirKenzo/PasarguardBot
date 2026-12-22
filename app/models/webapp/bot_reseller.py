@@ -35,6 +35,8 @@ class BotResellerStateResponse(BotResellerOk):
     username_suffix: str = ""
     min_start_balance: int = 0
     start_short: int = 0
+    # Daily message about users who need to be renewed.
+    renew_alerts: bool = True
 
 
 class BotResellerUserItem(BaseModel):
@@ -91,6 +93,10 @@ class BotResellerExtendRequest(WebAppAuthRequest):
     id: int
     gb: float = Field(0, ge=0, le=1_000_000, allow_inf_nan=False)
     days: int = Field(0, ge=0, le=3650)
+
+
+class BotResellerRenewAlertsRequest(WebAppAuthRequest):
+    enabled: bool
 
 
 class BotResellerToggleRequest(WebAppAuthRequest):
