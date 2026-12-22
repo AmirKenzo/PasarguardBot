@@ -32,6 +32,9 @@ jobs:
   frontend:
     uses: ./.github/workflows/reusable-frontend-build.yml
 
+  docs:
+    uses: ./.github/workflows/reusable-docs-build.yml
+
   image:
     needs: [lint, tests, frontend]
     # Pull requests are only checked; images come from dev or a manual run.
