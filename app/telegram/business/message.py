@@ -9,6 +9,7 @@ from telethon.tl import types
 
 from app.db.crud.services import ServiceCRUD
 from app.db.crud.user import UserCRUD
+from app.db.crud.wallet_ledger import Reason
 from app.logger import get_logger
 from app.services.billing import payment_stats
 from app.telegram.business.bot import BusinessMessage
@@ -178,14 +179,18 @@ async def _handle_balance_change(bm, event, msg: str, *, positive: bool) -> None
 
         old_balance = int(user.amount or 0)
         delta = amount if positive else -amount
-        new_balance = await user_crud.Add_Money(user_id, delta)
+        new_balance = await user_crud.Add_Money(
+            user_id, delta, reason=Reason.ADMIN_ADJUST, actor_id=getattr(event, "sender_id", None)
+        )
 
         if new_balance is None:
             await bm.edit_message(USER_NOT_FOUND_ERROR.format(user_id=user_id))
             return
 
         if not positive and int(new_balance) < 0:
-            await user_crud.Add_Money(user_id, amount)
+            await user_crud.Add_Money(
+                user_id, amount, reason=Reason.ADMIN_ADJUST, note="reverted: balance would go below zero"
+            )
             await bm.edit_message(insufficient_balance_text(old_balance=old_balance, amount=amount))
             return
 

@@ -22,8 +22,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.base import AsyncSessionLocal as Session
+from app.db.crud.wallet_ledger import Reason, credit_and_record
 from app.db.models.referral import ReferralPayout, ReferralReward
-from app.db.models.user import User
 from app.logger import get_logger
 
 log = get_logger(__name__)
@@ -202,9 +202,18 @@ class ReferralPayoutCRUD:
                     await session.rollback()
                     return None, "درآمد شما همزمان در حال تغییر بود؛ دوباره تلاش کنید."
                 if method == PAYOUT_WALLET:
-                    await session.execute(
-                        update(User).where(User.id == user_id).values(amount=func.coalesce(User.amount, 0) + total)
+                    credited = await credit_and_record(
+                        session,
+                        user_id=user_id,
+                        delta=total,
+                        reason=Reason.REFERRAL,
+                        ref_type="referral_payout",
+                        ref_id=payout.id,
                     )
+                    if credited is None:
+                        # No wallet row: keep the earnings available instead of marking them paid.
+                        await session.rollback()
+                        return None, "حساب کاربری شما یافت نشد؛ با پشتیبانی تماس بگیرید."
                 await session.commit()
                 await session.refresh(payout)
                 return payout, ""

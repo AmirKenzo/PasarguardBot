@@ -19,6 +19,7 @@ from app.db.crud.auto_card import CRUDAutoCard
 from app.db.crud.settings import SettingsManager
 from app.db.crud.transactions import TransactionCRUD
 from app.db.crud.user import UserCRUD
+from app.db.crud.wallet_ledger import Reason
 from app.db.redis import get_redis
 from app.logger import LogType, get_logger
 from app.services.billing.payment_bonus import calculate_payment_bonus
@@ -173,7 +174,13 @@ async def _process_payment(payment_record: Any, amount: int) -> None:
     total_amount = payment_record.first_amount + bonus
 
     # Add money to user account (with bonus)
-    new_balance = await user_crud.Add_Money(user_id=payment_record.id, Money=total_amount)
+    new_balance = await user_crud.Add_Money(
+        user_id=payment_record.id,
+        Money=total_amount,
+        reason=Reason.TOPUP_CARD,
+        ref_type="sms_payment",
+        ref_id=getattr(payment_record, "code", None),
+    )
 
     # Create transaction record (store original amount, not with bonus)
     await transaction_crud.create(

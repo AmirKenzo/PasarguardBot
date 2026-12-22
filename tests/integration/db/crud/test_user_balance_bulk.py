@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.db.crud import user as user_crud
 from app.db.crud.user import UserCRUD
 from app.db.models.user import User
+from app.db.models.wallet_ledger import WalletLedgerEntry
 
 SEEDED = {1: 100, 2: 0, 3: None, 4: 50}
 
@@ -21,7 +22,7 @@ def db(monkeypatch: pytest.MonkeyPatch, tmp_path):
 
     async def setup():
         async with engine.begin() as conn:
-            await conn.run_sync(User.metadata.create_all, tables=[User.__table__])
+            await conn.run_sync(User.metadata.create_all, tables=[User.__table__, WalletLedgerEntry.__table__])
         maker = async_sessionmaker(engine, expire_on_commit=False)
         async with maker() as session:
             session.add_all([User(id=uid, amount=amount) for uid, amount in SEEDED.items()])

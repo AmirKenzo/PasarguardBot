@@ -19,6 +19,7 @@ from app.db.crud.plans import PlanManager
 from app.db.crud.services import ServiceCRUD
 from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD, debit_Money_if_sufficient, update_Money
+from app.db.crud.wallet_ledger import Reason
 from app.logger import LogType, get_logger
 from app.services.billing.direct_pay_flow import (
     build_insufficient_balance_message,
@@ -471,7 +472,9 @@ async def create_vpn_purchase_for_user(
         else:
             await Kenzo.send_message(user_id, msg, buttons=await bhome_buttons(user_id, lang))
         return False, "discount_unavailable"
-    new_amount = await debit_Money_if_sufficient(user_id=user_id, amount=int(amount))
+    new_amount = await debit_Money_if_sufficient(
+        user_id=user_id, amount=int(amount), reason=Reason.PURCHASE, ref_type="service", ref_id=username
+    )
     if new_amount is None:
         if discount_code:
             await DiscountCodeManager().release_discount_use(discount_code)
@@ -484,7 +487,9 @@ async def create_vpn_purchase_for_user(
     try:
         added_user = await PasarguardAPI(panel.base_url).add_user(user=new_user, token=panel.cookie)
     except Exception as e:
-        await update_Money(user_id=user_id, Money=int(amount))
+        await update_Money(
+            user_id=user_id, Money=int(amount), reason=Reason.REFUND, ref_type="service", ref_id=username
+        )
         if discount_code:
             await DiscountCodeManager().release_discount_use(discount_code)
         if isinstance(e, HTTPStatusError) and is_panel_username_conflict(e):

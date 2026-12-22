@@ -5,6 +5,7 @@ from sqlalchemy.future import select
 
 from app.db.base import AsyncSessionLocal as Session
 from app.db.crud.settings import SettingsManager
+from app.db.crud.wallet_ledger import Reason, add_entry
 from app.db.models.transaction import Transaction
 from app.db.models.user import User
 from app.services.billing.payment_bonus import calculate_payment_bonus
@@ -101,6 +102,15 @@ class TransactionCRUD:
                 return None
 
             user.amount = int(user.amount or 0) + total
+            add_entry(
+                session,
+                user_id=user.id,
+                delta=total,
+                balance_after=int(user.amount),
+                reason=Reason.TOPUP_CARD,
+                ref_type="transaction",
+                ref_id=locked_tx.id,
+            )
             locked_tx.status = "approved"
             locked_tx.completed_at = now
             locked_tx.auto_approve_at = None

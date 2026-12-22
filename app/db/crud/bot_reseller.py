@@ -11,6 +11,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.db.base import AsyncSessionLocal as Session
+from app.db.crud.wallet_ledger import Reason, add_entry
 from app.db.models.bot_reseller import (
     GRANT_APPROVED,
     GRANT_PENDING,
@@ -422,6 +423,15 @@ class BotResellerCRUD:
                 reseller.carry = round(exact - charge, 6)
                 balance = int(wallet.amount or 0) - charge
                 wallet.amount = balance
+                add_entry(
+                    session,
+                    user_id=wallet.id,
+                    delta=-charge,
+                    balance_after=balance,
+                    reason=Reason.RESELLER_BILLING,
+                    ref_type="bot_reseller",
+                    ref_id=reseller.id,
+                )
 
                 hour = _hour(now)
                 for service_id, used in bytes_by_service.items():

@@ -7,6 +7,7 @@ from telethon.tl.custom import Message
 
 from app import Kenzo
 from app.db.crud.user import update_Money
+from app.db.crud.wallet_ledger import Reason
 from app.db.crud.wallets import WalletCRUD
 from app.logger import get_logger
 from app.telegram.admin.wallets import keyboards, states, texts
@@ -190,7 +191,7 @@ async def balance_message_handler(event: Message):
             raise events.StopPropagation
 
         await set_step(user_id, "panel")
-        new_amount = await update_Money(user_id=username, Money=int(msg))
+        new_amount = await update_Money(user_id=username, Money=int(msg), reason=Reason.ADMIN_ADJUST, actor_id=user_id)
         amount = int(msg)
         await Kenzo.send_message(
             entity=user_id,
@@ -222,7 +223,7 @@ async def balance_message_handler(event: Message):
             logger.info("مقدار وارد شده صحیح نیست")
             raise events.StopPropagation
 
-        new_amount = await update_Money(user_id=username, Money=-int(msg))
+        new_amount = await update_Money(user_id=username, Money=-int(msg), reason=Reason.ADMIN_ADJUST, actor_id=user_id)
         amount = int(msg)
         await Kenzo.send_message(
             entity=user_id,

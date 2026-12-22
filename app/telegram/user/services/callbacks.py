@@ -21,6 +21,7 @@ from app.db.crud.plans import PlanManager
 from app.db.crud.services import ServiceCRUD
 from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD
+from app.db.crud.wallet_ledger import Reason
 from app.logger import LogType, get_logger
 from app.services.billing.direct_pay_flow import (
     build_insufficient_balance_message,
@@ -507,7 +508,9 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                     )
                     return await apply_panel_user_renewal(panel, require_panel_userid(serv_msg), get_User, plan)
 
-                charged = await charge_then_apply(event.sender_id, int(plan.price), _renew_on_panel)
+                charged = await charge_then_apply(
+                    event.sender_id, int(plan.price), _renew_on_panel, reason=Reason.RENEW, service=serv_msg.username
+                )
                 if charged is None:
                     await event.answer("‼️ موجودی کیف پول شما کافی نیست.", alert=True)
                     return
@@ -682,7 +685,9 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                         )
                         return await apply_panel_user_renewal(panel, require_panel_userid(serv_msg), get_User, plan)
 
-                    charged = await charge_then_apply(event.sender_id, int(new_price), _renew_on_panel)
+                    charged = await charge_then_apply(
+                        event.sender_id, int(new_price), _renew_on_panel, reason=Reason.RENEW, service=serv_msg.username
+                    )
                     if charged is None:
                         await DiscountCodeManager().release_discount_use(code_takhfif)
                         await event.answer("‼️ موجودی کیف پول شما کافی نیست.", alert=True)
@@ -1298,7 +1303,9 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                 )
                 return hajm
 
-            charged = await charge_then_apply(event.sender_id, price, _add_volume_on_panel)
+            charged = await charge_then_apply(
+                event.sender_id, price, _add_volume_on_panel, reason=Reason.EXTRA_VOLUME, service=serv_msg.username
+            )
             if charged is None:
                 await event.answer("‼️ موجودی کیف پول شما کافی نیست.", alert=True)
                 return
@@ -1418,7 +1425,9 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                 )
                 return expire
 
-            charged = await charge_then_apply(event.sender_id, price, _extend_on_panel)
+            charged = await charge_then_apply(
+                event.sender_id, price, _extend_on_panel, reason=Reason.EXTRA_TIME, service=serv_msg.username
+            )
             if charged is None:
                 await event.answer("‼️ موجودی کیف پول شما کافی نیست.", alert=True)
                 return

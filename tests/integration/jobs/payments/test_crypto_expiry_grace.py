@@ -27,6 +27,7 @@ from sqlalchemy.pool import NullPool
 from app.db.crud import cryptopayments
 from app.db.models.cryptopayments import CryptoPayments
 from app.db.models.user import User
+from app.db.models.wallet_ledger import WalletLedgerEntry
 from app.jobs.payments import crypto_common, pol, ton, trx, usdt, usdt_networks
 
 USER = 3003
@@ -160,7 +161,10 @@ def env(request, monkeypatch: pytest.MonkeyPatch, tmp_path) -> SimpleNamespace:
 
     async def setup():
         async with engine.begin() as conn:
-            await conn.run_sync(CryptoPayments.metadata.create_all, tables=[CryptoPayments.__table__, User.__table__])
+            await conn.run_sync(
+                CryptoPayments.metadata.create_all,
+                tables=[CryptoPayments.__table__, User.__table__, WalletLedgerEntry.__table__],
+            )
         maker = async_sessionmaker(engine, expire_on_commit=False)
         async with maker() as session:
             session.add(User(id=USER, amount=0))

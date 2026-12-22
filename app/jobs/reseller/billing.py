@@ -20,6 +20,7 @@ from app.db.crud.reseller_events import ResellerEventCRUD
 from app.db.crud.reseller_plans import ResellerPlanManager
 from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD, debit_Money_if_sufficient
+from app.db.crud.wallet_ledger import Reason
 from app.logger import LogTag, get_logger
 from app.services.billing.reseller_pricing import resolve_live_unit_price
 from app.services.panels.admins import (
@@ -205,7 +206,13 @@ async def _process_hourly_account(
         )
         return
 
-    new_balance = await debit_Money_if_sufficient(user_id=account.telegram_id, amount=charge)
+    new_balance = await debit_Money_if_sufficient(
+        user_id=account.telegram_id,
+        amount=charge,
+        reason=Reason.RESELLER_BILLING,
+        ref_type="reseller_account",
+        ref_id=getattr(account, "id", None),
+    )
     if new_balance is None:
         user = await UserCRUD().read_user(account.telegram_id)
         balance = user.amount if user else 0

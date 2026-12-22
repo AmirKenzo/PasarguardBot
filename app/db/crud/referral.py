@@ -1,12 +1,12 @@
 import time
 
-from sqlalchemy import case, func, update
+from sqlalchemy import case, func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.future import select
 
 from app.db.base import AsyncSessionLocal as Session
+from app.db.crud.wallet_ledger import Reason, credit_and_record
 from app.db.models.referral import ReferralReward, ReferralSettings
-from app.db.models.user import User
 from app.logger import get_logger
 
 log = get_logger(__name__)
@@ -320,16 +320,22 @@ class ReferralManager:
                 )
                 await session.flush()
                 if reward_amount and not to_earnings:
-                    await session.execute(
-                        update(User)
-                        .where(User.id == referrer_id)
-                        .values(amount=func.coalesce(User.amount, 0) + reward_amount)
+                    await credit_and_record(
+                        session,
+                        user_id=referrer_id,
+                        delta=reward_amount,
+                        reason=Reason.REFERRAL,
+                        ref_type="referred_user",
+                        ref_id=referred_id,
                     )
                 if bonus_amount:
-                    await session.execute(
-                        update(User)
-                        .where(User.id == referred_id)
-                        .values(amount=func.coalesce(User.amount, 0) + bonus_amount)
+                    await credit_and_record(
+                        session,
+                        user_id=referred_id,
+                        delta=bonus_amount,
+                        reason=Reason.REFERRAL,
+                        ref_type="referrer",
+                        ref_id=referrer_id,
                     )
                 await session.commit()
                 return True, "Referral reward processed successfully"

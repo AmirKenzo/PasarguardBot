@@ -17,6 +17,7 @@ from app.db.crud.reseller_accounts import ResellerAccountCRUD
 from app.db.crud.reseller_plans import ResellerPlanManager
 from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD, debit_Money_if_sufficient, update_Money
+from app.db.crud.wallet_ledger import Reason
 from app.logger import get_logger
 from app.services.billing.reseller_pricing import (
     calculate_purchase_price,
@@ -221,7 +222,9 @@ async def purchase_reseller_account(
     if discount_code and not await DiscountCodeManager().claim_discount_use(discount_code, user_id):
         return PurchaseOutcome(False, ERR_DISCOUNT_UNAVAILABLE, "ظرفیت استفاده از این کد تخفیف تمام شده است.")
 
-    new_balance = await debit_Money_if_sufficient(user_id=user_id, amount=int(amount))
+    new_balance = await debit_Money_if_sufficient(
+        user_id=user_id, amount=int(amount), reason=Reason.RESELLER_PURCHASE, ref_type="reseller_admin", ref_id=username
+    )
     if new_balance is None:
         if discount_code:
             await DiscountCodeManager().release_discount_use(discount_code)
@@ -231,7 +234,9 @@ async def purchase_reseller_account(
     try:
         created = await create_reseller_admin(panel, admin_payload)
     except Exception as e:
-        await update_Money(user_id=user_id, Money=int(amount))
+        await update_Money(
+            user_id=user_id, Money=int(amount), reason=Reason.REFUND, ref_type="reseller_admin", ref_id=username
+        )
         if discount_code:
             await DiscountCodeManager().release_discount_use(discount_code)
         if not isinstance(e, HTTPStatusError):
@@ -265,7 +270,9 @@ async def purchase_reseller_account(
             await remove_reseller_admin(panel, created.id)
         except Exception as exc:
             log.error("rollback remove admin failed username=%s: %s", username, exc)
-        await update_Money(user_id=user_id, Money=int(amount))
+        await update_Money(
+            user_id=user_id, Money=int(amount), reason=Reason.REFUND, ref_type="reseller_admin", ref_id=username
+        )
         if discount_code:
             await DiscountCodeManager().release_discount_use(discount_code)
         return PurchaseOutcome(

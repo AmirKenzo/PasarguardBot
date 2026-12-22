@@ -44,10 +44,10 @@ def env(monkeypatch):
         async def get_account(self, code):
             return True, SimpleNamespace(code=code)
 
-    async def debit(user_id, amount):
+    async def debit(user_id, amount, **_ledger):
         return env_state["debit_result"]
 
-    async def refund(user_id, Money):
+    async def refund(user_id, Money, **_ledger):
         calls["refund"].append(Money)
 
     async def username_exists(panel, username):

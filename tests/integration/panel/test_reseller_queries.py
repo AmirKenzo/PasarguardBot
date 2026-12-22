@@ -10,6 +10,7 @@ from app.db.models.reseller_accounts import ResellerAccount
 from app.db.models.reseller_billing_snapshots import ResellerBillingSnapshot
 from app.db.models.reseller_events import ResellerEvent
 from app.db.models.user import User
+from app.db.models.wallet_ledger import WalletLedgerEntry
 from app.panel import queries
 
 HOUR = 3600
@@ -18,7 +19,9 @@ HOUR = 3600
 @pytest.fixture
 async def db(monkeypatch: pytest.MonkeyPatch, tmp_path):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'panel.db'}")
-    tables = [table.__table__ for table in (ResellerAccount, ResellerBillingSnapshot, ResellerEvent, User)]
+    tables = [
+        table.__table__ for table in (ResellerAccount, ResellerBillingSnapshot, ResellerEvent, User, WalletLedgerEntry)
+    ]
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all, tables=tables)
     maker = async_sessionmaker(engine, expire_on_commit=False)

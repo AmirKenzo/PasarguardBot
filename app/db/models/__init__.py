@@ -31,6 +31,7 @@ from . import (
     transaction,
     user,
     wallet,
+    wallet_ledger,
     webapp_theme,
 )
 
@@ -67,5 +68,6 @@ __all__ = [
     "transaction",
     "user",
     "wallet",
+    "wallet_ledger",
     "webapp_theme",
 ]

@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.future import select
 
 from app.db.base import AsyncSessionLocal as Session
+from app.db.crud.wallet_ledger import Reason, add_entry
 from app.db.models.reseller_accounts import ResellerAccount
 from app.db.models.reseller_billing_snapshots import ResellerBillingSnapshot
 from app.db.models.user import User
@@ -175,6 +176,15 @@ class ResellerBillingSnapshotCRUD:
                     return UsageChargeResult(USAGE_INSUFFICIENT, balance)
 
                 user.amount = balance - int(charge)
+                add_entry(
+                    session,
+                    user_id=user.id,
+                    delta=-int(charge),
+                    balance_after=int(user.amount),
+                    reason=Reason.RESELLER_BILLING,
+                    ref_type="reseller_account",
+                    ref_id=getattr(account, "id", None),
+                )
                 state = _load_state(account.billing_state)
                 state["total_billed"] = int(state.get("total_billed") or 0) + int(charge)
                 state["last_used_traffic"] = int(used_traffic)

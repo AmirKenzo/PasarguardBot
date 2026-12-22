@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.future import select
 
 from app.db.base import AsyncSessionLocal as Session
+from app.db.crud.wallet_ledger import Reason, add_entry
 from app.db.models.ir_gateway_payment import IrGatewayPayment
 from app.db.models.user import User
 from app.logger import get_logger
@@ -149,6 +150,15 @@ class IrGatewayPaymentCRUD:
                     return None
                 now = int(time.time())
                 user.amount = int(user.amount or 0) + int(total_amount)
+                add_entry(
+                    session,
+                    user_id=user.id,
+                    delta=int(total_amount),
+                    balance_after=int(user.amount),
+                    reason=Reason.TOPUP_GATEWAY,
+                    ref_type=str(payment.gateway or "gateway"),
+                    ref_id=payment.id,
+                )
                 payment.status = "completed"
                 payment.credited_amount = int(total_amount)
                 payment.ref_id = ref_id

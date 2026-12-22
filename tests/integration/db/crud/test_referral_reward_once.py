@@ -13,6 +13,7 @@ from sqlalchemy.ext.compiler import compiles
 from app.db.crud import referral
 from app.db.models.referral import ReferralReward
 from app.db.models.user import User
+from app.db.models.wallet_ledger import WalletLedgerEntry
 
 REFERRER = 1
 REFERRED = 2
@@ -33,7 +34,9 @@ def manager(monkeypatch: pytest.MonkeyPatch, tmp_path) -> referral.ReferralManag
 
     async def setup():
         async with engine.begin() as conn:
-            await conn.run_sync(User.metadata.create_all, tables=[User.__table__, ReferralReward.__table__])
+            await conn.run_sync(
+                User.metadata.create_all, tables=[User.__table__, ReferralReward.__table__, WalletLedgerEntry.__table__]
+            )
         maker = async_sessionmaker(engine, expire_on_commit=False)
         async with maker() as session:
             session.add_all([User(id=REFERRER, amount=0), User(id=REFERRED, amount=0)])

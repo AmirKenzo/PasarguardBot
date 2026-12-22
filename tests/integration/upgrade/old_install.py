@@ -25,6 +25,7 @@ from app.db.models.reseller_billing_snapshots import ResellerBillingSnapshot
 from app.db.models.reseller_events import ResellerEvent
 from app.db.models.reseller_plans import ResellerPlan
 from app.db.models.user import User
+from app.db.models.wallet_ledger import WalletLedgerEntry
 
 GB = 1024**3
 DAY = 86_400
@@ -397,6 +398,7 @@ def build_migrated_db(tmp_path) -> Path:
     upgrade_all(engine)
     with engine.begin() as conn:
         ResellerEvent.__table__.create(conn)
+        WalletLedgerEntry.__table__.create(conn)
     engine.dispose()
     return path
 
