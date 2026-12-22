@@ -18,6 +18,7 @@ from app.logger import get_logger
 from app.models.webapp.bot_reseller import (
     BotResellerCreateRequest,
     BotResellerEditRequest,
+    BotResellerExtendRequest,
     BotResellerOfferItem,
     BotResellerOffersResponse,
     BotResellerOk,
@@ -283,6 +284,21 @@ async def bot_reseller_edit(request: BotResellerEditRequest) -> BotResellerOk:
             return BotResellerOk()
 
         return await _locked(user_id, edit)
+
+    return await _run(BotResellerOk, call)
+
+
+@router.post("/webapp/bot-reseller/user/extend", response_model=BotResellerOk)
+async def bot_reseller_extend(request: BotResellerExtendRequest) -> BotResellerOk:
+    async def call() -> BotResellerOk:
+        user_id = await _user(request)
+
+        async def extend() -> BotResellerOk:
+            ctx = await core.load_context(user_id)
+            await core.extend_user(ctx, request.id, gb=request.gb, days=request.days)
+            return BotResellerOk()
+
+        return await _locked(user_id, extend)
 
     return await _run(BotResellerOk, call)
 

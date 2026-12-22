@@ -86,6 +86,14 @@ export interface BotResellerEditRequest extends WebAppAuthRequest {
   note?: string | null;
 }
 
+export interface BotResellerExtendRequest extends WebAppAuthRequest {
+  id: number;
+  /** GB to add; the expiry is kept. */
+  gb: number;
+  /** Days to add after the current end (from now if it has ended); data cap and usage are kept. */
+  days: number;
+}
+
 export interface BotResellerToggleRequest extends WebAppAuthRequest {
   id: number;
   enabled: boolean;

@@ -449,13 +449,63 @@ async def edit_user(ctx: ResellerContext, user_row_id: int, *, gb: float, days: 
     await BotResellerCRUD().update_user(user.id, note=(note or "").strip()[:200] or None)
 
 
+async def extend_user(ctx: ResellerContext, user_row_id: int, *, gb: float, days: int) -> None:
+    """Add allowance and/or time without changing the other, preserving manual pauses."""
+    _check_can_change(ctx)
+    user, panel, current = await user_live(ctx, user_row_id)
+    terms = ctx.terms(user.service_id)
+    if terms is None or current is None or current.username != user.username:
+        raise Refused(NOT_FOUND)
+    if (await BotResellerCRUD().balances([ctx.reseller.telegram_id])).get(ctx.reseller.telegram_id, 0) <= 0:
+        raise Refused("موجودی کیف پول کافی نیست.")
+    if not gb and not days:
+        raise Refused("حجم یا مدت اضافه را وارد کنید.")
+    if gb < 0 or days < 0:
+        raise Refused("حجم و زمان نمی‌توانند منفی باشند.")
+    change = {}
+    if gb:
+        limit = int(current.data_limit or 0)
+        if not limit:
+            raise Refused("حجم این کانفیگ نامحدود است.")
+        additional = gigabytes_to_bytes(gb)
+        if additional <= 0:
+            raise Refused("حجم یا مدت اضافه را وارد کنید.")
+        total = limit + additional
+        if terms.max_user_gb and total > gigabytes_to_bytes(terms.max_user_gb):
+            raise Refused(f"حداکثر حجم هر یوزر {terms.max_user_gb:g} گیگ است.")
+        change["data_limit"] = total
+    if days:
+        now = int(time.time())
+        expire = panel_api.expire_timestamp(current.expire)
+        if expire is None:
+            raise Refused("زمان این کانفیگ نامحدود است.")
+        end = max(now, expire) + days * 86400
+        if terms.max_user_days and end - now > terms.max_user_days * 86400:
+            raise Refused(f"حداکثر زمان هر یوزر {terms.max_user_days} روز است.")
+        change["expire"] = end
+    # PasarGuard can re-evaluate status on limit changes. Explicitly preserve manual/admin stops.
+    if user.disabled_by or str(current.status) == "disabled":
+        change["status"] = UserStatus.DISABLED
+    await panel_api.modify_user(panel, user.panel_user_id, UserModify(**change))
+
+
 async def set_user_enabled(ctx: ResellerContext, user_row_id: int, *, enabled: bool) -> None:
     user = await _owned_user(ctx, user_row_id)
     if enabled:
         _check_can_change(ctx)
         if user.disabled_by == DISABLED_BY_ADMIN:
             raise Refused("این یوزر توسط ادمین غیرفعال شده است.")
+        if (await BotResellerCRUD().balances([ctx.reseller.telegram_id])).get(ctx.reseller.telegram_id, 0) <= 0:
+            raise Refused("موجودی کیف پول کافی نیست.")
     panel = await _panel(user.panel_code)
+    current = await panel_api.get_user(panel, user.panel_user_id)
+    if current is None or current.username != user.username:
+        raise Refused(NOT_FOUND)
+    if enabled:
+        expire = panel_api.expire_timestamp(current.expire)
+        limit = int(current.data_limit or 0)
+        if (expire is not None and expire <= time.time()) or (limit and current.used_traffic >= limit):
+            raise Refused("حجم یا مدت کانفیگ تمام شده است؛ ابتدا آن را تمدید کنید.")
     await panel_api.modify_user(
         panel, user.panel_user_id, UserModify(status=UserStatus.ACTIVE if enabled else UserStatus.DISABLED)
     )

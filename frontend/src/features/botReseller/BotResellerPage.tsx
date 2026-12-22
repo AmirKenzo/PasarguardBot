@@ -1268,7 +1268,7 @@ const RENEW_GB = [5, 10, 20, 50, 100];
 function RenewPanel({ user, service, now, onDone }: { user: BotResellerUserItem; service?: BotResellerServiceItem; now: number; onDone: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const edit = useBotResellerMutation(botResellerApi.editUser);
+  const extend = useBotResellerMutation(botResellerApi.extendUser);
   const reset = useBotResellerMutation(botResellerApi.resetUsage);
 
   const maxDays = service?.max_user_days || 0;
@@ -1290,7 +1290,8 @@ function RenewPanel({ user, service, now, onDone }: { user: BotResellerUserItem;
   const save = async () => {
     try {
       if (resetUsage) await reset.mutateAsync({ id: user.id });
-      if (addDays || addGb) await edit.mutateAsync({ id: user.id, gb: newGb, days: newDays, note: user.note });
+      // Adds only what was picked: extra GB keeps the expiry, extra days go after the current end.
+      if (addDays || addGb) await extend.mutateAsync({ id: user.id, gb: addGb, days: addDays });
       toast.show(t("botReseller.renewed"), "success");
       onDone();
     } catch (err) {
@@ -1398,7 +1399,7 @@ function RenewPanel({ user, service, now, onDone }: { user: BotResellerUserItem;
         </div>
       </div>
 
-      <Button fullWidth disabled={nothing} loading={edit.isPending || reset.isPending} onClick={() => void save()}>
+      <Button fullWidth disabled={nothing} loading={extend.isPending || reset.isPending} onClick={() => void save()}>
         <CalendarPlus size={16} />
         {t("botReseller.applyRenew")}
       </Button>
