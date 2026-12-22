@@ -21,6 +21,7 @@ from app.jobs.payments.transactions import (
 from app.jobs.prices import get_prices_and_update
 from app.jobs.reseller.billing import run_reseller_billing
 from app.jobs.reseller.bot_billing import run_bot_reseller_billing
+from app.jobs.reseller.bot_renewal_alert import run_bot_reseller_renewal_alert
 from app.jobs.reseller.expiry_reminder import run_reseller_expiry_reminder
 from app.jobs.reseller.low_balance_warning import run_reseller_low_balance_warning
 from app.jobs.scheduler import scheduler
@@ -59,6 +60,7 @@ def register_all_jobs() -> None:
         (expire_auto_card_invoices, "interval", {"minutes": 1}, "expire_auto_card_invoices"),
         (run_reseller_billing, "interval", {"seconds": 60}, "reseller_billing"),
         (run_bot_reseller_billing, "interval", {"seconds": 60}, "bot_reseller_billing"),
+        (run_bot_reseller_renewal_alert, "interval", {"minutes": 10}, "bot_reseller_renewal_alert"),
         (run_reseller_low_balance_warning, "interval", {"minutes": 5}, "reseller_low_balance_warning"),
         (run_reseller_expiry_reminder, "interval", {"minutes": 10}, "reseller_expiry_reminder"),
         (memory_housekeeping, "interval", {"minutes": 5}, "memory_housekeeping"),

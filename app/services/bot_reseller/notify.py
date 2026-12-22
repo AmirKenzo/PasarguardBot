@@ -41,15 +41,18 @@ async def open_panel_button():
     return styled_webview_button(label, miniapp_deeplink(WEBAPP_PATH), style)
 
 
-async def notify_reseller(telegram_id: int, key: str, *, with_panel_button: bool = False, **values: object) -> None:
+async def notify_reseller(telegram_id: int, key: str, *, with_panel_button: bool = False, **values: object) -> bool:
+    """Whether Telegram accepted the message."""
     try:
         with use_language(await get_user_language(int(telegram_id))):
             text = await bot_text(key, **values)
             button = await open_panel_button() if with_panel_button else None
         buttons = [[button]] if button is not None else None
         await Kenzo.send_message(int(telegram_id), text, buttons=buttons, parse_mode="markdown")
+        return True
     except Exception as exc:
         log.warning("bot reseller notify failed user=%s key=%s: %s", telegram_id, key, exc)
+        return False
 
 
 async def log_event(title: str, lines: list[str]) -> None:

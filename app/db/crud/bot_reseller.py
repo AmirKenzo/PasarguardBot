@@ -367,6 +367,20 @@ class BotResellerCRUD:
                 log.error("bot reseller user update failed id=%s: %s", user_row_id, e)
                 return False
 
+    async def set_renew_alerted(self, marks: dict[int, str | None]) -> None:
+        """Row id -> what the reseller was alerted about; None starts the user over."""
+        if not marks:
+            return
+        ids_by_mark: dict[str | None, list[int]] = {}
+        for user_row_id, mark in marks.items():
+            ids_by_mark.setdefault(mark, []).append(int(user_row_id))
+        async with Session() as session:
+            for mark, ids in ids_by_mark.items():
+                await session.execute(
+                    update(BotResellerUser).where(BotResellerUser.id.in_(ids)).values(renew_alerted=mark)
+                )
+            await session.commit()
+
     async def set_disabled_by(self, user_row_ids: Iterable[int], value: str | None) -> None:
         ids = [int(i) for i in user_row_ids]
         if not ids:

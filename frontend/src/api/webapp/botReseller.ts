@@ -4,6 +4,7 @@ import type {
   BotResellerExtendRequest,
   BotResellerOffersResponse,
   BotResellerOk,
+  BotResellerRenewAlertsRequest,
   BotResellerRequestRequest,
   BotResellerStateResponse,
   BotResellerToggleRequest,
@@ -54,6 +55,10 @@ export function resetUsage(body: BotResellerUserRequest) {
 
 export function deleteUser(body: BotResellerUserRequest) {
   return apiPost<BotResellerOk>("/bot-reseller/user/delete", body);
+}
+
+export function setRenewAlerts(body: BotResellerRenewAlertsRequest) {
+  return apiPost<BotResellerOk>("/bot-reseller/renew-alerts", body);
 }
 
 export function getUsage(body: WebAppAuthRequest) {

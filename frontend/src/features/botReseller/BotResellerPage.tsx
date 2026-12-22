@@ -23,6 +23,7 @@ import {
   Check,
   Layers,
   Ban,
+  BellRing,
   Bot,
   CircleCheck,
   Hourglass,
@@ -41,7 +42,7 @@ import type { LucideIcon } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/layout/PageHeader";
-import { Badge, Button, Card, CopyField, Pagination, ProgressRing, Sheet, SkeletonCard, Tabs } from "../../components/ui";
+import { Badge, Button, Card, CopyField, Pagination, ProgressRing, Sheet, SkeletonCard, Switch, Tabs } from "../../components/ui";
 import { EmptyState, ErrorState } from "../../components/ui/EmptyState";
 import { useToast } from "../../components/ui/Toast";
 import { botResellerApi } from "../../api/webapp";
@@ -191,6 +192,7 @@ export default function BotResellerPage() {
       />
 
       {tab === "users" && <UsersTab onOpen={setOpenUser} onCreate={() => setCreating(true)} blocked={blocked} />}
+      {tab === "users" && <RenewAlertsRow enabled={data.renew_alerts} />}
       {tab === "usage" && <UsageTab data={data} />}
 
       <CreateUserSheet open={creating} onClose={() => setCreating(false)} services={data.services} prefix={data.username_prefix} suffix={data.username_suffix} />
@@ -228,6 +230,29 @@ function StatusBanner({ data }: { data: BotResellerStateResponse }) {
     );
   }
   return null;
+}
+
+function RenewAlertsRow({ enabled }: { enabled: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const save = useBotResellerMutation(botResellerApi.setRenewAlerts);
+  const change = (next: boolean) =>
+    save.mutate({ enabled: next }, { onSuccess: () => toast.show(t("botReseller.saved"), "success"), onError: (e) => toast.show(e.message, "error") });
+
+  return (
+    <Card className="flex items-center gap-3 p-4">
+      <BellRing size={18} className="shrink-0 text-primary" />
+      <div className="min-w-0 flex-1">
+        <p id="renew-alerts" className="text-sm font-semibold">
+          {t("botReseller.renewAlerts")}
+        </p>
+        <p id="renew-alerts-hint" className="mt-0.5 text-xs text-muted">
+          {t("botReseller.renewAlertsHint")}
+        </p>
+      </div>
+      <Switch checked={save.isPending ? save.variables.enabled : enabled} onChange={change} disabled={save.isPending} labelledBy="renew-alerts" describedBy="renew-alerts-hint" />
+    </Card>
+  );
 }
 
 function LiveDot() {

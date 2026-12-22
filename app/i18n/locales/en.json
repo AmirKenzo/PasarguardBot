@@ -75,8 +75,21 @@
     "bot_reseller_min_restart": "💰 To switch your users back on, your wallet needs at least `{amount}`.",
     "bot_reseller_suspended": "⛔️ Your bot reseller account was suspended by the admin and {count} users were switched off.",
     "bot_reseller_low_balance": "⚠️ **Reseller balance is low**\n\n💳 Balance: `{balance}`\nAt the current usage it runs out in about {hours} hours and all your users will be switched off.",
+    "bot_reseller_renewals_due": "🔔 **Users to renew: {count}**\n\n{list}\n\nRenew them in the reseller panel so they stay connected.",
     "reseller_expiry_reminder": "⏳ **Reseller account `{username}` expires in {days} days.**\n\n⏰ Expiry: {date}\nAt expiry the panel admin is switched off, and if it isn't renewed within {grace} days the admin and all its users are deleted.\n\nRenew before it expires so your users stay connected.",
     "bot_reseller_home": "**🤖 Bot reseller** {status}\n\n💳 Wallet balance: `{balance}`\n📦 Services: {services}\n👥 Users: {users}\n📊 Last 24h: {today}"
+  },
+  "bot_reseller_renewals": {
+    "low": "⏳ `{name}`: {left}",
+    "ended": "⛔️ `{name}`: {left}",
+    "days_left": "{days} days left",
+    "one_day": "1 day left",
+    "last_day": "less than a day left",
+    "volume_left": "{gb} GB left",
+    "time_ended": "time is up",
+    "volume_ended": "volume used up",
+    "separator": ", ",
+    "more": "and {count} more"
   },
   "buttons": {
     "bt.menu_my_services": "🔑 My services",
