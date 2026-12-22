@@ -1685,6 +1685,48 @@
       "allPanels": "All panels"
     },
     "userDetail": {
+      "walletHistory": {
+        "title": "Wallet history",
+        "description": "Every balance change, with its reason and the balance before and after",
+        "empty": "No balance changes recorded yet",
+        "emptyFilter": "Nothing matches this filter",
+        "balanceChange": "Balance from {{before}} to {{after}}",
+        "kinds": {
+          "all": "All",
+          "in": "Money in",
+          "out": "Money out",
+          "admin": "By admin"
+        },
+        "refs": {
+          "service": "Service {{id}}",
+          "reseller": "Reseller {{id}}",
+          "user": "User {{id}}",
+          "payment": "Payment {{id}}",
+          "admin": "Admin {{id}}"
+        },
+        "reasons": {
+          "topup_card": "Card top-up",
+          "topup_crypto": "Crypto top-up",
+          "topup_gateway": "Gateway top-up",
+          "topup_tonpays": "TonPays top-up",
+          "topup_stars": "Stars top-up",
+          "purchase": "Service purchase",
+          "renew": "Service renewal",
+          "extra_volume": "Extra data",
+          "extra_time": "Extra time",
+          "reseller_purchase": "Reseller purchase",
+          "reseller_addon": "Reseller add-on",
+          "reseller_billing": "Reseller billing",
+          "reseller_renew": "Reseller renewal",
+          "refund": "Refund",
+          "referral": "Referral reward",
+          "gift_code": "Gift code",
+          "game_prize": "Game prize",
+          "admin_adjust": "Changed by admin",
+          "admin_bulk": "Bulk credit by admin",
+          "unspecified": "Unspecified"
+        }
+      },
       "numericId": "Numeric ID",
       "noServices": "This user has no services",
       "notifyUser": "Notify the user",

@@ -9,6 +9,7 @@ import type { UserState } from "../../types/panel";
 import { usePanelAction, usePanelQuery } from "../../queries/usePanelApi";
 import { ConfirmButton, FormModal, SectionCard, StatTile, Toggle } from "./components";
 import { UserTransferDialog } from "./UserTransferDialog";
+import { WalletHistorySection } from "./WalletHistorySection";
 import { useTranslation } from "react-i18next";
 
 const TX_TONE: Record<string, "success" | "warning" | "danger" | "muted"> = {
@@ -169,6 +170,8 @@ export default function AdminUserDetailPage() {
           <p className="py-6 text-center text-sm text-muted">{t("panel.userDetail.noServices")}</p>
         )}
       </SectionCard>
+
+      <WalletHistorySection key={user.id} userId={user.id} />
 
       <SectionCard title={t("panel.userDetail.recentTransactions")}>
         {transactions.length ? (

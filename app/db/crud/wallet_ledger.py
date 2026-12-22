@@ -7,7 +7,7 @@ so the entry and the new balance are saved together or not at all.
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,6 +40,10 @@ class Reason:
     ADMIN_ADJUST = "admin_adjust"
     ADMIN_BULK = "admin_bulk"
     UNSPECIFIED = "unspecified"
+
+
+LedgerKind = Literal["all", "in", "out", "admin"]
+ADMIN_REASONS = (Reason.ADMIN_ADJUST, Reason.ADMIN_BULK)
 
 
 def add_entry(
@@ -111,19 +115,27 @@ async def credit_and_record(
     return int(balance or 0)
 
 
-async def list_for_user(user_id: int, *, page: int = 1, limit: int = 20) -> tuple[list[WalletLedgerEntry], int]:
-    """One page of a user's ledger, newest first, and the total count."""
+async def list_for_user(
+    user_id: int, *, page: int = 1, limit: int = 20, kind: LedgerKind = "all"
+) -> tuple[list[WalletLedgerEntry], int]:
+    """One page of a user's ledger, newest first, and the total count; ``kind`` narrows both."""
     offset = (max(1, page) - 1) * limit
+    where = [WalletLedgerEntry.user_id == int(user_id)]
+    if kind == "in":
+        where.append(WalletLedgerEntry.delta > 0)
+    elif kind == "out":
+        where.append(WalletLedgerEntry.delta < 0)
+    elif kind == "admin":
+        where.append(WalletLedgerEntry.reason.in_(ADMIN_REASONS))
     async with Session() as session:
-        where = WalletLedgerEntry.user_id == int(user_id)
         total = int(
-            (await session.execute(select(func.count()).select_from(WalletLedgerEntry).where(where))).scalar() or 0
+            (await session.execute(select(func.count()).select_from(WalletLedgerEntry).where(*where))).scalar() or 0
         )
         rows = (
             (
                 await session.execute(
                     select(WalletLedgerEntry)
-                    .where(where)
+                    .where(*where)
                     .order_by(WalletLedgerEntry.id.desc())
                     .limit(limit)
                     .offset(offset)

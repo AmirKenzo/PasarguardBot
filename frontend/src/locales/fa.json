@@ -1668,6 +1668,48 @@
       "allPanels": "همه‌ی پنل‌ها"
     },
     "userDetail": {
+      "walletHistory": {
+        "title": "تاریخچه کیف پول",
+        "description": "هر تغییر موجودی، با دلیل و موجودی قبل و بعد",
+        "empty": "هنوز تغییری ثبت نشده",
+        "emptyFilter": "موردی با این فیلتر نیست",
+        "balanceChange": "موجودی از {{before}} به {{after}}",
+        "kinds": {
+          "all": "همه",
+          "in": "واریز",
+          "out": "برداشت",
+          "admin": "تغییر ادمین"
+        },
+        "refs": {
+          "service": "سرویس {{id}}",
+          "reseller": "نماینده {{id}}",
+          "user": "کاربر {{id}}",
+          "payment": "پرداخت {{id}}",
+          "admin": "ادمین {{id}}"
+        },
+        "reasons": {
+          "topup_card": "شارژ کارت به کارت",
+          "topup_crypto": "شارژ با ارز دیجیتال",
+          "topup_gateway": "شارژ از درگاه",
+          "topup_tonpays": "شارژ با TonPays",
+          "topup_stars": "شارژ با استارز",
+          "purchase": "خرید سرویس",
+          "renew": "تمدید سرویس",
+          "extra_volume": "حجم اضافه",
+          "extra_time": "زمان اضافه",
+          "reseller_purchase": "خرید نمایندگی",
+          "reseller_addon": "افزودنی نمایندگی",
+          "reseller_billing": "صورتحساب نمایندگی",
+          "reseller_renew": "تمدید نمایندگی",
+          "refund": "برگشت پول",
+          "referral": "پاداش دعوت",
+          "gift_code": "کد هدیه",
+          "game_prize": "جایزه بازی",
+          "admin_adjust": "تغییر توسط ادمین",
+          "admin_bulk": "شارژ گروهی توسط ادمین",
+          "unspecified": "نامشخص"
+        }
+      },
       "numericId": "آیدی عددی",
       "noServices": "این کاربر سرویسی ندارد",
       "notifyUser": "به کاربر اطلاع بده",

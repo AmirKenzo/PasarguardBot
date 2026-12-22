@@ -20,6 +20,8 @@ import type {
   PanelUsersRequest,
   PanelUsersResponse,
   PanelUsersStatsResponse,
+  PanelUserWalletHistoryRequest,
+  PanelUserWalletHistoryResponse,
 } from "../../types/panel";
 import { panelPost } from "./client";
 
@@ -33,6 +35,10 @@ export function usersStats(body: PanelAuthRequest) {
 
 export function getUser(body: PanelUserDetailRequest) {
   return panelPost<PanelUserDetailResponse>("/users/detail", body);
+}
+
+export function walletHistory(body: PanelUserWalletHistoryRequest) {
+  return panelPost<PanelUserWalletHistoryResponse>("/users/wallet-history", body);
 }
 
 export function adjustBalance(body: PanelUserBalanceRequest) {

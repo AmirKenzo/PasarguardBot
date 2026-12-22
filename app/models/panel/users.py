@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from app.models.panel.common import ActionResponse, PagedRequest, PageMeta, PanelRequest, PanelResponse
 
 UserState = Literal["active", "banned", "blocked_bot", "deleted"]
+WalletHistoryKind = Literal["all", "in", "out", "admin"]
 
 
 class PanelUserRow(BaseModel):
@@ -68,6 +69,28 @@ class PanelUserDetailResponse(PanelResponse):
     services: list[PanelUserServiceRow] = Field(default_factory=list)
     transactions: list[PanelUserTransactionRow] = Field(default_factory=list)
     referrals: int = 0
+
+
+class PanelUserWalletHistoryRequest(PagedRequest):
+    user_id: int
+    kind: WalletHistoryKind = "all"
+
+
+class PanelUserWalletEntryRow(BaseModel):
+    id: int
+    delta: int = Field(description="Signed toman: positive added to the wallet, negative taken from it")
+    balance_before: int | None = None
+    balance_after: int | None = None
+    reason: str
+    ref_type: str | None = None
+    ref_id: str | None = None
+    actor_id: int | None = None
+    created_at: int
+
+
+class PanelUserWalletHistoryResponse(PanelResponse):
+    entries: list[PanelUserWalletEntryRow] = Field(default_factory=list)
+    meta: PageMeta = Field(default_factory=PageMeta)
 
 
 class PanelUserBalanceRequest(PanelRequest):

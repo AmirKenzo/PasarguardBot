@@ -70,6 +70,31 @@ export interface PanelUserDetailResponse extends PanelEnvelope {
   referrals: number;
 }
 
+export type WalletHistoryKind = "all" | "in" | "out" | "admin";
+
+export interface PanelUserWalletHistoryRequest extends PagedRequest {
+  user_id: number;
+  kind?: WalletHistoryKind;
+}
+
+export interface PanelUserWalletEntryRow {
+  id: number;
+  /** Signed toman: positive added to the wallet, negative taken from it. */
+  delta: number;
+  balance_before?: number | null;
+  balance_after?: number | null;
+  reason: string;
+  ref_type?: string | null;
+  ref_id?: string | null;
+  actor_id?: number | null;
+  created_at: number;
+}
+
+export interface PanelUserWalletHistoryResponse extends PanelEnvelope {
+  entries: PanelUserWalletEntryRow[];
+  meta: PageMeta;
+}
+
 export interface PanelUserBalanceRequest extends PanelAuthRequest {
   user_id: number;
   /** Signed amount in toman. */

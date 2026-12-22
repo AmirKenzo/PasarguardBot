@@ -6,6 +6,7 @@ import asyncio
 
 from fastapi import APIRouter, Request
 
+from app.db.crud import wallet_ledger
 from app.models.panel.common import ActionResponse, PanelRequest, page_meta
 from app.models.panel.users import (
     PanelTransferAdminRow,
@@ -34,6 +35,9 @@ from app.models.panel.users import (
     PanelUsersResponse,
     PanelUsersStatsResponse,
     PanelUserTransactionRow,
+    PanelUserWalletEntryRow,
+    PanelUserWalletHistoryRequest,
+    PanelUserWalletHistoryResponse,
     UserState,
 )
 from app.panel import audit, mutations, queries
@@ -140,6 +144,33 @@ async def user_detail(payload: PanelUserDetailRequest, request: Request) -> Pane
         )
 
     return await guard.run(payload, request, PanelUserDetailResponse, handle)
+
+
+@router.post("/panel/users/wallet-history", response_model=PanelUserWalletHistoryResponse)
+async def wallet_history(payload: PanelUserWalletHistoryRequest, request: Request) -> PanelUserWalletHistoryResponse:
+    async def handle(_: PanelActor) -> PanelUserWalletHistoryResponse:
+        rows, total = await wallet_ledger.list_for_user(
+            payload.user_id, page=payload.page, limit=payload.limit, kind=payload.kind
+        )
+        return PanelUserWalletHistoryResponse(
+            entries=[
+                PanelUserWalletEntryRow(
+                    id=row.id,
+                    delta=row.delta,
+                    balance_before=None if row.balance_after is None else row.balance_after - row.delta,
+                    balance_after=row.balance_after,
+                    reason=row.reason,
+                    ref_type=row.ref_type,
+                    ref_id=row.ref_id,
+                    actor_id=row.actor_id,
+                    created_at=row.created_at,
+                )
+                for row in rows
+            ],
+            meta=page_meta(total, payload.page, payload.limit),
+        )
+
+    return await guard.run(payload, request, PanelUserWalletHistoryResponse, handle)
 
 
 @router.post("/panel/users/balance", response_model=PanelUserBalanceResponse)

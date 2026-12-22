@@ -91,6 +91,24 @@ def test_history_pages_newest_first(maker) -> None:
     assert [r.delta for r in rows] == [10]
 
 
+@pytest.mark.parametrize(
+    ("kind", "deltas"),
+    [("all", [-30, 50, -20, 100]), ("in", [50, 100]), ("out", [-30, -20]), ("admin", [-30, 50])],
+)
+def test_history_filters_by_kind(maker, kind, deltas) -> None:
+    async def run():
+        await user_crud.update_Money(1, 100, reason=Reason.TOPUP_CARD)
+        await user_crud.update_Money(1, -20, reason=Reason.PURCHASE)
+        await user_crud.UserCRUD().add_balance_bulk(50, [1])
+        await user_crud.update_Money(1, -30, reason=Reason.ADMIN_ADJUST, actor_id=9)
+        await user_crud.update_Money(2, 70, reason=Reason.TOPUP_CARD)
+        return await wallet_ledger.list_for_user(1, kind=kind)
+
+    rows, total = asyncio.run(run())
+    assert total == len(deltas)
+    assert [r.delta for r in rows] == deltas
+
+
 def test_admin_typed_id_is_stored_as_the_loaded_user_id(maker) -> None:
     # The admin add/remove flow passes the text the admin typed, not an int.
     asyncio.run(user_crud.update_Money("2", 100, reason=Reason.ADMIN_ADJUST, actor_id=9))
