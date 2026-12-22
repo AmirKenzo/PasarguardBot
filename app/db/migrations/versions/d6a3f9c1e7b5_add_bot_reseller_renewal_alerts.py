@@ -1,7 +1,7 @@
 """add the renewal alert columns of bot resellers
 
 Revision ID: d6a3f9c1e7b5
-Revises: c4d7e2a9f1b6
+Revises: a5f2c8e1d4b7
 Create Date: 2026-12-22 00:00:00.000000
 
 """
@@ -15,7 +15,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "d6a3f9c1e7b5"
-down_revision: str | None = "c4d7e2a9f1b6"
+down_revision: str | None = "a5f2c8e1d4b7"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

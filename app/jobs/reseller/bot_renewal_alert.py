@@ -74,13 +74,15 @@ async def _check(reseller, *, today: str, hour: int, now: int) -> bool:
     # Marked before sending: a crash in between loses one message instead of repeating it on every run.
     if not await crud.update_reseller(reseller.id, renew_checked_day=today) or not fresh:
         return False
+    fresh.sort(key=lambda entry: renewals.alert_order(entry[1]))
     with use_language(await get_user_language(int(reseller.telegram_id))):
         lines = renewals.alert_lines([(user.display_name, item) for user, item in fresh])
     sent = await notify.notify_reseller(
         reseller.telegram_id, TEXT_KEY, with_panel_button=True, count=len(fresh), list=lines
     )
     if sent:
-        await crud.set_renew_alerted({user.id: item.key for user, item in fresh})
+        # Only the users the message named; the ones behind "and N more" are named the next day.
+        await crud.set_renew_alerted({user.id: item.key for user, item in fresh[: renewals.MAX_NAMES]})
     return sent
 
 

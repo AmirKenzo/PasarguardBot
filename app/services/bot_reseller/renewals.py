@@ -77,9 +77,13 @@ def describe(item: Due) -> str:
     return _say("separator").join(parts)
 
 
+def alert_order(item: Due) -> bool:
+    """Sort key: users who are still connected come before the ended ones."""
+    return item.stage != STAGE_LOW
+
+
 def alert_lines(items: list[tuple[str, Due]]) -> str:
-    """One line per user, the ones still connected first; long lists end with how many more there are."""
-    items = sorted(items, key=lambda item: item[1].stage != STAGE_LOW)
+    """One line per user, in the given order; long lists end with how many more there are."""
     lines = [_say(item.stage, name=name, left=describe(item)) for name, item in items[:MAX_NAMES]]
     if len(items) > MAX_NAMES:
         lines.append(_say("more", count=len(items) - MAX_NAMES))

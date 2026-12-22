@@ -179,6 +179,20 @@ async def test_someone_elses_reused_panel_id_is_ignored(world):
     assert (await run(world))[0][1]["count"] == 2
 
 
+async def test_users_cut_from_a_long_list_are_named_the_next_day(world, monkeypatch):
+    monkeypatch.setattr(renewals, "MAX_NAMES", 2)
+    [(_, values)] = await run(world)
+    assert values["count"] == 3
+    assert values["list"].splitlines() == [
+        "⏳ `low_data`: 1.5 GB left",
+        "⏳ `low_days`: 2 days left",
+        "and 1 more",
+    ]
+    [(_, values)] = await run(world, day=1)
+    assert values["count"] == 1 and values["list"] == "⛔️ `ended`: volume used up"
+    assert await run(world, day=2) == []
+
+
 def test_long_lists_are_cut():
     item = renewals.Due("low", "1:1", seconds_left=DAY)
     with use_language("en"):
