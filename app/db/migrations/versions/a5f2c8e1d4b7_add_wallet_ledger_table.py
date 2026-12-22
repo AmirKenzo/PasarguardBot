@@ -21,8 +21,7 @@ depends_on: str | Sequence[str] | None = None
 
 TABLE = "wallet_ledger"
 INDEXES = {
-    "ix_wallet_ledger_user_created": ["user_id", "created_at"],
-    "ix_wallet_ledger_reason": ["reason"],
+    "ix_wallet_ledger_user_id_id": ["user_id", "id"],
 }
 
 

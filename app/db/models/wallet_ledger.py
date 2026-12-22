@@ -14,8 +14,8 @@ class WalletLedgerEntry(Base):
 
     __tablename__ = "wallet_ledger"
     __table_args__ = (
-        Index("ix_wallet_ledger_user_created", "user_id", "created_at"),
-        Index("ix_wallet_ledger_reason", "reason"),
+        # list_for_user filters by user_id and orders by id.
+        Index("ix_wallet_ledger_user_id_id", "user_id", "id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

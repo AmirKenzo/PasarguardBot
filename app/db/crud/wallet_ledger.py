@@ -9,10 +9,11 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import AsyncSessionLocal as Session
+from app.db.models.user import User
 from app.db.models.wallet_ledger import WalletLedgerEntry
 
 
@@ -70,6 +71,44 @@ def add_entry(
             created_at=int(time.time()),
         )
     )
+
+
+async def credit_and_record(
+    session: AsyncSession,
+    *,
+    user_id: int,
+    delta: int,
+    reason: str,
+    ref_type: str | None = None,
+    ref_id: Any = None,
+    actor_id: int | None = None,
+    note: str | None = None,
+) -> int | None:
+    """Add ``delta`` to ``user.amount`` with one UPDATE and stage its ledger entry on ``session``.
+
+    Returns the new balance, or None when no user row matched; then nothing is staged, so a
+    missing user never gets a ledger entry for money that did not move. The balance is read
+    back inside the same transaction (portable: MySQL has no ``UPDATE ... RETURNING``).
+    """
+    delta = int(delta or 0)
+    result = await session.execute(
+        update(User).where(User.id == int(user_id)).values(amount=func.coalesce(User.amount, 0) + delta)
+    )
+    if not result.rowcount:
+        return None
+    balance = (await session.execute(select(User.amount).where(User.id == int(user_id)))).scalar_one()
+    add_entry(
+        session,
+        user_id=user_id,
+        delta=delta,
+        balance_after=int(balance or 0),
+        reason=reason,
+        ref_type=ref_type,
+        ref_id=ref_id,
+        actor_id=actor_id,
+        note=note,
+    )
+    return int(balance or 0)
 
 
 async def list_for_user(user_id: int, *, page: int = 1, limit: int = 20) -> tuple[list[WalletLedgerEntry], int]:

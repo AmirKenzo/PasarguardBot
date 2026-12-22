@@ -89,3 +89,32 @@ def test_history_pages_newest_first(maker) -> None:
     assert [r.delta for r in rows] == [30, 20]
     rows, _ = asyncio.run(wallet_ledger.list_for_user(1, page=2, limit=2))
     assert [r.delta for r in rows] == [10]
+
+
+def test_admin_typed_id_is_stored_as_the_loaded_user_id(maker) -> None:
+    # The admin add/remove flow passes the text the admin typed, not an int.
+    asyncio.run(user_crud.update_Money("2", 100, reason=Reason.ADMIN_ADJUST, actor_id=9))
+    (row,) = _entries(maker, 2)
+    assert (row.user_id, row.delta, row.balance_after) == (2, 100, 600)
+
+
+def test_credit_and_record_fills_the_balance_after(maker) -> None:
+    async def run():
+        async with maker() as session:
+            balance = await wallet_ledger.credit_and_record(session, user_id=2, delta=250, reason=Reason.REFERRAL)
+            await session.commit()
+            return balance
+
+    assert asyncio.run(run()) == 750
+    assert [(r.delta, r.balance_after, r.reason) for r in _entries(maker, 2)] == [(250, 750, "referral")]
+
+
+def test_credit_and_record_skips_a_missing_user(maker) -> None:
+    async def run():
+        async with maker() as session:
+            balance = await wallet_ledger.credit_and_record(session, user_id=99, delta=250, reason=Reason.REFERRAL)
+            await session.commit()
+            return balance
+
+    assert asyncio.run(run()) is None
+    assert _entries(maker, 99) == []

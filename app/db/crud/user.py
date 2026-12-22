@@ -684,7 +684,7 @@ async def update_Money(
             existing_user.amount = new_balance
             add_entry(
                 session,
-                user_id=user_id,
+                user_id=existing_user.id,
                 delta=int(Money),
                 balance_after=new_balance,
                 reason=reason,

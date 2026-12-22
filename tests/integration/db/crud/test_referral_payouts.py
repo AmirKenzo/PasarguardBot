@@ -153,3 +153,57 @@ def test_wallet_transfer_credits_once(db) -> None:
             return set((await session.execute(select(ReferralReward.status))).scalars())
 
     assert asyncio.run(statuses()) == {"converted"}
+
+
+async def _ledger(maker, user_id: int) -> list[tuple[int, int | None, str | None]]:
+    async with maker() as session:
+        rows = await session.execute(
+            select(WalletLedgerEntry).where(WalletLedgerEntry.user_id == user_id).order_by(WalletLedgerEntry.id)
+        )
+        return [(r.delta, r.balance_after, r.ref_type) for r in rows.scalars()]
+
+
+def test_referral_credits_record_the_balance_after(db) -> None:
+    settings = _earnings_settings()
+    settings.referral_reward_destination = "wallet"
+    _earn(settings, [10_000, 5_000])
+    assert asyncio.run(_ledger(db, REFERRER)) == [(10_000, 10_000, "referred_user"), (5_000, 15_000, "referred_user")]
+    assert asyncio.run(_ledger(db, INVITED[0])) == [(1_000, 1_000, "referrer")]
+
+
+def test_referral_to_a_missing_wallet_writes_no_ledger_entry(db) -> None:
+    async def run():
+        manager = referral.ReferralManager()
+
+        async def get_settings(self):
+            return SimpleNamespace(**{**vars(_earnings_settings()), "referral_reward_destination": "wallet"})
+
+        manager.get_referral_settings = get_settings.__get__(manager)
+        return await manager.process_referral_reward(777, INVITED[0], reward_amount=10_000, bonus_amount=0)
+
+    ok, _ = asyncio.run(run())
+    assert ok
+    assert asyncio.run(_ledger(db, 777)) == []
+
+
+def test_wallet_payout_records_the_balance_after(db) -> None:
+    _earn(_earnings_settings(), [10_000, 5_000])
+    _payout, error = asyncio.run(ReferralPayoutCRUD().cash_out(REFERRER, method=PAYOUT_WALLET))
+    assert error == ""
+    assert asyncio.run(_ledger(db, REFERRER)) == [(15_000, 15_000, "referral_payout")]
+
+
+def test_wallet_payout_without_a_wallet_row_keeps_the_earnings(db) -> None:
+    _earn(_earnings_settings(), [10_000])
+
+    async def drop_referrer():
+        async with db() as session:
+            await session.delete(await session.get(User, REFERRER))
+            await session.commit()
+
+    asyncio.run(drop_referrer())
+    crud = ReferralPayoutCRUD()
+    payout, error = asyncio.run(crud.cash_out(REFERRER, method=PAYOUT_WALLET))
+    assert payout is None and error
+    assert asyncio.run(crud.earnings_summary(REFERRER)).available == 10_000
+    assert asyncio.run(_ledger(db, REFERRER)) == []

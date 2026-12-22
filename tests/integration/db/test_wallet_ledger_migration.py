@@ -42,8 +42,7 @@ def test_upgrade_twice_then_downgrade_twice(engine: sa.Engine) -> None:
     inspector = sa.inspect(engine)
     assert "wallet_ledger" in inspector.get_table_names()
     assert {ix["name"] for ix in inspector.get_indexes("wallet_ledger")} == {
-        "ix_wallet_ledger_user_created",
-        "ix_wallet_ledger_reason",
+        "ix_wallet_ledger_user_id_id",
     }
 
     _run(engine, "downgrade")
