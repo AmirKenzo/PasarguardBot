@@ -52,6 +52,13 @@
     "notFound": "No transactions found",
     "notFoundDesc": "No transactions have been recorded yet."
   },
+  "trial": {
+    "title": "Free trial",
+    "hint": "Try the service before you buy.",
+    "offer": "{{gb}} GB · {{days}} days",
+    "get": "Get trial",
+    "claimed": "Your trial is ready"
+  },
   "dashboard": {
     "title": "Dashboard",
     "welcome": "Welcome",
