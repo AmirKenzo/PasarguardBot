@@ -81,6 +81,25 @@ class RenewalResult(NamedTuple):
     expire: int | None
 
 
+class PaidRenewalResult(NamedTuple):
+    data_limit: int
+    balance: int
+    expire: int | None
+
+
+def renewal_days_left(expire: int | None, fallback: int) -> int:
+    """Whole days from now until ``expire``, for the messages shown after a renewal.
+
+    With ``renew_time_add_mode`` on this is more than the plan's days (days left + plan days).
+    Rounded to the nearest day, because ``expire`` was computed a moment earlier and flooring
+    would show 29 for a fresh 30-day renewal. ``fallback`` (the plan's days) is used when there is
+    no expiry, i.e. an unlimited plan.
+    """
+    if not expire:
+        return int(fallback)
+    return max(0, (int(expire) - int(time.time()) + 43200) // 86400)
+
+
 def preview_remaining_after_renewal(panel: Any, panel_user: Any, plan: Any) -> tuple[int, int]:
     """Return (current_remaining_bytes, remaining_after_renewal_bytes) for confirm UI."""
     current_remaining = get_remaining_volume_bytes(panel_user)
@@ -156,11 +175,11 @@ async def execute_paid_service_renewal(
     *,
     price: int,
     panel_user: Any,
-) -> tuple[int, int]:
+) -> PaidRenewalResult:
     """
     Deduct wallet balance, renew on panel, update service row.
     Refunds balance if panel/DB update fails after deduction.
-    Returns (new_data_limit_bytes, new_balance).
+    Returns (new_data_limit_bytes, new_balance, new_expire).
     """
     user_id = int(service.id)
     service_crud = ServiceCRUD()
@@ -187,7 +206,7 @@ async def execute_paid_service_renewal(
             expiration_time=new_expire,
             **service_updates,
         )
-        return new_hajm, int(new_balance)
+        return PaidRenewalResult(new_hajm, int(new_balance), new_expire)
     except Exception as exc:
         refund_balance = await update_Money(user_id=user_id, Money=int(price))
         logger.warning(

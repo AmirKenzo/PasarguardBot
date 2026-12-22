@@ -173,6 +173,7 @@ export default function RenewFlow() {
               <p className="text-xs text-muted">
                 {t("renewFlow.days", { count: selectedPlan.duration })} · {formatToman(selectedPlan.price)}
               </p>
+              {data.renew_time_add_mode && <p className="text-xs text-muted">{t("renewFlow.addsAfterExpiry")}</p>}
             </Card>
             <Input
               label={t("renewFlow.discountCode")}

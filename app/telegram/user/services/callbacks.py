@@ -34,6 +34,7 @@ from app.services.billing.direct_pay_store import KIND_RENEW, cancel_pending_for
 from app.services.billing.renewal import (
     apply_panel_user_renewal,
     preview_remaining_after_renewal,
+    renewal_days_left,
     require_panel_userid,
 )
 from app.services.billing.wallet_charge import charge_then_apply
@@ -538,7 +539,8 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                 )
 
                 # Replace placeholders
-                expiration_date_text = f"{plan.duration} روز دیگر"
+                days_left = renewal_days_left(new_expire, plan.duration)
+                expiration_date_text = f"{days_left} روز دیگر"
                 txt = (
                     success_text_template.replace("{service_code}", str(ConfigID))
                     .replace("{config_name}", serv_msg.username)
@@ -559,7 +561,7 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                         f"**🔷 اسم کانفیگ:** `{serv_msg.username}`\n"
                         f"**📥 حجم انتخابی کاربر:** {convert_storage(float(gig), getattr(plan, 'plan_type', None), getattr(plan, 'data_limit_reset_strategy', None))}\n"
                         f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
-                        f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
+                        f"**⏳ زمان جدید کانفیگ: {days_left} روز**\n"
                         f"💸 مبلغ پرداخت شده: `{int(plan.price):,}` تومان\n"
                         f"💵 موجودی جدید کاربر: `{new_Amount:,}` تومان\n."
                     ),
@@ -572,7 +574,7 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                         f"**🔷 Config name:** `{serv_msg.username}`\n"
                         f"**📥 Data chosen:** {convert_storage(float(gig), getattr(plan, 'plan_type', None), getattr(plan, 'data_limit_reset_strategy', None))}\n"
                         f"**📥 New data total:** `{format_size(new_hajm, decimal_places=2)}`\n"
-                        f"**⏳ New config duration: {plan.duration} days**\n"
+                        f"**⏳ New config duration: {days_left} days**\n"
                         f"💸 Amount paid: `{int(plan.price):,}` toman\n"
                         f"💵 User's new balance: `{new_Amount:,}` toman\n."
                     ),
@@ -720,7 +722,8 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                     )
 
                     # Replace placeholders
-                    expiration_date_text = f"{plan.duration} روز دیگر"
+                    days_left = renewal_days_left(new_expire, plan.duration)
+                    expiration_date_text = f"{days_left} روز دیگر"
                     txt = (
                         success_text_template.replace("{service_code}", str(ConfigID))
                         .replace("{config_name}", serv_msg.username)
@@ -741,7 +744,7 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                             f"🎟 **کدتخفیف استفاده شده:** `{code_takhfif}`\n"
                             f"**📥 حجم انتخابی کاربر:** {convert_storage(float(gig), getattr(plan, 'plan_type', None), getattr(plan, 'data_limit_reset_strategy', None))}\n"
                             f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
-                            f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
+                            f"**⏳ زمان جدید کانفیگ: {days_left} روز**\n"
                             f"💸 مبلغ بدون تخفیف: `{int(plan.price):,}` تومان\n"
                             f"💸 مبلغ پرداخت شده: `{int(new_price):,}` تومان\n"
                             f"💸 مقدارتخفیف  : `{int(float(plan.price) - float(new_price)):,}` تومان\n"
@@ -756,7 +759,7 @@ async def service_callback_handler(event: events.CallbackQuery.Event, data: str 
                             f"🎟 **Discount code used:** `{code_takhfif}`\n"
                             f"**📥 Data chosen:** {convert_storage(float(gig), getattr(plan, 'plan_type', None), getattr(plan, 'data_limit_reset_strategy', None))}\n"
                             f"**📥 New data total:** `{format_size(new_hajm, decimal_places=2)}`\n"
-                            f"**⏳ New config duration: {plan.duration} days**\n"
+                            f"**⏳ New config duration: {days_left} days**\n"
                             f"💸 Price before discount: `{int(plan.price):,}` toman\n"
                             f"💸 Amount paid: `{int(new_price):,}` toman\n"
                             f"💸 Discount: `{int(float(plan.price) - float(new_price)):,}` toman\n"

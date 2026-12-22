@@ -175,7 +175,7 @@ async def _confirm_renew_locked(request: WebAppRenewConfirmRequest) -> WebAppRen
             return WebAppRenewConfirmResponse(ok=False, error="ظرفیت استفاده از این کد تخفیف تمام شده است.")
 
         try:
-            new_hajm, new_balance = await execute_paid_service_renewal(
+            new_hajm, new_balance, _new_expire = await execute_paid_service_renewal(
                 serv_msg,
                 panel,
                 plan,

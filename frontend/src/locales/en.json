@@ -429,7 +429,8 @@
     "newVolume": "New volume",
     "amountPaid": "Amount paid",
     "newBalance": "New balance",
-    "backToService": "Back to Service"
+    "backToService": "Back to Service",
+    "addsAfterExpiry": "Your remaining days are kept: these days are added after your current end date."
   },
   "buy": {
     "title": "Buy a Dedicated Service",
