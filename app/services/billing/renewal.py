@@ -1,9 +1,10 @@
-"""Volume calculation for service renewal (panel-level modes)."""
+"""Volume and expiry calculation for service renewal (panel-level modes)."""
 
 from __future__ import annotations
 
+import time
 from contextlib import suppress
-from typing import Any
+from typing import Any, NamedTuple
 
 from pasarguard import UserModify
 from pasarguard.enums import UserDataLimitResetStrategy
@@ -13,8 +14,8 @@ from app.db.crud.user import debit_Money_if_sufficient, update_Money
 from app.db.crud.wallet_ledger import Reason
 from app.logger import get_logger
 from app.services.panels.api_client import PasarguardAPI
-from app.services.panels.settings import panel_renew_volume_remaining_mode
-from app.utils.formatting.conversions import gigabytes_to_bytes, plan_duration_to_expire
+from app.services.panels.settings import panel_renew_time_add_mode, panel_renew_volume_remaining_mode
+from app.utils.formatting.conversions import gigabytes_to_bytes, plan_duration_to_expire, to_unix_timestamp
 
 logger = get_logger(__name__)
 
@@ -58,6 +59,48 @@ def compute_renewal_data_limit_bytes(panel: Any, panel_user: Any, plan: Any) -> 
     return current_limit + purchased_bytes, False
 
 
+def compute_renewal_expire(panel: Any, panel_user: Any, plan: Any) -> int | None:
+    """New expiry (unix seconds, or None for no time limit) for a renewal.
+
+    Default: now + the plan's days, so days left on the service are dropped. With the panel's
+    ``renew_time_add_mode`` on, the plan's days are added after the current expiry while that is
+    still in the future, so renewing early loses nothing. An expired service or one without an
+    expiry starts from now either way.
+    """
+    from_now = plan_duration_to_expire(plan.duration)
+    if from_now is None or not panel_renew_time_add_mode(panel):
+        return from_now
+    current = to_unix_timestamp(getattr(panel_user, "expire", None))
+    now = int(time.time())
+    if not current or current <= now:
+        return from_now
+    return current + (from_now - now)
+
+
+class RenewalResult(NamedTuple):
+    data_limit: int
+    expire: int | None
+
+
+class PaidRenewalResult(NamedTuple):
+    data_limit: int
+    balance: int
+    expire: int | None
+
+
+def renewal_days_left(expire: int | None, fallback: int) -> int:
+    """Whole days from now until ``expire``, for the messages shown after a renewal.
+
+    With ``renew_time_add_mode`` on this is more than the plan's days (days left + plan days).
+    Rounded to the nearest day, because ``expire`` was computed a moment earlier and flooring
+    would show 29 for a fresh 30-day renewal. ``fallback`` (the plan's days) is used when there is
+    no expiry, i.e. an unlimited plan.
+    """
+    if not expire:
+        return int(fallback)
+    return max(0, (int(expire) - int(time.time()) + 43200) // 86400)
+
+
 def preview_remaining_after_renewal(panel: Any, panel_user: Any, plan: Any) -> tuple[int, int]:
     """Return (current_remaining_bytes, remaining_after_renewal_bytes) for confirm UI."""
     current_remaining = get_remaining_volume_bytes(panel_user)
@@ -97,12 +140,13 @@ async def apply_panel_user_renewal(
     plan: Any,
     *,
     api: PasarguardAPI | None = None,
-) -> int:
-    """Apply renewal on Pasarguard panel. Returns new data_limit in bytes."""
+) -> RenewalResult:
+    """Apply renewal on Pasarguard panel. Returns the new data_limit (bytes) and expiry."""
     if api is None:
         api = PasarguardAPI(panel.base_url)
 
     new_hajm, reset_usage = compute_renewal_data_limit_bytes(panel, panel_user, plan)
+    new_expire = compute_renewal_expire(panel, panel_user, plan)
     reset_strategy = _renewal_reset_strategy(plan)
     ip_limit = getattr(plan, "ip_limit", 0) or 0
 
@@ -115,14 +159,14 @@ async def apply_panel_user_renewal(
         user_id=panel_userid,
         user=UserModify(
             data_limit=new_hajm,
-            expire=plan_duration_to_expire(plan.duration),
+            expire=new_expire,
             data_limit_reset_strategy=reset_strategy,
             hwid_limit=ip_limit if ip_limit > 0 else 0,
         ),
         token=panel.cookie,
     )
 
-    return new_hajm
+    return RenewalResult(new_hajm, new_expire)
 
 
 async def execute_paid_service_renewal(
@@ -132,11 +176,11 @@ async def execute_paid_service_renewal(
     *,
     price: int,
     panel_user: Any,
-) -> tuple[int, int]:
+) -> PaidRenewalResult:
     """
     Deduct wallet balance, renew on panel, update service row.
     Refunds balance if panel/DB update fails after deduction.
-    Returns (new_data_limit_bytes, new_balance).
+    Returns (new_data_limit_bytes, new_balance, new_expire).
     """
     user_id = int(service.id)
     service_crud = ServiceCRUD()
@@ -162,14 +206,14 @@ async def execute_paid_service_renewal(
     }
 
     try:
-        new_hajm = await apply_panel_user_renewal(panel, panel_userid, panel_user, plan, api=api)
+        new_hajm, new_expire = await apply_panel_user_renewal(panel, panel_userid, panel_user, plan, api=api)
         await service_crud.update_service(
             code=service.code,
             package_size=int(new_hajm),
-            expiration_time=plan_duration_to_expire(plan.duration),
+            expiration_time=new_expire,
             **service_updates,
         )
-        return new_hajm, int(new_balance)
+        return PaidRenewalResult(new_hajm, int(new_balance), new_expire)
     except Exception as exc:
         refund_balance = await update_Money(
             user_id=user_id,

@@ -20,6 +20,7 @@ export interface WebAppRenewOptionsResponse {
   service_code?: string | null;
   panel_name?: string | null;
   is_fair_usage: boolean;
+  renew_time_add_mode?: boolean;
   durations?: number[] | null;
   plans?: RenewPlanItem[] | null;
   error?: string | null;

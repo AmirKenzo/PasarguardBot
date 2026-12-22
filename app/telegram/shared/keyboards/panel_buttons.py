@@ -11,6 +11,7 @@ from app.services.panels.settings import (
     panel_display_mode,
     panel_expired_auto_delete_enabled,
     panel_expired_grace_days,
+    panel_renew_time_add_mode,
     panel_renew_volume_remaining_mode,
     panel_reseller_button_enabled,
     panel_reseller_sale_flag,
@@ -174,6 +175,7 @@ def build_panel_admin_settings_buttons(panel: Any) -> list:
     webhook = "🔔" if panel_webhook_notifications_enabled(panel) else "🤖"
     renew_vol = panel_renew_volume_remaining_mode(panel)
     renew_vol_short = "باقی+ریست" if renew_vol else "جمعی"
+    renew_time_short = "بعد از پایان" if panel_renew_time_add_mode(panel) else "از امروز"
     display_mode = panel_display_mode(panel)
     display_short = "⏰ زمان" if display_mode == "duration_first" else "📋 کلاسیک"
     expired_delete_short = (
@@ -197,6 +199,7 @@ def build_panel_admin_settings_buttons(panel: Any) -> list:
             Button.inline(f"📡 اطلاع‌رسانی ({webhook})", data=f"panel_webhook_notifications:{code}"),
             Button.inline(f"📊 تمدید حجم ({renew_vol_short})", data=f"panel_renew_volume_mode:{code}"),
         ],
+        [Button.inline(f"⏳ تمدید زمان ({renew_time_short})", data=f"panel_renew_time_mode:{code}")],
         [
             Button.inline("🔗 لینک ساب", data=f"panel_subscription_link_mode:{code}"),
             Button.inline("🔗 لینک تکی", data=f"panel_single_config_links:{code}"),

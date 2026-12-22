@@ -22,6 +22,7 @@ from app.routers.webapp.state import renew_confirm_lock
 from app.services.billing.renewal import PaidRenewalError, execute_paid_service_renewal, require_panel_userid
 from app.services.log_language import lt
 from app.services.panels.api_client import PasarguardAPI
+from app.services.panels.settings import panel_renew_time_add_mode
 from app.services.send_queue import enqueue
 from app.utils.formatting.dates import Time_Date
 from app.utils.formatting.traffic import format_size
@@ -92,6 +93,7 @@ async def get_renew_options(request: WebAppRenewOptionsRequest) -> WebAppRenewOp
             service_code=str(request.code),
             panel_name=panel_name,
             is_fair_usage=is_fair_usage,
+            renew_time_add_mode=panel_renew_time_add_mode(panel),
             durations=durations,
             plans=plan_items,
         )
@@ -173,7 +175,7 @@ async def _confirm_renew_locked(request: WebAppRenewConfirmRequest) -> WebAppRen
             return WebAppRenewConfirmResponse(ok=False, error="ظرفیت استفاده از این کد تخفیف تمام شده است.")
 
         try:
-            new_hajm, new_balance = await execute_paid_service_renewal(
+            new_hajm, new_balance, _new_expire = await execute_paid_service_renewal(
                 serv_msg,
                 panel,
                 plan,

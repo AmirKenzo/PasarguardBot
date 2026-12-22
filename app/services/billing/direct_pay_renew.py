@@ -13,6 +13,7 @@ from app.logger import LogType, get_logger
 from app.services.billing.renewal import (
     PaidRenewalError,
     execute_paid_service_renewal,
+    renewal_days_left,
     require_panel_userid,
 )
 from app.services.log_language import en_value, lt
@@ -79,7 +80,7 @@ async def create_vpn_renew_for_user(
             user_id=require_panel_userid(service),
             token=panel.cookie,
         )
-        new_hajm, new_balance = await execute_paid_service_renewal(
+        new_hajm, new_balance, new_expire = await execute_paid_service_renewal(
             service,
             panel,
             plan,
@@ -112,7 +113,8 @@ async def create_vpn_renew_for_user(
         default=RENEWAL_SUCCESS_DEFAULT,
         lang=await get_user_language(user_id),
     )
-    expiration_date_text = f"{plan.duration} روز دیگر"
+    days_left = renewal_days_left(new_expire, plan.duration)
+    expiration_date_text = f"{days_left} روز دیگر"
     txt = (
         success_text_template.replace("{service_code}", str(service_code_int))
         .replace("{config_name}", config_name)
@@ -135,7 +137,7 @@ async def create_vpn_renew_for_user(
                 f"**🔷 اسم کانفیگ:** `{config_name}`\n"
                 f"**📥 حجم انتخابی کاربر:** {plan_name}\n"
                 f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
-                f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
+                f"**⏳ زمان جدید کانفیگ: {days_left} روز**\n"
                 f"💸 مبلغ بدون تخفیف: `{int(plan.price):,}` تومان\n"
                 f"💸 مبلغ پرداخت شده: `{price:,}` تومان\n"
                 f"💵 موجودی جدید کاربر: `{new_balance:,}` تومان\n."
@@ -150,7 +152,7 @@ async def create_vpn_renew_for_user(
                 f"**🔷 Config name:** `{config_name}`\n"
                 f"**📥 Data chosen:** {en_value(plan_name)}\n"
                 f"**📥 New data total:** `{en_value(format_size(new_hajm, decimal_places=2))}`\n"
-                f"**⏳ New config duration: {plan.duration} days**\n"
+                f"**⏳ New config duration: {days_left} days**\n"
                 f"💸 Price before discount: `{int(plan.price):,}` toman\n"
                 f"💸 Amount paid: `{price:,}` toman\n"
                 f"💵 User's new balance: `{new_balance:,}` toman\n."
@@ -167,7 +169,7 @@ async def create_vpn_renew_for_user(
                 f"**🔷 اسم کانفیگ:** `{config_name}`\n"
                 f"**📥 حجم انتخابی کاربر:** {plan_name}\n"
                 f"**📥 حجم جدید کاربر :** `{format_size(new_hajm, decimal_places=2)}`\n"
-                f"**⏳ زمان جدید کانفیگ: {plan.duration} روز**\n"
+                f"**⏳ زمان جدید کانفیگ: {days_left} روز**\n"
                 f"💸 مبلغ پرداخت شده: `{price:,}` تومان\n"
                 f"💵 موجودی جدید کاربر: `{new_balance:,}` تومان\n."
             ),
@@ -180,7 +182,7 @@ async def create_vpn_renew_for_user(
                 f"**🔷 Config name:** `{config_name}`\n"
                 f"**📥 Data chosen:** {en_value(plan_name)}\n"
                 f"**📥 New data total:** `{en_value(format_size(new_hajm, decimal_places=2))}`\n"
-                f"**⏳ New config duration: {plan.duration} days**\n"
+                f"**⏳ New config duration: {days_left} days**\n"
                 f"💸 Amount paid: `{price:,}` toman\n"
                 f"💵 User's new balance: `{new_balance:,}` toman\n."
             ),

@@ -725,6 +725,20 @@ export function PanelSettingsModal({ code, name, onClose }: PanelSettingsModalPr
                   />
                   <Hint>{t("panel.panels.volumeRenewModeHint")}</Hint>
                 </div>
+                <div>
+                  <FieldLabel>{t("panel.panels.timeRenewMode")}</FieldLabel>
+                  <SegmentedControl
+                    options={[
+                      { value: "from_today", label: t("panel.panels.timeFromToday") },
+                      { value: "add", label: t("panel.panels.timeAddAfterExpiry") },
+                    ]}
+                    value={draft.renewal.renew_time_add_mode ? "add" : "from_today"}
+                    onChange={(value) =>
+                      setDraft({ ...draft, renewal: { ...draft.renewal, renew_time_add_mode: value === "add" } })
+                    }
+                  />
+                  <Hint>{t("panel.panels.timeRenewModeHint")}</Hint>
+                </div>
                 <div className="h-px bg-border/60" />
                 <Toggle
                   checked={draft.renewal.expired_auto_delete_enabled}
