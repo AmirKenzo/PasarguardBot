@@ -22,8 +22,9 @@ from app.services.log_language import en_value, lt
 from app.services.panels.api_client import PasarguardAPI
 from app.services.panels.auth import fetch_panel_groups_with_auth
 from app.services.panels.config_links import get_selected_single_config_links_text
+from app.services.panels.groups import resolve_panel_group_ids
 from app.services.panels.locations import location_lines, resolve_plan_locations
-from app.services.panels.settings import panel_default_group_ids, panel_display_mode, panel_shop_sale_enabled
+from app.services.panels.settings import panel_display_mode, panel_shop_sale_enabled
 from app.services.purchase_report import send_purchase_report
 from app.services.send_queue import enqueue
 from app.services.subscriptions.links import format_subscription_links_for_message
@@ -51,15 +52,6 @@ class PricePreview:
 
 def is_valid_config_username(name: str) -> bool:
     return bool(USERNAME_RE.fullmatch((name or "").strip()))
-
-
-def resolve_panel_group_ids(panel: Any, groups_resp: Any) -> list[int]:
-    selected_ids = sorted(panel_default_group_ids(panel))
-    if selected_ids:
-        return selected_ids
-
-    groups = getattr(groups_resp, "groups", None) or []
-    return [int(group.id) for group in groups if getattr(group, "id", None) is not None]
 
 
 def is_panel_username_conflict(exc: BaseException) -> bool:

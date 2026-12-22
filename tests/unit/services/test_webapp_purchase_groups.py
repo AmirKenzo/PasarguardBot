@@ -2,6 +2,8 @@
 
 A panel admin role may allow `groups.read_simple` but not `groups.read`. The WebApp used the full
 `GET /api/groups`, got 403 and every WebApp purchase failed with `internal_error`.
+
+A saved default group that no longer exists on the panel is dropped, or creating the user fails with 404.
 """
 
 from __future__ import annotations
@@ -11,8 +13,10 @@ import contextlib
 from types import SimpleNamespace
 
 import httpx
+import pytest
 
 from app.services import webapp_purchase
+from app.services.panels import groups as panel_groups
 from app.services.webapp_purchase import WebAppPurchaseService
 
 PANEL = SimpleNamespace(code=1, base_url="https://panel.example", cookie="pg_key_test", json_settings=None)
@@ -23,7 +27,12 @@ class _Stop(Exception):
     pass
 
 
-def test_confirm_purchase_uses_simple_groups_lookup(monkeypatch):
+@pytest.mark.parametrize(
+    ("saved", "sent"),
+    [([], [7, 8]), ([8], [8]), ([7, 99], [7]), ([99], [7, 8])],
+    ids=["none-saved", "saved", "one-deleted", "all-deleted"],
+)
+def test_confirm_purchase_sends_only_groups_on_the_panel(monkeypatch, saved, sent):
     seen: dict[str, object] = {}
 
     class FakeAPI:
@@ -40,11 +49,11 @@ def test_confirm_purchase_uses_simple_groups_lookup(monkeypatch):
 
     async def fake_groups(panel):
         seen["panel"] = panel
-        return SimpleNamespace(groups=[SimpleNamespace(id=7, name="main")])
+        return SimpleNamespace(groups=[SimpleNamespace(id=7, name="main"), SimpleNamespace(id=8, name="extra")])
 
     monkeypatch.setattr(webapp_purchase, "PasarguardAPI", FakeAPI)
     monkeypatch.setattr(webapp_purchase, "fetch_panel_groups_with_auth", fake_groups)
-    monkeypatch.setattr(webapp_purchase, "panel_default_group_ids", lambda panel: [])
+    monkeypatch.setattr(panel_groups, "panel_default_group_ids", lambda panel: saved)
 
     service = WebAppPurchaseService()
 
@@ -73,4 +82,4 @@ def test_confirm_purchase_uses_simple_groups_lookup(monkeypatch):
         asyncio.run(service.confirm_purchase(user_id=1, panel_code=1, plan_id=1, username="abc123"))
 
     assert seen.get("panel") is PANEL
-    assert seen.get("group_ids") == [7]
+    assert seen.get("group_ids") == sent
