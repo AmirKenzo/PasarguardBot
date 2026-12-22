@@ -1289,9 +1289,10 @@ function RenewPanel({ user, service, now, onDone }: { user: BotResellerUserItem;
 
   const save = async () => {
     try {
-      if (resetUsage) await reset.mutateAsync({ id: user.id });
-      // Adds only what was picked: extra GB keeps the expiry, extra days go after the current end.
+      // Extend first: it is the step that can refuse (caps, empty wallet), so a refusal leaves usage untouched.
+      // It adds only what was picked: extra GB keeps the expiry, extra days go after the current end.
       if (addDays || addGb) await extend.mutateAsync({ id: user.id, gb: addGb, days: addDays });
+      if (resetUsage) await reset.mutateAsync({ id: user.id });
       toast.show(t("botReseller.renewed"), "success");
       onDone();
     } catch (err) {
