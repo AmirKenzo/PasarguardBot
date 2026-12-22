@@ -1,6 +1,7 @@
 import type {
   BotResellerCreateRequest,
   BotResellerEditRequest,
+  BotResellerExtendRequest,
   BotResellerOffersResponse,
   BotResellerOk,
   BotResellerRequestRequest,
@@ -33,6 +34,10 @@ export function createUser(body: BotResellerCreateRequest) {
 
 export function editUser(body: BotResellerEditRequest) {
   return apiPost<BotResellerOk>("/bot-reseller/user/edit", body);
+}
+
+export function extendUser(body: BotResellerExtendRequest) {
+  return apiPost<BotResellerOk>("/bot-reseller/user/extend", body);
 }
 
 export function toggleUser(body: BotResellerToggleRequest) {

@@ -87,6 +87,12 @@ class BotResellerEditRequest(WebAppAuthRequest):
     note: str | None = Field(None, max_length=200)
 
 
+class BotResellerExtendRequest(WebAppAuthRequest):
+    id: int
+    gb: float = Field(0, ge=0, le=1_000_000, allow_inf_nan=False)
+    days: int = Field(0, ge=0, le=3650)
+
+
 class BotResellerToggleRequest(WebAppAuthRequest):
     id: int
     enabled: bool
