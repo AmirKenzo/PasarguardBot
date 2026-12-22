@@ -9,3 +9,4 @@ export * from "./transactions";
 export * from "./upgrade";
 export * from "./reseller";
 export * from "./botReseller";
+export * from "./trial";

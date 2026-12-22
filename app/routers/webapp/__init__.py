@@ -34,6 +34,7 @@ from app.routers.webapp.reseller import router as reseller_router
 from app.routers.webapp.services import router as services_router
 from app.routers.webapp.tonpays import router as tonpays_router
 from app.routers.webapp.transactions import router as transactions_router
+from app.routers.webapp.trial import router as trial_router
 from app.routers.webapp.upgrade import router as upgrade_router
 from app.routers.webapp.usage_chart import router as usage_chart_router
 from app.routers.webapp.wallet_history import router as wallet_history_router
@@ -58,6 +59,7 @@ webapp_router.include_router(wallet_history_router)
 webapp_router.include_router(upgrade_router)
 webapp_router.include_router(reseller_router)
 webapp_router.include_router(bot_reseller_router)
+webapp_router.include_router(trial_router)
 webapp_router.include_router(pwa_router)
 
 

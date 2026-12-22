@@ -3,26 +3,20 @@
 from __future__ import annotations
 
 import contextlib
-import random
-import time
 
-from pasarguard import UserCreate
-from pasarguard.enums import UserDataLimitResetStrategy
 from telethon import Button, events
 from telethon.tl.custom import Message
 from telethon.tl.types import KeyboardInlineButtonRow, ReplyInlineMarkup
 
 from app import Kenzo
 from app.db.crud.keyboards import get_button_labels
-from app.db.crud.services import ServiceCRUD
 from app.db.crud.settings import SettingsManager
 from app.db.crud.user import UserCRUD
 from app.logger import LogType, get_logger
 from app.services.log_language import lt
-from app.services.panels.api_client import PasarguardAPI
-from app.services.panels.auth import PanelGroupsResponse, fetch_panel_groups_with_auth
 from app.services.panels.config_links import get_selected_single_config_links_text
-from app.services.panels.settings import panel_default_group_ids, panel_test_duration_days, panel_test_volume_gb
+from app.services.panels.free_trial import TrialRefused, claim as claim_trial
+from app.services.panels.settings import panel_test_duration_days, panel_test_volume_gb
 from app.services.panels.trials import admin_unlimited_trial, trial_panels
 from app.services.subscriptions.links import format_subscription_links_for_message
 from app.services.users.language import get_user_language
@@ -39,7 +33,7 @@ from app.telegram.shared.utils.logging import send_log_message
 from app.telegram.shared.utils.maintenance import bot_is_offline
 from app.telegram.shared.utils.media import respond_with_photo_and_text
 from app.telegram.state import get_step, set_step
-from app.utils.formatting.conversions import convert_storage, day_to_timestamp, gigabytes_to_bytes
+from app.utils.formatting.conversions import convert_storage
 from app.utils.formatting.dates import Time_Date
 from app.utils.media.qrcode import create_qr_code
 from app.utils.text.bot_texts import get_bot_text
@@ -48,15 +42,6 @@ from app.utils.text.default_texts import DEFAULT_BOT_TEXTS
 MODULE_NAME = "user.trial"
 MODULE_REQUIRED = True
 MODULE_DESCRIPTION = "User free trial flow"
-
-
-def _resolve_panel_group_ids(panel, groups_resp: PanelGroupsResponse) -> list[int]:
-    selected_ids = sorted(
-        {gid for gid in panel_default_group_ids(panel) if any(g.id == gid for g in groups_resp.groups)}
-    )
-    if selected_ids:
-        return selected_ids
-    return [g.id for g in groups_resp.groups]
 
 
 logger = get_logger(__name__)
@@ -116,7 +101,7 @@ async def trial_panel_pick_callback(event: events.CallbackQuery.Event):
 
     with contextlib.suppress(Exception):
         await event.delete()
-    await deliver_trial(event, user_id, lang, panel, mark_tested=not unlimited)
+    await deliver_trial(event, user_id, lang, panel)
     raise events.StopPropagation
 
 
@@ -182,7 +167,7 @@ async def free_trial_handler(event: Message):
             await event.respond(TRIAL_PICKER_PROMPT, buttons=_trial_picker_buttons(panels))
             raise events.StopPropagation
 
-        await deliver_trial(event, user_id, lang, panels[0], mark_tested=not unlimited)
+        await deliver_trial(event, user_id, lang, panels[0])
 
     except events.StopPropagation:
         raise
@@ -313,30 +298,17 @@ async def trial_phone_verify_handler(event: Message):
     raise events.StopPropagation
 
 
-async def deliver_trial(event, user_id: int, lang: str, panel, *, mark_tested: bool = True) -> None:
+async def deliver_trial(event, user_id: int, lang: str, panel) -> None:
     try:
-        test_volume_gb = panel_test_volume_gb(panel)
-        test_duration_days = panel_test_duration_days(panel)
-
-        code_service = random.randint(10000, 9999999)
-        if mark_tested:
-            await UserCRUD().update_user(user_id=user_id, tested=1)
-        username = f"test_{code_service}"
-        groups_resp = await fetch_panel_groups_with_auth(panel)
-        group_ids: list[int] = _resolve_panel_group_ids(panel, groups_resp)
-
-        start_time = time.time()
-        new_user = UserCreate(
-            username=username,
-            group_ids=group_ids,
-            data_limit=gigabytes_to_bytes(float(test_volume_gb)),
-            expire=day_to_timestamp(int(test_duration_days)),
-            note=f"{user_id}\ntest",
-            data_limit_reset_strategy=UserDataLimitResetStrategy.NO_RESET,
-        )
-        added_user = await PasarguardAPI(panel.base_url).add_user(user=new_user, token=panel.cookie)
-
-        creation_time = time.time() - start_time
+        result = await claim_trial(user_id, int(panel.code))
+        code_service = result.code
+        username = result.username
+        panel = result.panel
+        added_user = result.panel_user
+        test_volume_gb = result.volume_gb
+        test_duration_days = result.duration_days
+        subscription_url = result.subscription_url
+        creation_time = result.creation_time
         if creation_time < 1:
             creation_time_text = f"{creation_time * 1000:.0f}"
             creation_time_unit = "میلی‌ثانیه"
@@ -344,10 +316,6 @@ async def deliver_trial(event, user_id: int, lang: str, panel, *, mark_tested: b
             creation_time_text = f"{creation_time:.2f}"
             creation_time_unit = "ثانیه"
 
-        subscription_url = added_user.subscription_url
-        subscription_url = (
-            subscription_url if subscription_url.startswith("http") else f"{panel.base_url}{subscription_url}"
-        )
         subscription_links_text, primary_subscription_url = format_subscription_links_for_message(
             panel,
             subscription_url,
@@ -452,22 +420,11 @@ async def deliver_trial(event, user_id: int, lang: str, panel, *, mark_tested: b
             buttons=trial_buttons,
         )
 
-        await ServiceCRUD().create_service(
-            code=code_service,
-            username=username,
-            enable=1,
-            in_panel=panel.code,
-            panel_userid=getattr(added_user, "id", None),
-            id=user_id,
-            package_size=gigabytes_to_bytes(float(test_volume_gb)),
-            createtime=Time_Date()["stamp"],
-            expiration_time=day_to_timestamp(int(test_duration_days)),
-            is_test=True,
-        )
-
         await send_log_message(LogType.OTHER, message=log_text)
-    except Exception as exc:
-        logger.error("%s", exc)
+    except TrialRefused as exc:
+        await event.respond(str(exc))
+    except Exception:
+        logger.exception("trial delivery failed for %s", event.sender_id)
         await event.respond("ساخت سرویس تست انجام نشد. بعداً دوباره تلاش کن.")
 
 

@@ -9,3 +9,4 @@ export * as transactionsApi from "./transactions";
 export * as upgradeApi from "./upgrade";
 export * as resellerApi from "./reseller";
 export * as botResellerApi from "./botReseller";
+export * as trialApi from "./trial";

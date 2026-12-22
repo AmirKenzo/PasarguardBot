@@ -10,6 +10,7 @@ import { formatToman, formatUnixDate } from "../../lib/format";
 import { transactionTypeLabel } from "../../lib/serviceHelpers";
 import { transactionIcon } from "../../lib/transactionIcon";
 import { useRecentTransactionsQuery } from "../../queries/useTransactions";
+import { TrialCard } from "./TrialCard";
 
 function getQuickActions() {
   return [
@@ -126,6 +127,8 @@ export default function DashboardPage() {
           </Link>
         ))}
       </div>
+
+      <TrialCard />
 
       <Card className="p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
