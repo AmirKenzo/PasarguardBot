@@ -31,6 +31,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { Badge, Button, Card, Modal, Skeleton, SkeletonCard } from "../../components/ui";
 import { ErrorState } from "../../components/ui/EmptyState";
+import { useToast } from "../../components/ui/Toast";
 import { useTelegram } from "../../hooks/useTelegram";
 import { useWebAppAuth } from "../../hooks/useWebAppAuth";
 import { copyToClipboard, formatBytes, formatExpiry, formatRelativeTime, formatToman } from "../../lib/format";
@@ -288,6 +289,7 @@ export default function ServiceDetailPage() {
   const navigate = useNavigate();
   const { ready } = useWebAppAuth();
   const { haptic } = useTelegram();
+  const toast = useToast();
 
   const code = codeParam ? Number(codeParam) : null;
 
@@ -301,7 +303,7 @@ export default function ServiceDetailPage() {
   const [usageOpen, setUsageOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
-  const [actionError, setActionError] = useState("");
+  const [confirming, setConfirming] = useState<"changeLink" | "changeSub" | null>(null);
 
   const service = data?.service ?? null;
   const buttons: ServiceButtons | null = data?.buttons ?? null;
@@ -314,30 +316,44 @@ export default function ServiceDetailPage() {
     });
   };
 
-  const handleChangeLink = () => {
-    if (code == null) return;
+  const changing = changeLink.isPending || changeSub.isPending;
+
+  const askChange = (action: "changeLink" | "changeSub") => {
     haptic.impact("medium");
-    setActionError("");
-    changeLink.mutate(code, {
-      onSuccess: () => {
-        haptic.notify("success");
-        void refetch();
-      },
-      onError: (err) => setActionError((err as Error).message),
-    });
+    setConfirming(action);
   };
 
-  const handleChangeSub = () => {
-    if (code == null) return;
-    haptic.impact("medium");
-    setActionError("");
+  const closeConfirm = () => {
+    if (!changing) setConfirming(null);
+  };
+
+  const handleChangeError = (err: Error) => {
+    haptic.notify("error");
+    setConfirming(null);
+    toast.show(err.message, "error");
+  };
+
+  const handleConfirmChange = () => {
+    if (code == null || confirming == null) return;
+    if (confirming === "changeLink") {
+      changeLink.mutate(code, {
+        onSuccess: () => {
+          haptic.notify("success");
+          setConfirming(null);
+          toast.show(t("serviceDetail.changeLinkDone"), "success");
+        },
+        onError: handleChangeError,
+      });
+      return;
+    }
     changeSub.mutate(code, {
       onSuccess: (res) => {
         haptic.notify("success");
+        setConfirming(null);
+        toast.show(t("serviceDetail.changeSubDone"), "success");
         if (res.subscription_url) copyWithFeedback("sub", res.subscription_url);
-        void refetch();
       },
-      onError: (err) => setActionError((err as Error).message),
+      onError: handleChangeError,
     });
   };
 
@@ -540,16 +556,6 @@ export default function ServiceDetailPage() {
         back="/services"
       />
 
-      {actionError && (
-        <m.p
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-md border border-danger/25 bg-danger/10 px-3 py-2 text-sm text-danger"
-        >
-          {actionError}
-        </m.p>
-      )}
-
       <div className="xl:grid xl:grid-cols-[1.6fr_1fr] xl:items-start xl:gap-6">
         <div className="space-y-6">
           <m.div
@@ -677,7 +683,7 @@ export default function ServiceDetailPage() {
                     hint={t("serviceDetail.changeLinkHint")}
                     danger
                     loading={changeLink.isPending}
-                    onClick={handleChangeLink}
+                    onClick={() => askChange("changeLink")}
                   />
                 )}
                 {buttons.change_sub && (
@@ -687,7 +693,7 @@ export default function ServiceDetailPage() {
                     hint={t("serviceDetail.changeSubHint")}
                     danger
                     loading={changeSub.isPending}
-                    onClick={handleChangeSub}
+                    onClick={() => askChange("changeSub")}
                   />
                 )}
               </m.div>
@@ -718,6 +724,21 @@ export default function ServiceDetailPage() {
         subscriptionUrl={service.subscription_url ?? ""}
         username={service.username}
       />
+      <Modal
+        open={confirming !== null}
+        onClose={closeConfirm}
+        title={confirming ? t(`serviceDetail.${confirming}ConfirmTitle`) : undefined}
+      >
+        {confirming && <p className="text-sm leading-6 text-muted">{t(`serviceDetail.${confirming}ConfirmBody`)}</p>}
+        <div className="mt-4 flex gap-2">
+          <Button variant="ghost" fullWidth disabled={changing} onClick={closeConfirm}>
+            {t("common.cancel")}
+          </Button>
+          <Button variant="danger" fullWidth loading={changing} onClick={handleConfirmChange}>
+            {t("serviceDetail.changeConfirmYes")}
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

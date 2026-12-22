@@ -69,6 +69,7 @@ export function useChangeLinkMutation() {
     mutationFn: (code: number) => servicesApi.changeLink({ ...auth!, code }),
     onSuccess: (_data, code) => {
       void queryClient.invalidateQueries({ queryKey: ["service-detail", code] });
+      void queryClient.invalidateQueries({ queryKey: ["config-links", code] });
     },
   });
 }
@@ -81,6 +82,7 @@ export function useChangeSubscriptionMutation() {
     mutationFn: (code: number) => servicesApi.changeSubscription({ ...auth!, code }),
     onSuccess: (_data, code) => {
       void queryClient.invalidateQueries({ queryKey: ["service-detail", code] });
+      void queryClient.invalidateQueries({ queryKey: ["config-links", code] });
     },
   });
 }
