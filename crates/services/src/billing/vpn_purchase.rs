@@ -414,7 +414,7 @@ pub async fn create_vpn_purchase_for_user(ctx: &Ctx, order: VpnPurchase) -> anyh
         values.push(("links", &links_text));
         I18n::global().t(key, Some(lang), &values)
     };
-    let log = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+    let log = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(user_id);
 
     match user_repo::read_user(db, user_id).await {
         Ok(Some(user)) => {

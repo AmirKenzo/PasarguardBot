@@ -307,7 +307,7 @@ async fn send_login_notification(state: &ApiState, user_id: i64, method: &str, u
                 ],
             )
         };
-        let log = LogText::new(text(DEFAULT_LANGUAGE, &now.jf), text("en", &now.mf));
+        let log = LogText::new(text(DEFAULT_LANGUAGE, &now.jf), text("en", &now.mf)).about(user_id);
         state.enqueue_log_markdown("user_registration", log).await;
         anyhow::Ok(())
     };
