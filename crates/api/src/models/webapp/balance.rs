@@ -44,6 +44,7 @@ pub struct BalanceMethodsResponse {
     pub arz_trx: i64,
     pub arz_ton: i64,
     pub arz_pol: i64,
+    pub arz_nano: i64,
     pub phone_verify_required: bool,
     pub tonpays_enabled: bool,
     #[model(default = "standard")]

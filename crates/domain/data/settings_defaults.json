@@ -59,6 +59,7 @@
     "arz_trx": 0,
     "arz_ton": 0,
     "arz_pol": 0,
+    "arz_nano": 0,
     "tonpays_enabled": false,
     "tonpays_mode": "standard",
     "tonpays_api_key": "",

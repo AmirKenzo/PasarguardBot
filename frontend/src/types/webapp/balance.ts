@@ -39,6 +39,7 @@ export interface BalanceMethodsResponse {
   arz_trx: number;
   arz_ton: number;
   arz_pol: number;
+  arz_nano: number;
   phone_verify_required: boolean;
   tonpays_enabled: boolean;
   tonpays_mode: TonPaysMode;
@@ -103,7 +104,7 @@ export interface BalanceAutoCardStatusResponse {
   error?: string | null;
 }
 
-export type CryptoCurrency = "trx" | "usdt" | "usdt-ton" | "usdt-bep20" | "ton" | "pol";
+export type CryptoCurrency = "trx" | "usdt" | "usdt-ton" | "usdt-bep20" | "ton" | "pol" | "nano";
 
 export interface BalanceDepositCryptoRequest extends WebAppAuthRequest {
   amount: number;

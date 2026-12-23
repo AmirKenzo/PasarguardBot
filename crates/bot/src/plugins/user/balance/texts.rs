@@ -8,6 +8,7 @@ pub const CRYPTO_USDT_TON_CURRENCY: &str = "balance.currency_usdt_ton";
 pub const CRYPTO_USDT_BEP20_CURRENCY: &str = "balance.currency_usdt_bep20";
 pub const CRYPTO_TON_CURRENCY: &str = "balance.currency_ton";
 pub const CRYPTO_POL_CURRENCY: &str = "balance.currency_pol";
+pub const CRYPTO_NANO_CURRENCY: &str = "balance.currency_nano";
 pub const CRYPTO_AMOUNT_PROMPT_TEMPLATE: &str = "balance.crypto_amount";
 pub const STARS_AMOUNT_PROMPT_TEMPLATE: &str = "balance.stars_amount";
 pub const AUTO_CARD_AMOUNT_PROMPT_TEMPLATE: &str = "balance.auto_card_amount";
@@ -23,6 +24,7 @@ pub const WALLET_NOT_FOUND_USDT_TON: &str = "balance.wallet_missing_usdt_ton";
 pub const WALLET_NOT_FOUND_USDT_BEP20: &str = "balance.wallet_missing_usdt_bep20";
 pub const WALLET_NOT_FOUND_TON: &str = "balance.wallet_missing_ton";
 pub const WALLET_NOT_FOUND_POL: &str = "balance.wallet_missing_pol";
+pub const WALLET_NOT_FOUND_NANO: &str = "balance.wallet_missing_nano";
 
 pub const PHONE_VERIFY_PROMPT: &str = "balance.phone_prompt";
 

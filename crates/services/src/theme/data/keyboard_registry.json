@@ -48,6 +48,7 @@
   "in.balance.usdt_bep20": "پرداخت USDT-BEP20",
   "in.balance.ton": "پرداخت TON",
   "in.balance.pol": "پرداخت POL",
+  "in.balance.nano": "پرداخت XNO (نانو)",
   "in.balance.crypto_back": "بازگشت به روش‌های پرداخت",
   "in.balance.send_receipt": "ارسال رسید واریزی",
   "in.balance.flow_cancel": "انصراف (منوی شارژ)",

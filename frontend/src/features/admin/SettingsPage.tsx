@@ -80,6 +80,7 @@ const labels = (t: TFunction): Record<string, string> => ({
   arz_trx: t("panel.settings.tronPrice"),
   arz_ton: t("panel.settings.tonPrice"),
   arz_pol: t("panel.settings.polPrice"),
+  arz_nano: t("panel.settings.nanoPrice"),
   extension_mode: t("panel.settings.renewService"),
   upg_mode: t("panel.settings.serviceUpgrade"),
   tamdid_mode: t("panel.settings.extraVolume"),

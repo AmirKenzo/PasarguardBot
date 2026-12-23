@@ -12,6 +12,19 @@ function parseAmount(value: string): number {
   return parseInt(value.replace(/,/g, ""), 10) || 0;
 }
 
+// Nano payment URIs carry the amount in raw (1 XNO = 10^30 raw), not in XNO.
+function xnoToRaw(amount: string): string {
+  const fixed = /e/i.test(amount) ? Number(amount).toFixed(6) : amount.trim();
+  const [whole, frac = ""] = fixed.split(".");
+  const raw = `${whole}${frac.padEnd(30, "0").slice(0, 30)}`.replace(/^0+/, "");
+  return raw || "0";
+}
+
+function paymentUri(currency: string, address: string, amount: string): string {
+  if (currency === "nano") return `nano:${address}?amount=${xnoToRaw(amount)}`;
+  return `${currency}:${address}?amount=${amount}`;
+}
+
 export default function CryptoDeposit() {
   const { t } = useTranslation();
   const { data: methods } = useBalanceMethodsQuery();
@@ -35,7 +48,7 @@ export default function CryptoDeposit() {
       setQrDataUrl(null);
       return;
     }
-    const payload = `${result.currency}:${result.wallet_address}?amount=${result.amount_crypto}`;
+    const payload = paymentUri(result.currency, result.wallet_address, result.amount_crypto);
     void QRCode.toDataURL(payload, { width: 176, margin: 1 }).then(setQrDataUrl).catch(() => setQrDataUrl(null));
   }, [result?.wallet_address, result?.amount_crypto, result?.currency]);
 

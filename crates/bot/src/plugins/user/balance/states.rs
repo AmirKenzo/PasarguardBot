@@ -13,6 +13,7 @@ pub const STEP_CRYPTO_USDT_TON_2: &str = "CryptoPayments_USDT_TON_2";
 pub const STEP_CRYPTO_USDT_BEP20_2: &str = "CryptoPayments_USDT_BEP20_2";
 pub const STEP_CRYPTO_TON_2: &str = "CryptoPayments_TON_2";
 pub const STEP_CRYPTO_POL_2: &str = "CryptoPayments_POL_2";
+pub const STEP_CRYPTO_NANO_2: &str = "CryptoPayments_NANO_2";
 pub const STEP_STARS_2: &str = "StarsPayment_2";
 pub const STEP_TONPAYS_2: &str = "TonPaysPayment_2";
 pub const STEP_TONPAYS_RECEIPT: &str = "TonPaysPayment_receipt";
@@ -20,7 +21,7 @@ pub const STEP_IR_GATEWAY_2: &str = "IrGatewayPayment_2";
 pub const STEP_HOME: &str = "home";
 pub const STEP_START: &str = "start";
 
-pub const BALANCE_FLOW_CANCEL_STEPS: [&str; 14] = [
+pub const BALANCE_FLOW_CANCEL_STEPS: [&str; 15] = [
     STEP_CART_B_CART_AMOUNT,
     STEP_CART_B_CART2,
     STEP_MABLAGH_SHARJ,
@@ -31,6 +32,7 @@ pub const BALANCE_FLOW_CANCEL_STEPS: [&str; 14] = [
     STEP_CRYPTO_USDT_BEP20_2,
     STEP_CRYPTO_TON_2,
     STEP_CRYPTO_POL_2,
+    STEP_CRYPTO_NANO_2,
     STEP_STARS_2,
     STEP_TONPAYS_2,
     STEP_TONPAYS_RECEIPT,
@@ -47,6 +49,7 @@ pub const CALLBACK_CRYPTO_USDT_TON: &str = "CryptoPayments_USDT_TON";
 pub const CALLBACK_CRYPTO_USDT_BEP20: &str = "CryptoPayments_USDT_BEP20";
 pub const CALLBACK_CRYPTO_TON: &str = "CryptoPayments_TON";
 pub const CALLBACK_CRYPTO_POL: &str = "CryptoPayments_POL";
+pub const CALLBACK_CRYPTO_NANO: &str = "CryptoPayments_NANO";
 pub const CALLBACK_STARS: &str = "StarsPayment";
 pub const CALLBACK_CART_PAYMENT: &str = "cart_payment";
 pub const CALLBACK_CART_PAYMENT_SENDPHOTO: &str = "cart_payment_sendphoto";

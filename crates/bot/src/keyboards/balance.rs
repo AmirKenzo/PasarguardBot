@@ -132,6 +132,7 @@ pub struct CryptoOptions {
     pub usdt_bep20: bool,
     pub ton: bool,
     pub pol: bool,
+    pub nano: bool,
 }
 
 pub async fn create_inline_crypto_payment_buttons(ctx: &Ctx, options: CryptoOptions) -> InlineRows {
@@ -146,6 +147,7 @@ pub async fn create_inline_crypto_payment_buttons(ctx: &Ctx, options: CryptoOpti
         ),
         (options.ton, "in.balance.ton", "CryptoPayments_TON"),
         (options.pol, "in.balance.pol", "CryptoPayments_POL"),
+        (options.nano, "in.balance.nano", "CryptoPayments_NANO"),
     ];
     let mut buttons: InlineRows = Vec::new();
     for (shown, key, data) in entries {

@@ -536,8 +536,8 @@
     "key": "crypto_invoice",
     "title": "متن فاکتور پرداخت ارزی",
     "placeholders": {
-     "coin": "نام ارز (USDT، TRX، TON، POL)",
-     "network": "شبکه (TRC20، TON، BEP20، Polygon)",
+     "coin": "نام ارز (USDT، TRX، TON، POL، XNO)",
+     "network": "شبکه (TRC20، TON، BEP20، Polygon، Nano)",
      "order_id": "شماره فاکتور",
      "amount": "مبلغ فاکتور (تومان)",
      "coin_rate": "قیمت هر واحد ارز (تومان)",

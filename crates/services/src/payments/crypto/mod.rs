@@ -1,3 +1,4 @@
+pub mod nano;
 pub mod pol;
 pub mod ton;
 pub mod trx;
@@ -669,6 +670,10 @@ pub async fn check_ton(ctx: &Ctx) -> anyhow::Result<()> {
 
 pub async fn check_pol(ctx: &Ctx) -> anyhow::Result<()> {
     check_chain(ctx, &pol::PolChain).await
+}
+
+pub async fn check_nano(ctx: &Ctx) -> anyhow::Result<()> {
+    check_chain(ctx, &nano::NanoChain).await
 }
 
 pub async fn check_usdt(ctx: &Ctx) -> anyhow::Result<()> {

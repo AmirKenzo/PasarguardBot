@@ -51,13 +51,14 @@ pub const USDT_BEP20_CONTRACT: &str = "0x55d398326f99059fF775485246999027B319795
 const ORDER_ALLOCATE_ATTEMPTS: usize = 10;
 const PENDING_ORDER_LIMIT: i64 = 3;
 
-const CRYPTO_STEP_CURRENCIES: [(&str, &str); 6] = [
+const CRYPTO_STEP_CURRENCIES: [(&str, &str); 7] = [
     (STEP_CRYPTO_TRX_2, "trx"),
     (STEP_CRYPTO_USDT_TRC20_2, "usdt-trc20"),
     (STEP_CRYPTO_USDT_TON_2, "usdt-ton"),
     (STEP_CRYPTO_USDT_BEP20_2, "usdt-bep20"),
     (STEP_CRYPTO_TON_2, "ton"),
     (STEP_CRYPTO_POL_2, "pol"),
+    (STEP_CRYPTO_NANO_2, "nano"),
 ];
 
 pub fn settings_value(settings: Option<&Settings>, key: &str) -> i64 {
@@ -368,6 +369,7 @@ fn crypto_wallet_type(currency: &str) -> &'static str {
         "usdt-ton" => USDT_TON,
         "usdt-bep20" => USDT_BEP20,
         "ton" => "TON",
+        "nano" => "NANO",
         _ => "POL",
     }
 }
@@ -379,6 +381,7 @@ fn crypto_wallet_missing_text(currency: &str) -> &'static str {
         "usdt-ton" => static_text(texts::WALLET_NOT_FOUND_USDT_TON),
         "usdt-bep20" => static_text(texts::WALLET_NOT_FOUND_USDT_BEP20),
         "ton" => static_text(texts::WALLET_NOT_FOUND_TON),
+        "nano" => static_text(texts::WALLET_NOT_FOUND_NANO),
         _ => static_text(texts::WALLET_NOT_FOUND_POL),
     }
 }
@@ -397,6 +400,7 @@ async fn build_crypto_invoice(
         "trx" => settings_value(settings, "arz_trx"),
         "ton" => settings_value(settings, "arz_ton"),
         "pol" => settings_value(settings, "arz_pol"),
+        "nano" => settings_value(settings, "arz_nano"),
         _ => arz_usd,
     };
     let arz_name = match currency {
@@ -464,6 +468,14 @@ async fn build_crypto_invoice(
             "TON",
             "TON",
             "admin_logs.crypto_invoice_ton",
+        ),
+        "nano" => (
+            format!("nano:{w}?amount={}", base_units(crypto_amount, 30)),
+            None,
+            format!("XNO_{order}.png"),
+            "XNO",
+            "Nano",
+            "admin_logs.crypto_invoice_nano",
         ),
         _ => (
             format!("ethereum:{w}@137?value={}", base_units(crypto_amount, 18)),

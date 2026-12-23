@@ -13,13 +13,14 @@ use super::texts::head_chars;
 use crate::keyboards::common::glass_inline_button;
 use crate::keyboards::markup::{InlineButton, InlineRows};
 
-const WALLET_TYPES: [(&str, &str); 6] = [
+const WALLET_TYPES: [(&str, &str); 7] = [
     ("TRX", "🟢 TRX (Tron)"),
     ("USDT-TRC20", "💵 USDT-TRC20"),
     ("USDT-TON", "💵 USDT-TON"),
     ("USDT-BEP20", "💵 USDT-BEP20"),
     ("POL", "🟣 POL (Polygon)"),
     ("TON", "🔵 TON (Toncoin)"),
+    ("NANO", "🔷 XNO (Nano)"),
 ];
 
 pub async fn wallets_menu_buttons(ctx: &Ctx) -> InlineRows {

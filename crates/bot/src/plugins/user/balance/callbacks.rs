@@ -145,7 +145,8 @@ async fn crypto_payments_callback(event: CallbackEvent) -> HandlerResult {
     let usdt_bep20 = wallets_repo::get_wallet_by_type(db, "USDT-BEP20").await.is_some();
     let ton = wallets_repo::get_wallet_by_type(db, "TON").await.is_some();
     let pol = wallets_repo::get_wallet_by_type(db, "POL").await.is_some();
-    if !(trx || usdt || usdt_ton || usdt_bep20 || ton || pol) {
+    let nano = wallets_repo::get_wallet_by_type(db, "NANO").await.is_some();
+    if !(trx || usdt || usdt_ton || usdt_bep20 || ton || pol || nano) {
         alert(&event, static_text(texts::NO_CRYPTO_WALLET_ALERT)).await?;
         return stop_propagation();
     }
@@ -158,6 +159,7 @@ async fn crypto_payments_callback(event: CallbackEvent) -> HandlerResult {
             usdt_bep20,
             ton,
             pol,
+            nano,
         },
     )
     .await;
@@ -443,7 +445,7 @@ pub fn register(plugin: &mut PluginContext<'_>) -> anyhow::Result<()> {
         CallbackFilter::new().data(CALLBACK_CRYPTO),
         debounce_callback(DEFAULT_DEBOUNCE_SECONDS, crypto_payments_callback),
     )?;
-    let currencies: [(&str, &str, &str, &str); 6] = [
+    let currencies: [(&str, &str, &str, &str); 7] = [
         (
             CALLBACK_CRYPTO_TRX,
             "trx",
@@ -479,6 +481,12 @@ pub fn register(plugin: &mut PluginContext<'_>) -> anyhow::Result<()> {
             "pol",
             STEP_CRYPTO_POL_2,
             static_text(texts::CRYPTO_POL_CURRENCY),
+        ),
+        (
+            CALLBACK_CRYPTO_NANO,
+            "nano",
+            STEP_CRYPTO_NANO_2,
+            static_text(texts::CRYPTO_NANO_CURRENCY),
         ),
     ];
     for (data, currency, step, currency_text) in currencies {

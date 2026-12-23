@@ -52,6 +52,7 @@ pub fn jobs() -> Vec<Job> {
         job!("ton_checking", MINUTE, crypto::check_ton),
         job!("usdt_networks_checking", MINUTE, crypto::check_usdt_networks),
         job!("pol_checking", MINUTE, crypto::check_pol),
+        job!("nano_checking", MINUTE, crypto::check_nano),
         job!("tonpays_checking", MINUTE, tonpays::check_payments),
         job!("ir_gateways_checking", MINUTE, ir_gateways::check_payments),
         job!(

@@ -36,13 +36,14 @@ const fn coin(code: &'static str, wallet_type: &'static str, rate_key: &'static 
     }
 }
 
-const COINS: [Coin; 6] = [
+const COINS: [Coin; 7] = [
     coin("trx", "TRX", "arz_trx"),
     coin("usdt", "USDT-TRC20", "arz_usd"),
     coin("usdt-ton", "USDT-TON", "arz_usd"),
     coin("usdt-bep20", "USDT-BEP20", "arz_usd"),
     coin("ton", "TON", "arz_ton"),
     coin("pol", "POL", "arz_pol"),
+    coin("nano", "NANO", "arz_nano"),
 ];
 
 pub fn router() -> Router {
@@ -230,6 +231,7 @@ async fn get_balance_methods(
             arz_trx: int_setting(&settings, "arz_trx"),
             arz_ton: int_setting(&settings, "arz_ton"),
             arz_pol: int_setting(&settings, "arz_pol"),
+            arz_nano: int_setting(&settings, "arz_nano"),
             phone_verify_required,
             tonpays_enabled: tonpays::is_ready(&settings),
             tonpays_mode: tonpays::gateway_mode(&settings).to_string(),

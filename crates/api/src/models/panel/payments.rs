@@ -3,7 +3,15 @@ use serde::Serialize;
 use crate::models::panel::common::PanelRequest;
 use crate::validate::Validate;
 
-pub const WALLET_TYPES: [&str; 6] = ["TRX", "USDT-TRC20", "USDT-TON", "USDT-BEP20", "TON", "POL"];
+pub const WALLET_TYPES: [&str; 7] = [
+    "TRX",
+    "USDT-TRC20",
+    "USDT-TON",
+    "USDT-BEP20",
+    "TON",
+    "POL",
+    "NANO",
+];
 
 #[derive(Debug, Clone, Serialize)]
 pub struct PanelWalletRow {
