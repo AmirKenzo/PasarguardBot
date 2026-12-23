@@ -11,9 +11,9 @@ pasarguardbot
 ```
 
 <CliPanel title="PasarguardBot — manager">
-{`PasarguardBot — manager v1.5.0
+{`PasarguardBot — manager v1.6.0
 
-  Manager script:  v1.5.0
+  Manager script:  v1.6.0
   Host OS:         Ubuntu 24.04 LTS
   Install mode:    docker
   Branch:          main
@@ -38,6 +38,7 @@ pasarguardbot
   │  11) Fix Docker network                     │
   │  12) Get SSL certificate (AutoSSL)          │
   │  13) Turn phpMyAdmin on (now: off)          │
+  │  14) Turn Uptime Kuma on (now: off)         │
   │   0) Exit                                   │
   └─────────────────────────────────────────────┘
 
@@ -339,6 +340,23 @@ phpMyAdmin به‌صورت پیش‌فرض خاموش است و در نصب هم
 
 ---
 
+## ۱۴) Uptime Kuma — مانیتورینگ [#uptime-kuma]
+
+```bash
+pasarguardbot uptime-kuma
+```
+
+[Uptime Kuma](https://github.com/louislam/uptime-kuma) در دسترس بودن پنل‌ها، نودها و سایت‌های شما را چک می‌کند و قطعی را خبر می‌دهد. به‌صورت پیش‌فرض خاموش است و تا روشنش نکنید دانلود نمی‌شود. این گزینه اگر خاموش باشد روشنش می‌کند و آدرس را نشان می‌دهد (پورت `6164`)، و اگر روشن باشد خاموشش می‌کند.
+
+- **بار اول بلافاصله صفحه را باز کنید.** اولین کسی که بازش کند حساب مدیر را می‌سازد.
+- بعد از ریبوت سرور، آپدیت و ری‌استارت ربات روشن می‌ماند، تا وقتی خودتان خاموشش کنید.
+- با خاموش کردن، مانیتورها در `/opt/pasarguardbot/uptime-kuma` می‌مانند. فقط حذف کامل ربات پاکشان می‌کند.
+- اگر همین سرور قطع شود، Uptime Kuma هم قطع است و خبر نمی‌دهد. برای این کار آن را روی سرور دیگری اجرا کنید.
+- برای گرفتن نسخهٔ جدیدش، یک بار خاموش و دوباره روشنش کنید.
+- به Docker نیاز دارد.
+
+---
+
 ## ۰) Exit [#exit]
 
 با `0` یا `q` از منو خارج می‌شوید.
@@ -365,6 +383,7 @@ phpMyAdmin به‌صورت پیش‌فرض خاموش است و در نصب هم
 | `pasarguardbot update-script` | ۱۰) آپدیت اسکریپت |
 | `pasarguardbot ssl` | ۱۲) گرفتن SSL |
 | `pasarguardbot phpmyadmin` | ۱۳) روشن یا خاموش کردن phpMyAdmin |
+| `pasarguardbot uptime-kuma` | ۱۴) روشن یا خاموش کردن Uptime Kuma |
 
 <Callout type="error" title="purge هیچ تأییدی نمی‌خواهد">
 `pasarguardbot purge` بلافاصله همهٔ کانتینرها، کل پوشهٔ `/opt/pasarguardbot` (شامل **دیتابیس** و `.env`) و خود دستور `pasarguardbot` را پاک می‌کند و هر پروسه‌ای را که روی پورت‌های `6160` تا `6163` باشد می‌بندد. هیچ سؤالی نمی‌پرسد و قابل برگشت نیست. فقط وقتی استفاده کنید که از بکاپ مطمئن هستید.

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 # ── Paths & constants ──────────────────────────────────────────────────────────
-readonly SCRIPT_VERSION="1.5.1"
+readonly SCRIPT_VERSION="1.6.0"
 readonly CONFIG_DIR="/opt/pasarguardbot"
 readonly COMPOSE_FILE="${CONFIG_DIR}/docker-compose.yml"
 readonly ENV_FILE="${CONFIG_DIR}/.env"
@@ -39,6 +39,10 @@ readonly FASTAPI_PORT_DEFAULT=6160
 readonly REDIS_PORT=6161
 readonly MARIADB_PORT=6162
 readonly PHPMYADMIN_PORT=6163
+readonly UPTIME_KUMA_PORT=6164
+readonly UPTIME_KUMA_IMAGE="louislam/uptime-kuma:2-slim"
+readonly UPTIME_KUMA_CONTAINER="pasarguardbot-uptime-kuma"
+readonly UPTIME_KUMA_DIR="${CONFIG_DIR}/uptime-kuma"
 readonly MIN_DISK_MB=2048
 readonly CURL_CONNECT_TIMEOUT=10
 readonly CURL_MAX_TIME=60
@@ -1005,6 +1009,11 @@ show_service_urls() {
     else
         echo "  Off — turn it on with: pasarguardbot phpmyadmin"
     fi
+    if uptime_kuma_is_on; then
+        echo
+        info "Uptime Kuma:"
+        echo -e "  ${C_DIM}URL:${C_RESET}  http://${ip}:${UPTIME_KUMA_PORT}"
+    fi
     echo
     warn "Replace the IP with your domain if you use one."
 }
@@ -1039,6 +1048,25 @@ phpmyadmin_off() {
     else
         docker rm -f pasarguardbot-phpmyadmin &>/dev/null || true
     fi
+}
+
+uptime_kuma_is_on() {
+    [[ "$(get_container_state "$UPTIME_KUMA_CONTAINER")" == "running" ]]
+}
+
+uptime_kuma_on() {
+    mkdir -p "$UPTIME_KUMA_DIR"
+    chmod 700 "$UPTIME_KUMA_DIR"
+    docker pull "$UPTIME_KUMA_IMAGE" || true
+    docker rm -f "$UPTIME_KUMA_CONTAINER" &>/dev/null || true
+    # Not part of the bot's compose project, so bot updates and restarts leave it alone.
+    docker run -d --name "$UPTIME_KUMA_CONTAINER" --restart unless-stopped \
+        -p "${UPTIME_KUMA_PORT}:3001" -v "${UPTIME_KUMA_DIR}:/app/data" "$UPTIME_KUMA_IMAGE" >/dev/null
+}
+
+uptime_kuma_off() {
+    docker stop "$UPTIME_KUMA_CONTAINER" &>/dev/null || true
+    docker rm -f "$UPTIME_KUMA_CONTAINER" &>/dev/null || true
 }
 
 get_bot_runtime_summary() {
@@ -1161,6 +1189,11 @@ draw_menu() {
         menu_row "13) Turn phpMyAdmin off (now: on)"
     else
         menu_row "13) Turn phpMyAdmin on (now: off)"
+    fi
+    if uptime_kuma_is_on; then
+        menu_row "14) Turn Uptime Kuma off (now: on)"
+    else
+        menu_row "14) Turn Uptime Kuma on (now: off)"
     fi
     menu_row " 0) Exit"
     menu_border "└" "┘"
@@ -2194,7 +2227,7 @@ purge_pasarguardbot_everything() {
     done
 
     # Docker compose stack (if present)
-    docker rm -f pasarguardbot-phpmyadmin &>/dev/null || true
+    docker rm -f pasarguardbot-phpmyadmin "$UPTIME_KUMA_CONTAINER" &>/dev/null || true
     if [[ -f "$COMPOSE_FILE" ]] && command -v docker &>/dev/null; then
         docker_compose down --remove-orphans 2>/dev/null || true
     fi
@@ -2457,6 +2490,7 @@ action_uninstall_docker() {
             ok "Containers and data removed. Config/.env kept if present."
             ;;
         3)
+            [[ -d "$UPTIME_KUMA_DIR" ]] && warn "Uptime Kuma and all its monitors will be deleted too."
             read -r -p "Everything under ${CONFIG_DIR} will be deleted! Type 'yes' to confirm: " confirm || true
             [[ "$confirm" == "yes" ]] || {
                 info "Cancelled."
@@ -2502,6 +2536,7 @@ action_uninstall_native() {
             ok "Services stopped and data removed. Config/.env/app kept if present."
             ;;
         3)
+            [[ -d "$UPTIME_KUMA_DIR" ]] && warn "Uptime Kuma and all its monitors will be deleted too."
             read -r -p "Everything under ${CONFIG_DIR} will be deleted! Type 'yes' to confirm: " confirm || true
             [[ "$confirm" == "yes" ]] || {
                 info "Cancelled."
@@ -3000,6 +3035,35 @@ action_phpmyadmin() {
     pause
 }
 
+action_uptime_kuma() {
+    draw_banner
+    is_installed || die "Install the bot first (option 1)."
+
+    if ! docker info &>/dev/null; then
+        err "Uptime Kuma needs Docker, and Docker is not running on this server."
+        pause
+        return 0
+    fi
+
+    if uptime_kuma_is_on; then
+        uptime_kuma_off
+        ok "Uptime Kuma is off. Its monitors are kept in ${UPTIME_KUMA_DIR}."
+        pause
+        return 0
+    fi
+
+    info "Starting Uptime Kuma..."
+    if uptime_kuma_on && sleep 3 && uptime_kuma_is_on; then
+        ok "Uptime Kuma is on: http://$(detect_server_ip):${UPTIME_KUMA_PORT}"
+        warn "First time? Open it now: whoever opens it first creates the admin account."
+        warn "It cannot report an outage of this server itself. For that, run it on another server."
+    else
+        uptime_kuma_off
+        err "Uptime Kuma did not start. Check that port ${UPTIME_KUMA_PORT} is free."
+    fi
+    pause
+}
+
 action_urls() {
     draw_banner
     is_installed || die "Install the bot first (option 1)."
@@ -3026,6 +3090,7 @@ main_menu() {
             11) action_docker_network ;;
             12) action_ssl ;;
             13) action_phpmyadmin ;;
+            14) action_uptime_kuma ;;
             0|q|Q) draw_banner; ok "Goodbye!"; exit 0 ;;
             *) warn "Invalid option."; sleep 1 ;;
         esac
@@ -3051,11 +3116,12 @@ case "${1:-}" in
     edit-env)       action_edit_env ;;
     ssl)            action_ssl ;;
     phpmyadmin)     action_phpmyadmin ;;
+    uptime-kuma)    action_uptime_kuma ;;
     # Internal: re-exec target after `update` refreshes the manager script.
     __continue-update) draw_banner; run_update_for_branch "${2:-main}" ;;
     ""|menu)        main_menu ;;
     *)
-        echo "Usage: pasarguardbot [install|uninstall|purge|update|update-script|logs|restart|status|urls|edit|edit-env|ssl|phpmyadmin|menu]"
+        echo "Usage: pasarguardbot [install|uninstall|purge|update|update-script|logs|restart|status|urls|edit|edit-env|ssl|phpmyadmin|uptime-kuma|menu]"
         exit 1
         ;;
 esac
