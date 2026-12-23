@@ -1562,6 +1562,8 @@
       "validityDays": "Validity (days)",
       "noExpiry": "No expiry",
       "usedUp": "Used up",
+      "perUserCap": "Uses per user",
+      "emptyMeansNoUserCap": "Empty = no limit per user",
       "emptyMeansNoExpiry": "Empty means no expiry",
       "percent": "Percent",
       "discountPercent": "Discount percentage",

@@ -389,6 +389,36 @@ async fn callback_discount_admin(event: CallbackEvent) -> HandlerResult {
         return stop_propagation();
     }
 
+    if data.starts_with("EditDiscUserLimit:") && step == "discount_info_view" {
+        let code = data.replace("EditDiscUserLimit:", "");
+        state::set_data(ctx, user_id, "discount_edit_code", code.as_str()).await;
+        event
+            .edit(tr("admin_discounts.choose_new_user_limit", &[]))
+            .buttons(keyboards::edit_user_limit_buttons())
+            .await?;
+        state::set_step(ctx, user_id, "discount_edit_user_limit").await;
+        return stop_propagation();
+    }
+
+    if data.starts_with("edit_discount_userlimit_") && step == "discount_edit_user_limit" {
+        let Some(code) = edit_code().await else {
+            return stop_propagation();
+        };
+        if data == "edit_discount_userlimit_custom" {
+            event
+                .edit(tr("admin_discounts.new_user_limit_prompt", &[]))
+                .buttons(back_info_button())
+                .await?;
+            state::set_step(ctx, user_id, "discount_edit_user_limit_custom").await;
+            return stop_propagation();
+        }
+        let limit = Some(split_int(&data, '_', 3)?).filter(|limit| *limit > 0);
+        update_discount_fields(&ctx.app.db, &code, vec![("per_user_limit", limit.into())]).await;
+        state::set_step(ctx, user_id, "discount_info_view").await;
+        show_discount_info(Target::Edit(&event), &code).await?;
+        return stop_propagation();
+    }
+
     if data.starts_with("ResetDiscUsage:") && step == "discount_info_view" {
         let code = data.replace("ResetDiscUsage:", "");
         reset_times_used(&ctx.app.db, &code).await;

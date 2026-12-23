@@ -166,6 +166,23 @@ pub fn edit_limit_buttons() -> InlineRows {
     ]
 }
 
+pub fn edit_user_limit_buttons() -> InlineRows {
+    vec![
+        row(&[
+            ("1", "edit_discount_userlimit_1"),
+            ("2", "edit_discount_userlimit_2"),
+            ("3", "edit_discount_userlimit_3"),
+            ("5", "edit_discount_userlimit_5"),
+        ]),
+        vec![b(
+            tr("admin_discounts.no_user_limit_button", &[]),
+            "edit_discount_userlimit_0",
+        )],
+        custom_row("edit_discount_userlimit_custom"),
+        back_row("discount_info_back"),
+    ]
+}
+
 pub fn extend_buttons(code: &str) -> InlineRows {
     let hours = |hours: i64| {
         b(
@@ -219,10 +236,16 @@ pub fn discount_info_buttons(code: &str) -> InlineRows {
                 format!("SetDiscPrivate:{code}"),
             ),
         ],
-        vec![b(
-            tr("admin_discounts.edit_user_button", &[]),
-            format!("EditDiscUser:{code}"),
-        )],
+        vec![
+            b(
+                tr("admin_discounts.edit_user_limit_button", &[]),
+                format!("EditDiscUserLimit:{code}"),
+            ),
+            b(
+                tr("admin_discounts.edit_user_button", &[]),
+                format!("EditDiscUser:{code}"),
+            ),
+        ],
         vec![b(
             tr("admin_discounts.extend_button", &[]),
             format!("ExtendDiscountMenu:{code}"),

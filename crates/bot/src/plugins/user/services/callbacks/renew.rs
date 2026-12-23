@@ -632,7 +632,7 @@ pub async fn confirm_discounted_renewal(ctx: &Ctx, event: &CallbackEvent) -> Han
             return Ok(());
         }
         let Some(panel) = find_panel(ctx, service.in_panel.unwrap_or_default()).await else {
-            discount_codes::release_discount_use(db, &code).await;
+            discount_codes::release_discount_use(db, &code, sender).await;
             return Ok(());
         };
         let charged = charge_and_renew(ctx, sender, &panel, &service, &plan, new_price)
@@ -642,7 +642,7 @@ pub async fn confirm_discounted_renewal(ctx: &Ctx, event: &CallbackEvent) -> Han
                 failure.error
             })?;
         let Some((renewed, new_amount)) = charged else {
-            discount_codes::release_discount_use(db, &code).await;
+            discount_codes::release_discount_use(db, &code, sender).await;
             alert(event, static_text("services.wallet_short")).await?;
             return Ok(());
         };
@@ -711,7 +711,7 @@ pub async fn confirm_discounted_renewal(ctx: &Ctx, event: &CallbackEvent) -> Han
 
     if let Err(err) = outcome {
         if claimed && !delivered {
-            discount_codes::release_discount_use(db, &code).await;
+            discount_codes::release_discount_use(db, &code, sender).await;
         }
         tracing::error!("discounted renewal failed user={sender} refunded={refunded}: {err:#}");
         if refunded {

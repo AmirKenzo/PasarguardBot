@@ -17,6 +17,7 @@ interface Draft {
   code: string;
   discount_percentage: string;
   usage_limit: string;
+  per_user_limit: string;
   expires_days: string;
   user_id: string;
   is_public: boolean;
@@ -27,6 +28,7 @@ const EMPTY_DRAFT: Draft = {
   code: "",
   discount_percentage: "10",
   usage_limit: "1",
+  per_user_limit: "",
   expires_days: "",
   user_id: "",
   is_public: true,
@@ -94,6 +96,7 @@ export default function AdminDiscountsPage() {
                 code: row.code,
                 discount_percentage: String(row.discount_percentage),
                 usage_limit: String(row.usage_limit),
+                per_user_limit: row.per_user_limit ? String(row.per_user_limit) : "",
                 expires_days: row.expiration_date
                   ? String(Math.max(0, Math.ceil((row.expiration_date - Date.now() / 1000) / 86400)))
                   : "",
@@ -175,6 +178,13 @@ export default function AdminDiscountsPage() {
               onChange={(event) => setDraft({ ...draft, usage_limit: event.target.value })}
             />
             <Input
+              label={t("panel.discounts.perUserCap")}
+              inputMode="numeric"
+              placeholder={t("panel.discounts.emptyMeansNoUserCap")}
+              value={draft.per_user_limit}
+              onChange={(event) => setDraft({ ...draft, per_user_limit: event.target.value })}
+            />
+            <Input
               label={t("panel.discounts.validityDays")}
               inputMode="numeric"
               placeholder={t("panel.discounts.emptyMeansNoExpiry")}
@@ -209,6 +219,7 @@ export default function AdminDiscountsPage() {
                       code: draft.code.trim(),
                       discount_percentage: Number(draft.discount_percentage) || 0,
                       usage_limit: Number(draft.usage_limit) || 1,
+                      per_user_limit: Number(draft.per_user_limit) || 0,
                       expires_days: draft.expires_days.trim() ? Number(draft.expires_days) : null,
                       user_id: draft.user_id.trim() ? Number(draft.user_id) : null,
                       is_public: draft.is_public,

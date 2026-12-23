@@ -227,6 +227,24 @@ async fn message_handler_discount_admin(event: MessageEvent) -> HandlerResult {
         return stop_propagation();
     }
 
+    if step == "discount_edit_user_limit_custom" && is_digit {
+        let code = edit_code(&event).await;
+        let limit = digits_to_i64(&msg).unwrap_or(0);
+        let Some(code) = code.filter(|_| limit >= 1) else {
+            event
+                .respond(tr("admin_discounts.limit_not_positive", &[]))
+                .await?;
+            return stop_propagation();
+        };
+        update_discount_fields(&ctx.app.db, &code, vec![("per_user_limit", limit.into())]).await;
+        state::set_step(ctx, user_id, "discount_info_view").await;
+        event
+            .respond(tr("admin_discounts.user_limit_changed", &[("limit", &limit)]))
+            .await?;
+        show_discount_info(Target::Respond(&event), &code).await?;
+        return stop_propagation();
+    }
+
     if step == "discount_extend_custom" {
         let code = edit_code(&event).await;
         let seconds = parse_duration_input(&msg).filter(|seconds| *seconds > 0);

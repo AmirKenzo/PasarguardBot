@@ -102,7 +102,7 @@ pub async fn create_vpn_renew_for_user(ctx: &Ctx, order: VpnRenew) -> anyhow::Re
         Ok(result) => result,
         Err(err) => {
             if let Some(code) = &discount_code {
-                discount_codes::release_discount_use(db, code).await;
+                discount_codes::release_discount_use(db, code, user_id).await;
             }
             if err.downcast_ref::<PaidRenewalError>().is_some() {
                 tracing::warn!("direct_pay renew PaidRenewalError user={user_id}: {err}");

@@ -128,7 +128,7 @@ async fn renew_locked(
     let debited = user_repo::debit_money_if_sufficient(db, telegram_id, charge, &change).await;
     let Ok(Some(_)) = debited else {
         if let Some(code) = discount_code {
-            discount_codes::release_discount_use(db, code).await;
+            discount_codes::release_discount_use(db, code, telegram_id).await;
         }
         debited?;
         return Ok((false, insufficient()));

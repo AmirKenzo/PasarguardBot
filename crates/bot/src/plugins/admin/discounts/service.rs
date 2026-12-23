@@ -169,6 +169,13 @@ pub fn opt_text(value: Option<i64>) -> String {
     value.map_or_else(|| "None".to_string(), |value| value.to_string())
 }
 
+fn user_limit_label(discount: &DiscountCode) -> String {
+    match discount.per_user_limit {
+        Some(limit) => limit.to_string(),
+        None => tr("admin_discounts.no_user_limit", &[]),
+    }
+}
+
 pub fn format_discount_info(discount: &DiscountCode) -> String {
     let kind = if discount.is_public.unwrap_or(false) {
         tr("admin_discounts.info_public", &[])
@@ -178,6 +185,7 @@ pub fn format_discount_info(discount: &DiscountCode) -> String {
     tr(
         "admin_discounts.info",
         &[
+            ("user_limit", &user_limit_label(discount)),
             ("code", &discount.code.to_uppercase()),
             ("user", &discount_user_label(discount)),
             ("percent", &discount.discount_percentage),

@@ -196,7 +196,7 @@ async fn confirm_renew_locked(
         Ok(result) => result,
         Err(err) => {
             if !discount_code.is_empty() {
-                discount_codes::release_discount_use(db, &discount_code).await;
+                discount_codes::release_discount_use(db, &discount_code, user_id).await;
             }
             if err.is::<PaidRenewalError>() {
                 return Err(Rejection::user(fa("api_services.renew_debit_failed")));

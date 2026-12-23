@@ -308,7 +308,7 @@ pub async fn purchase_reseller_account(
     let debited = user_repo::debit_money_if_sufficient(db, user_id, amount, &change).await;
     let Ok(Some(new_balance)) = debited else {
         if let Some(code) = discount_code {
-            discount_codes::release_discount_use(db, code).await;
+            discount_codes::release_discount_use(db, code, user_id).await;
         }
         debited?;
         return Ok(PurchaseOutcome::failed("insufficient_balance"));

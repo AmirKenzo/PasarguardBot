@@ -282,12 +282,99 @@ async fn discount_code_stops_at_its_limit() {
         discount_codes::claim_discount_use(db, "OFF", Some(USER))
     );
     assert!(a.claimed ^ b.claimed);
-    discount_codes::release_discount_use(db, "OFF").await;
+    discount_codes::release_discount_use(db, "OFF", USER).await;
     assert!(
         discount_codes::claim_discount_use(db, "OFF", Some(USER))
             .await
             .claimed
     );
+    test.drop().await;
+}
+
+async fn claim(db: &Db, code: &str, user_id: i64) -> bool {
+    discount_codes::claim_discount_use(db, code, Some(user_id))
+        .await
+        .claimed
+}
+
+async fn set_per_user_limit(db: &Db, code: &str, limit: Option<i64>) {
+    assert!(discount_codes::update_discount_fields(db, code, vec![("per_user_limit", limit.into())]).await);
+}
+
+async fn times_used(db: &Db, code: &str) -> Option<i64> {
+    discount_codes::discount_get_by_code(db, code)
+        .await
+        .unwrap()
+        .times_used
+}
+
+#[tokio::test]
+async fn discount_code_stops_at_its_limit_for_each_user() {
+    const OTHER: i64 = 1002;
+    let Some(test) = TestDb::create().await else {
+        return;
+    };
+    let db = &test.db;
+    discount_codes::create_discount_code(db, "ONCE", 10, Some("public"), None, 1, None, Some(10))
+        .await
+        .unwrap();
+    set_per_user_limit(db, "ONCE", Some(1)).await;
+
+    let (a, b, other) = tokio::join!(
+        claim(db, "ONCE", USER),
+        claim(db, "ONCE", USER),
+        claim(db, "ONCE", OTHER)
+    );
+    assert!(a ^ b);
+    assert!(other);
+    // A refused claim takes nothing from the total.
+    assert_eq!(times_used(db, "ONCE").await, Some(2));
+    assert!(
+        discount_codes::validate_discount_code(db, "ONCE", Some(USER))
+            .await
+            .is_err()
+    );
+    assert!(
+        discount_codes::validate_discount_code(db, "ONCE", Some(1003))
+            .await
+            .is_ok()
+    );
+
+    // A failed purchase gives the use back to the user who made it, and only once.
+    discount_codes::release_discount_use(db, "ONCE", USER).await;
+    discount_codes::release_discount_use(db, "ONCE", USER).await;
+    assert!(!claim(db, "ONCE", OTHER).await);
+    assert!(claim(db, "ONCE", USER).await);
+    assert!(!claim(db, "ONCE", USER).await);
+
+    // A new name keeps the counts, a reset clears them.
+    discount_codes::rename_discount_code(db, "ONCE", "AGAIN")
+        .await
+        .unwrap();
+    assert!(!claim(db, "AGAIN", USER).await);
+    assert!(discount_codes::reset_times_used(db, "AGAIN").await);
+    assert!(claim(db, "AGAIN", USER).await);
+
+    discount_codes::delete_discount_code(db, "AGAIN").await.unwrap();
+    assert_eq!(count(db, "SELECT COUNT(*) FROM discount_code_uses").await, 0);
+    test.drop().await;
+}
+
+#[tokio::test]
+async fn per_user_limit_counts_earlier_uses() {
+    let Some(test) = TestDb::create().await else {
+        return;
+    };
+    let db = &test.db;
+    discount_codes::create_discount_code(db, "FREE", 10, Some("public"), None, 1, None, Some(10))
+        .await
+        .unwrap();
+    assert!(claim(db, "FREE", USER).await);
+    assert!(claim(db, "FREE", USER).await);
+    set_per_user_limit(db, "FREE", Some(2)).await;
+    assert!(!claim(db, "FREE", USER).await);
+    set_per_user_limit(db, "FREE", None).await;
+    assert!(claim(db, "FREE", USER).await);
     test.drop().await;
 }
 

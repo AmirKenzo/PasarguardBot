@@ -394,7 +394,7 @@ pub async fn confirm_purchase(ctx: &Ctx, request: &PurchaseRequest<'_>) -> anyho
     let debited = user_repo::debit_money_if_sufficient(db, user_id, price.final_price, &change).await;
     let Ok(Some(new_balance)) = debited else {
         if let Some(discount) = &price.discount_code {
-            discount_codes::release_discount_use(db, discount).await;
+            discount_codes::release_discount_use(db, discount, user_id).await;
         }
         remove_panel_user(&client, panel_userid, "insufficient balance").await;
         debited?;

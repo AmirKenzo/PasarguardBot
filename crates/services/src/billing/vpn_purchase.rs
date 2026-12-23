@@ -268,7 +268,7 @@ pub async fn create_vpn_purchase_for_user(ctx: &Ctx, order: VpnPurchase) -> anyh
     let debited = user_repo::debit_money_if_sufficient(db, user_id, amount, &change).await;
     let Ok(Some(new_amount)) = debited else {
         if let Some(code) = &discount_code {
-            discount_codes::release_discount_use(db, code).await;
+            discount_codes::release_discount_use(db, code, user_id).await;
         }
         debited?;
         return refuse(ctx, user_id, "insufficient_balance", fa("services.wallet_short")).await;

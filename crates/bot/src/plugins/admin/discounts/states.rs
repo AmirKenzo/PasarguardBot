@@ -10,7 +10,7 @@ pub const DISCOUNT_CREATION_KEYS: [&str; 7] = [
     "discount_percent",
 ];
 
-pub const DISCOUNT_ADMIN_STEPS: [&str; 12] = [
+pub const DISCOUNT_ADMIN_STEPS: [&str; 13] = [
     "takhfif_select",
     "discount_info_view",
     "discount_user",
@@ -22,6 +22,7 @@ pub const DISCOUNT_ADMIN_STEPS: [&str; 12] = [
     "discount_edit_user",
     "discount_edit_percent_custom",
     "discount_edit_limit_custom",
+    "discount_edit_user_limit_custom",
     "discount_extend_custom",
 ];
 
