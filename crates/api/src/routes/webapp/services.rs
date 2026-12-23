@@ -380,6 +380,7 @@ async fn panel_service_detail(service: &Service, panel: &Panels) -> anyhow::Resu
         lifetime_used_traffic: Some(user.lifetime_used_traffic.unwrap_or(0)),
         last_connection: user.online_at.as_ref().map(py_timestamp),
         last_edit: user.edit_at.as_ref().map(py_timestamp),
+        period_start_timestamp: service.period_start,
         reset_strategy,
         total_possible_traffic: total_possible,
         single_config_links: single_links,

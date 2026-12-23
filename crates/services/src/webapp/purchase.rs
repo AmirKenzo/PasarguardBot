@@ -412,6 +412,7 @@ pub async fn confirm_purchase(ctx: &Ctx, request: &PurchaseRequest<'_>) -> anyho
             ("id", user_id.into()),
             ("package_size", volume_bytes.into()),
             ("createtime", stamp.stamp.into()),
+            ("period_start", stamp.stamp.into()),
             ("expiration_time", expire.into()),
             (
                 "data_limit_reset_strategy",

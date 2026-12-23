@@ -425,6 +425,7 @@ mod tests {
             package_size: Some(30 * GB),
             expiration_time,
             is_test: Some(false),
+            period_start: None,
             createtime: None,
             warning: 0,
             warning_time: None,

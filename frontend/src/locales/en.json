@@ -521,6 +521,7 @@
     "resetMode": "Reset cycle",
     "resetsEvery": "Resets every {{period}}",
     "possibleUsage": "Available until subscription ends",
+    "startDate": "Start date",
     "expiryDate": "Expiry date",
     "approxValue": "Approximate value",
     "lastConnection": "Last connection",

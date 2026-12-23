@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use grammers_tl_types as tl;
 use pgb_core::i18n::tr;
-use pgb_domain::format::dates::{DateInput, relative_time, timestamp_to_persian_expiry};
+use pgb_domain::format::dates::{
+    DateInput, relative_time, timestamp_to_persian_date, timestamp_to_persian_expiry,
+};
 use pgb_domain::format::traffic::{PyNum, format_ip_limit, format_size, format_usage_progress_bar};
 use pgb_domain::models::{Panels, Plan, Service, Settings, User};
 use pgb_domain::pyfmt::fmt_int_commas;
@@ -503,6 +505,11 @@ pub async fn build_service_info_message_text(
     let expiry_date_value = expire_ts
         .and_then(|ts| timestamp_to_persian_expiry(DateInput::Timestamp(ts as f64)).ok())
         .unwrap_or_default();
+    let start_date_line = service
+        .period_start
+        .and_then(timestamp_to_persian_date)
+        .map(|date| tr("services.start_date", &[("date", &date)]))
+        .unwrap_or_default();
     let last_connection_value = user
         .online_at
         .map(|value| relative_time(Some(DateInput::Timestamp(value.timestamp() as f64))))
@@ -530,6 +537,7 @@ pub async fn build_service_info_message_text(
         .replace("{remaining_volume}", &remaining_volume_text)
         .replace("{total_volume}", &service_volume_text)
         .replace("{reset_info}", &reset_info_line)
+        .replace("{start_date}", &start_date_line)
         .replace("{expiry_date}", &expiry_date_value)
         .replace(
             "{last_connection}",

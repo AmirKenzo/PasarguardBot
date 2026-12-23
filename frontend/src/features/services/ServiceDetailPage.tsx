@@ -429,6 +429,16 @@ export default function ServiceDetailPage() {
           },
         ]
       : []),
+    ...(service.period_start_timestamp
+      ? [
+          {
+            key: "start",
+            icon: CalendarDays,
+            label: t("serviceDetail.startDate"),
+            value: formatExpiry(service.period_start_timestamp).date,
+          },
+        ]
+      : []),
     { key: "expiry", icon: CalendarDays, label: t("serviceDetail.expiryDate"), value: expiry.date },
     {
       key: "value",

@@ -252,6 +252,7 @@ pub async fn save_renewal(ctx: &Ctx, service_code: i64, renewed: &Renewed, ip_li
     let values: Vec<(&str, SqlValue)> = vec![
         ("package_size", renewed.data_limit.into()),
         ("expiration_time", renewed.expire.into()),
+        ("period_start", now_secs().into()),
         ("warning", 0i64.into()),
         ("warning_time", 0i64.into()),
         ("low_volume_notified", false.into()),

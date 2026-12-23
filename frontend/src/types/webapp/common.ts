@@ -31,6 +31,7 @@ export interface ServiceStatus {
   lifetime_used_traffic?: number | null;
   last_connection?: number | null;
   last_edit?: number | null;
+  period_start_timestamp?: number | null;
   reset_strategy?: string | null;
   total_possible_traffic?: number | null;
   single_config_links: string[];

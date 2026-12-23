@@ -371,6 +371,7 @@ async fn save(
             ("id", user_id.into()),
             ("package_size", package_size.into()),
             ("createtime", now_secs().into()),
+            ("period_start", now_secs().into()),
             ("expiration_time", expiration.into()),
             ("is_test", true.into()),
         ],

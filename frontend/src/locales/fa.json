@@ -518,6 +518,7 @@
     "resetMode": "نحوه ریست",
     "resetsEvery": "هر {{period}} ریست می‌شود",
     "possibleUsage": "قابل مصرف تا پایان اشتراک",
+    "startDate": "تاریخ شروع",
     "expiryDate": "تاریخ انقضا",
     "approxValue": "ارزش تقریبی",
     "lastConnection": "آخرین اتصال",
