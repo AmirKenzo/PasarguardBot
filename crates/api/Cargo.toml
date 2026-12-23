@@ -19,18 +19,18 @@ pgb-services.workspace = true
 pgb-telegram.workspace = true
 anyhow.workspace = true
 axum.workspace = true
-axum-server = { version = "0.7", features = ["tls-rustls-no-provider"] }
+axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
 base64.workspace = true
 bytes = "1"
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-grammers-client = { version = "0.11.0", default-features = false }
-grammers-tl-types = "0.11.0"
+grammers-client = { version = "0.12.0", default-features = false }
+grammers-tl-types = "0.12.0"
 hex.workspace = true
-hmac = "0.12"
+hmac = "0.13"
 httpdate = "1"
 indexmap = { version = "2", features = ["serde"] }
-md-5 = "0.10"
+md-5 = "0.11"
 parking_lot = "0.12"
 percent-encoding = "2"
 rand.workspace = true

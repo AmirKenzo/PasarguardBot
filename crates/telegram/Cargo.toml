@@ -28,10 +28,10 @@ sqlx.workspace = true
 redis.workspace = true
 rand.workspace = true
 base64.workspace = true
-grammers-client = { version = "0.11.0", default-features = false }
-grammers-session = { version = "0.11.0", default-features = false, features = ["serde"] }
-grammers-mtsender = "0.11.0"
-grammers-tl-types = "0.11.0"
+grammers-client = { version = "0.12.0", default-features = false }
+grammers-session = { version = "0.12.0", default-features = false, features = ["serde"] }
+grammers-mtsender = "0.12.0"
+grammers-tl-types = "0.12.0"
 md5 = "0.8.0"
 mime_guess = "2.0.5"
 

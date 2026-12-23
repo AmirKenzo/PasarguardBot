@@ -26,8 +26,8 @@ serde_json.workspace = true
 tracing.workspace = true
 redis.workspace = true
 rand.workspace = true
-grammers-client = { version = "0.11.0", default-features = false }
-grammers-tl-types = "0.11.0"
+grammers-client = { version = "0.12.0", default-features = false }
+grammers-tl-types = "0.12.0"
 regex = "1"
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10.4"
