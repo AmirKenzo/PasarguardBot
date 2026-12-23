@@ -469,7 +469,7 @@ export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSett
             {activeTab === "buttons" && (
               <div className="space-y-1">
                 <p className="mb-2 text-xs leading-relaxed text-muted">{t("panel.panels.buttonsTabHint")}</p>
-                {buttonDefs(t).filter((def) => def.key !== "usage_chart" || draft.usage_chart_supported).map((def) => (
+                {buttonDefs(t).filter((def) => (def.key !== "usage_chart" || draft.usage_chart_supported) && (def.key !== "clients" || draft.client_list_supported)).map((def) => (
                   <div key={def.key} className="border-b border-border/50 py-2 last:border-0">
                     <Toggle
                       checked={draft.buttons[def.key]}

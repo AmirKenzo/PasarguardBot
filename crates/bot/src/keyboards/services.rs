@@ -144,7 +144,9 @@ pub async fn create_inline_service_buttons(
         active.push(qrcode());
         active.push(transfer());
         active.push(other_links());
-        active.push(show_clients());
+        if get_panel.kind().supports_client_list() {
+            active.push(show_clients());
+        }
         if get_panel.kind().supports_usage_chart() {
             active.push(usage_chart());
         }

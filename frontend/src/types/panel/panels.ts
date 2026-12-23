@@ -162,6 +162,7 @@ export interface PanelDetailSettingsResponse extends PanelEnvelope {
   time_plans: PanelTimeUpgradePlan[];
   webhook_supported: boolean;
   usage_chart_supported: boolean;
+  client_list_supported: boolean;
   node_prefixes_supported: boolean;
   own_webhook: boolean;
   webhook_url?: string | null;

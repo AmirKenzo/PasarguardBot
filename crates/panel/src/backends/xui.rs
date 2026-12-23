@@ -10,7 +10,7 @@ use pasarguard_api::client::{GetUsersParams, PageParams, UsageParams};
 use pasarguard_api::enums::{DataLimitResetStrategy, UserStatus};
 use pasarguard_api::models::{
     AnyPayload, ConfigFormat, Extra, SystemStats, UserCreate, UserModify, UserResponse,
-    UserSubscriptionUpdateList, UserSubscriptionUpdateSchema, UserUsageStatsList, UsersResponse,
+    UserSubscriptionUpdateList, UserUsageStatsList, UsersResponse,
 };
 use pasarguard_api::{Credential, PanelDateTime, PanelError, PanelResult, Secret};
 use pgb_core::panel_type::PanelType;
@@ -701,40 +701,10 @@ impl PanelBackend for XuiPanel {
 
     async fn get_user_sub_update_list_by_username(
         &self,
-        username: &str,
+        _username: &str,
         _params: &PageParams,
     ) -> PanelResult<UserSubscriptionUpdateList> {
-        let session = self.session()?;
-        let (found, devices) = tokio::join!(
-            session.read(username),
-            session.client.clients().hwid_devices(username)
-        );
-        let found = found?;
-        let mut updates: Vec<UserSubscriptionUpdateSchema> = list_or_empty(devices)?
-            .into_iter()
-            .map(|device| UserSubscriptionUpdateSchema {
-                created_at: from_millis(device.last_seen),
-                user_agent: device.user_agent,
-                ip: None,
-                hwid: Some(device.fingerprint),
-                extra: Extra::new(),
-            })
-            .collect();
-        let fetched = found.traffic.and_then(|traffic| positive(traffic.last_sub_fetch));
-        if let (true, Some(at)) = (updates.is_empty(), fetched) {
-            updates.push(UserSubscriptionUpdateSchema {
-                created_at: from_millis(at),
-                user_agent: String::new(),
-                ip: None,
-                hwid: None,
-                extra: Extra::new(),
-            });
-        }
-        Ok(UserSubscriptionUpdateList {
-            count: updates.len() as i64,
-            updates: Some(updates),
-            extra: Extra::new(),
-        })
+        Err(unsupported())
     }
 
     async fn get_user_usage_by_id(

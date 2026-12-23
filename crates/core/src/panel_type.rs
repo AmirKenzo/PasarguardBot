@@ -62,6 +62,13 @@ impl PanelType {
         }
     }
 
+    pub fn supports_client_list(self) -> bool {
+        match self {
+            Self::PasarGuard | Self::Nx => true,
+            Self::Xui => false,
+        }
+    }
+
     pub fn supports_node_prefixes(self) -> bool {
         match self {
             Self::PasarGuard | Self::Nx => true,

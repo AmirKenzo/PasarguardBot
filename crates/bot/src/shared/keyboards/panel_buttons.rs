@@ -17,7 +17,7 @@ use pgb_services::panels::config_import::import_enabled;
 use pgb_services::panels::webhooks::has_own_webhook;
 use pgb_services::reseller::plan_rules::{panel_reseller_button_enabled, panel_reseller_sale_flag};
 use pgb_services::webapp::panel_settings::{
-    TimeUpgradePlan, USAGE_CHART_BUTTON, VolumeUpgradePlan, panel_button_enabled, panel_display_mode,
+    TimeUpgradePlan, VolumeUpgradePlan, panel_button_enabled, panel_display_mode, panel_supports_button,
     panel_time_plans, panel_volume_plans,
 };
 
@@ -91,7 +91,7 @@ pub fn build_panel_ms_buttons_menu(panel: &Panels) -> InlineRows {
     let code = panel.code;
     let shown: Vec<_> = PANEL_MS_BUTTON_TOGGLES
         .iter()
-        .filter(|(_, attr, _)| *attr != USAGE_CHART_BUTTON || panel.kind().supports_usage_chart())
+        .filter(|(_, attr, _)| panel_supports_button(panel, attr))
         .collect();
     let mut rows: InlineRows = shown
         .chunks(2)

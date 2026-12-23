@@ -402,6 +402,7 @@ pub struct PanelSettingsResponse {
     pub time_plans: Vec<PanelTimeUpgradePlanPayload>,
     pub webhook_supported: bool,
     pub usage_chart_supported: bool,
+    pub client_list_supported: bool,
     pub node_prefixes_supported: bool,
     pub own_webhook: bool,
     pub webhook_url: Option<String>,

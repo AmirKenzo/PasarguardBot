@@ -483,6 +483,7 @@ async fn settings_response(
         time_plans,
         webhook_supported: panel.kind().supports_webhook(),
         usage_chart_supported: panel.kind().supports_usage_chart(),
+        client_list_supported: panel.kind().supports_client_list(),
         node_prefixes_supported: panel.kind().supports_node_prefixes(),
         own_webhook: has_own_webhook(panel),
         webhook_url: webhook_url(&state.ctx().app.config.webapp_url, panel),
