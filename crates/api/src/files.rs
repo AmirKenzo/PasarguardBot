@@ -47,6 +47,7 @@ pub struct FileResponse {
     status: u16,
     media_type: Option<String>,
     headers: Vec<(String, String)>,
+    encoded: Option<(&'static str, PathBuf)>,
 }
 
 impl FileResponse {
@@ -56,6 +57,7 @@ impl FileResponse {
             status: 200,
             media_type: None,
             headers: Vec::new(),
+            encoded: None,
         }
     }
 
@@ -67,6 +69,42 @@ impl FileResponse {
     pub fn header(mut self, name: &str, value: &str) -> Self {
         self.headers.push((name.to_ascii_lowercase(), value.to_string()));
         self
+    }
+
+    pub async fn precompressed(mut self, request_headers: &HeaderMap) -> Self {
+        let whole = !request_headers.contains_key(header::RANGE);
+        let mut varies = false;
+        for (encoding, extension) in [("br", ".br"), ("gzip", ".gz")] {
+            let mut path = self.path.clone().into_os_string();
+            path.push(extension);
+            let exists = tokio::fs::metadata(&path)
+                .await
+                .is_ok_and(|metadata| metadata.is_file());
+            if !exists {
+                continue;
+            }
+            varies = true;
+            if whole && accepts_encoding(request_headers, encoding) {
+                self.encoded = Some((encoding, path.into()));
+                break;
+            }
+        }
+        if varies {
+            self = self.header("vary", "Accept-Encoding");
+        }
+        self
+    }
+
+    fn served_path(&self) -> &Path {
+        self.encoded.as_ref().map_or(&self.path, |(_, path)| path)
+    }
+
+    fn stat(&self, metadata: &std::fs::Metadata) -> Stat {
+        let mut stat = stat_headers(metadata);
+        if let Some((encoding, _)) = &self.encoded {
+            stat.etag = format!("\"{}-{encoding}\"", stat.etag.trim_matches('"'));
+        }
+        stat
     }
 
     fn has_header(&self, name: &str) -> bool {
@@ -86,6 +124,10 @@ impl FileResponse {
                 headers.push((name.to_string(), value));
             }
         };
+        if let Some((encoding, _)) = &self.encoded {
+            set_default("content-encoding", (*encoding).into());
+            set_default("accept-ranges", "none".into());
+        }
         set_default("accept-ranges", "bytes".into());
         set_default("content-length", stat.size.to_string());
         set_default("last-modified", stat.last_modified.clone());
@@ -94,7 +136,7 @@ impl FileResponse {
     }
 
     pub async fn respond(self, request_headers: &HeaderMap, method: &Method) -> Response {
-        let metadata = match tokio::fs::metadata(&self.path).await {
+        let metadata = match tokio::fs::metadata(self.served_path()).await {
             Ok(metadata) if metadata.is_file() => metadata,
             Ok(_) => {
                 return internal_error_response(&anyhow::anyhow!(
@@ -109,7 +151,7 @@ impl FileResponse {
                 ));
             }
         };
-        let stat = stat_headers(&metadata);
+        let stat = self.stat(&metadata);
         self.respond_with_stat(&stat, request_headers, method).await
     }
 
@@ -141,7 +183,7 @@ impl FileResponse {
             let body = if header_only {
                 Ok(Body::empty())
             } else {
-                file_body(&self.path, 0, stat.size).await
+                file_body(self.served_path(), 0, stat.size).await
             };
             return match body {
                 Ok(body) => build(self.status, &headers, body),
@@ -381,8 +423,11 @@ impl StaticFiles {
         if !full.starts_with(&directory) {
             return HttpError::status(404).into_response();
         }
-        let file = FileResponse::new(full).header("cache-control", IMMUTABLE);
-        let metadata = match tokio::fs::metadata(&file.path).await {
+        let file = FileResponse::new(full)
+            .header("cache-control", IMMUTABLE)
+            .precompressed(headers)
+            .await;
+        let metadata = match tokio::fs::metadata(file.served_path()).await {
             Ok(metadata) => metadata,
             Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
                 return HttpError::status(401).into_response();
@@ -392,7 +437,7 @@ impl StaticFiles {
         if !metadata.is_file() {
             return HttpError::status(404).into_response();
         }
-        let stat = stat_headers(&metadata);
+        let stat = file.stat(&metadata);
         if is_not_modified(&stat, headers) {
             return not_modified(&stat, file.headers);
         }
@@ -434,4 +479,48 @@ pub async fn file_inside(root: &Path, relative: &str) -> Option<PathBuf> {
     let candidate = tokio::fs::canonicalize(root.join(relative)).await.ok()?;
     let metadata = tokio::fs::metadata(&candidate).await.ok()?;
     (metadata.is_file() && candidate != root && candidate.starts_with(&root)).then_some(candidate)
+}
+
+fn accepts_encoding(headers: &HeaderMap, encoding: &str) -> bool {
+    headers
+        .get_all(header::ACCEPT_ENCODING)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .any(|item| {
+            let (name, params) = item.split_once(';').unwrap_or((item, ""));
+            let refused = params
+                .trim()
+                .strip_prefix("q=")
+                .and_then(|quality| quality.trim().parse::<f32>().ok())
+                .is_some_and(|quality| quality <= 0.0);
+            name.trim().eq_ignore_ascii_case(encoding) && !refused
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::HeaderValue;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn compressed_copy_goes_only_to_clients_that_accept_it() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("app.js");
+        std::fs::write(&path, "original").unwrap();
+        std::fs::write(root.path().join("app.js.br"), "br").unwrap();
+        for (accepted, encoding, body) in [("gzip, br", Some("br"), "br"), ("gzip, br;q=0", None, "original")]
+        {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::ACCEPT_ENCODING, HeaderValue::from_static(accepted));
+            let file = FileResponse::new(path.clone()).precompressed(&headers).await;
+            let response = file.respond(&headers, &Method::GET).await;
+            let sent = response.headers().get(header::CONTENT_ENCODING);
+            assert_eq!(sent.map(|value| value.to_str().unwrap()), encoding);
+            assert_eq!(response.headers()[header::VARY], "Accept-Encoding");
+            let bytes = axum::body::to_bytes(response.into_body(), 100).await.unwrap();
+            assert_eq!(bytes, body);
+        }
+    }
 }

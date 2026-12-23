@@ -3,7 +3,11 @@ import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { readFileSync } from "node:fs";
+import { readdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { brotliCompress, constants, gzip } from "node:zlib";
 
 const pkg = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf-8")) as {
   version: string;
@@ -51,6 +55,50 @@ function appShellPlugin(shellFiles: Set<string>): Plugin {
           visit(chunk.fileName);
         }
       }
+    },
+  };
+}
+
+const COMPRESSIBLE = /\.(js|css|html|json|svg)$/;
+const MIN_COMPRESS_BYTES = 1024;
+
+// Must stay after VitePWA in the plugin list: sw.js has to exist by then.
+function precompressPlugin(): Plugin {
+  const brotli = promisify(brotliCompress);
+  const gz = promisify(gzip);
+  let outDir = "";
+  return {
+    name: "precompress",
+    apply: "build",
+    enforce: "post",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    closeBundle: {
+      order: "post",
+      sequential: true,
+      async handler() {
+        const entries = await readdir(outDir, { recursive: true, withFileTypes: true });
+        await Promise.all(
+          entries
+            .filter((entry) => entry.isFile() && COMPRESSIBLE.test(entry.name))
+            .map(async (entry) => {
+              const path = join(entry.parentPath, entry.name);
+              const source = await readFile(path);
+              if (source.length < MIN_COMPRESS_BYTES) return;
+              const [br, zipped] = await Promise.all([
+                brotli(source, {
+                  params: {
+                    [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT,
+                    [constants.BROTLI_PARAM_SIZE_HINT]: source.length,
+                  },
+                }),
+                gz(source, { level: 9 }),
+              ]);
+              await Promise.all([writeFile(`${path}.br`, br), writeFile(`${path}.gz`, zipped)]);
+            }),
+        );
+      },
     },
   };
 }
@@ -109,6 +157,7 @@ export default defineConfig(({ mode }) => {
           enabled: false,
         },
       }),
+      precompressPlugin(),
     ],
     base: "/webapp/",
     define: {

@@ -73,6 +73,8 @@ pub async fn serve_webapp(
             return FileResponse::new(candidate)
                 .media_type(&media_type)
                 .header("cache-control", cache)
+                .precompressed(&headers)
+                .await
                 .respond(&headers, &method)
                 .await;
         }
@@ -87,6 +89,8 @@ pub async fn serve_webapp(
     FileResponse::new(dist.join("index.html"))
         .media_type("text/html; charset=utf-8")
         .header("cache-control", NO_CACHE)
+        .precompressed(&headers)
+        .await
         .respond(&headers, &method)
         .await
 }
