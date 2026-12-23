@@ -145,7 +145,9 @@ async fn crypto_payments_callback(event: CallbackEvent) -> HandlerResult {
     let usdt_bep20 = wallets_repo::get_wallet_by_type(db, "USDT-BEP20").await.is_some();
     let ton = wallets_repo::get_wallet_by_type(db, "TON").await.is_some();
     let pol = wallets_repo::get_wallet_by_type(db, "POL").await.is_some();
-    let nano = wallets_repo::get_wallet_by_type(db, "NANO").await.is_some();
+    // Nano also needs its rate: with arz_nano at 0 no invoice can be priced
+    let nano = wallets_repo::get_wallet_by_type(db, "NANO").await.is_some()
+        && settings_value(Some(&settings), "arz_nano") > 0;
     if !(trx || usdt || usdt_ton || usdt_bep20 || ton || pol || nano) {
         alert(&event, static_text(texts::NO_CRYPTO_WALLET_ALERT)).await?;
         return stop_propagation();

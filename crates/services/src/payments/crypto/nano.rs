@@ -4,13 +4,18 @@ use async_trait::async_trait;
 use pgb_domain::models::{CryptoPayments, Wallet};
 use serde_json::{Value, json};
 
-use super::{CryptoChain, Fact, TxDetails, amount_matches, tx_seconds};
+use super::{CRYPTO_TX_TIME_TOLERANCE_SECONDS, CryptoChain, Fact, TxDetails, amount_matches, tx_seconds};
 use crate::Ctx;
 use crate::payments::support::{get, py_str, truthy};
 
 // A public, keyless Nano node RPC (https://docs.nano.org/commands/rpc-protocol/).
 const NANO_RPC: &str = "https://node.somenano.com/proxy";
-const HISTORY_COUNT: &str = "100";
+const HISTORY_COUNT: usize = 100;
+const RECEIVABLE_COUNT: usize = 100;
+// At most this many receivable pages are read (offset paging); a longer list fails the check.
+const RECEIVABLE_PAGES: usize = 10;
+// Send-block times are asked for in chunks of this many hashes.
+const BLOCKS_INFO_CHUNK: usize = 100;
 // 1 XNO = 10^30 raw; invoices carry 6 decimals, so amounts are compared in micro-XNO (10^24 raw).
 const RAW_PER_MICRO_XNO: u128 = 1_000_000_000_000_000_000_000_000;
 
@@ -73,7 +78,9 @@ pub fn parse_history(data: &Value) -> Vec<NanoTransfer> {
                 send_hash: send_hash.to_uppercase(),
                 from: text(get(row, "account")).unwrap_or_else(|| "N/A".to_string()),
                 amount_raw: text(get(row, "amount"))?,
-                timestamp: tx_seconds(get(row, "local_timestamp")),
+                // The receive block's own time is not the payment time; the send block's time
+                // comes from `blocks_info` (apply_send_times).
+                timestamp: None,
                 height: text(get(row, "height")),
             })
         })
@@ -105,7 +112,8 @@ pub fn parse_receivable(data: &Value) -> Vec<NanoTransfer> {
         .collect()
 }
 
-/// Send-block times from `blocks_info`, so a receivable payment is held to the invoice window.
+/// Send-block times from `blocks_info`, so every payment, pocketed or not, is held to the
+/// invoice window by the time it was sent.
 pub fn apply_send_times(transfers: &mut [NanoTransfer], data: &Value) {
     for transfer in transfers.iter_mut() {
         let info = get(get(data, "blocks"), &transfer.send_hash);
@@ -129,39 +137,99 @@ async fn rpc(http: &reqwest::Client, body: Value) -> anyhow::Result<Value> {
     Ok(data)
 }
 
-async fn fetch_nano_transfers(http: &reqwest::Client, address: &str) -> anyhow::Result<Vec<NanoTransfer>> {
-    let history = rpc(
-        http,
-        json!({"action": "account_history", "account": address, "count": HISTORY_COUNT, "raw": "true"}),
-    )
-    .await?;
-    let mut found = parse_history(&history);
-    let receivable = rpc(
-        http,
-        json!({"action": "receivable", "account": address, "count": HISTORY_COUNT, "source": "true"}),
-    )
-    .await?;
-    let seen: HashSet<String> = found.iter().map(|transfer| transfer.send_hash.clone()).collect();
-    let mut waiting: Vec<NanoTransfer> = parse_receivable(&receivable)
-        .into_iter()
-        .filter(|transfer| !seen.contains(&transfer.send_hash))
-        .collect();
-    if !waiting.is_empty() {
-        let hashes: Vec<&str> = waiting
-            .iter()
-            .map(|transfer| transfer.send_hash.as_str())
-            .collect();
-        match rpc(http, json!({"action": "blocks_info", "hashes": hashes})).await {
-            Ok(info) => apply_send_times(&mut waiting, &info),
-            Err(err) => tracing::warn!("Nano send times unavailable: {err:#}"),
+/// True when the history page may hold more receives that matter: it is full and its oldest
+/// block is not older than the oldest open invoice (a block with no known time counts as old).
+pub fn history_cut_short(history: &Value, oldest_invoice: Option<i64>) -> bool {
+    let Value::Array(rows) = get(history, "history") else {
+        return false;
+    };
+    if rows.len() < HISTORY_COUNT {
+        return false;
+    }
+    let Some(oldest_invoice) = oldest_invoice else {
+        return false;
+    };
+    rows.last()
+        .and_then(|row| tx_seconds(get(row, "local_timestamp")))
+        .is_some_and(|time| time >= oldest_invoice - CRYPTO_TX_TIME_TOLERANCE_SECONDS)
+}
+
+async fn fetch_nano_transfers(
+    http: &reqwest::Client,
+    address: &str,
+    pending: &[CryptoPayments],
+) -> anyhow::Result<Vec<NanoTransfer>> {
+    // Receivable first, then history: a send pocketed between the two reads is then in history,
+    // never in neither.
+    let mut waiting = Vec::new();
+    let mut complete = false;
+    for page in 0..RECEIVABLE_PAGES {
+        let receivable = rpc(
+            http,
+            json!({"action": "receivable", "account": address, "count": RECEIVABLE_COUNT.to_string(),
+                   "offset": (page * RECEIVABLE_COUNT).to_string(), "source": "true"}),
+        )
+        .await?;
+        let batch = parse_receivable(&receivable);
+        let full = batch.len() >= RECEIVABLE_COUNT;
+        waiting.extend(batch);
+        if !full {
+            complete = true;
+            break;
         }
     }
-    tracing::info!(
-        "Nano via {NANO_RPC}: {} received, {} receivable",
-        found.len(),
-        waiting.len()
+    anyhow::ensure!(
+        complete,
+        "Nano receivable list longer than {} entries, check incomplete",
+        RECEIVABLE_PAGES * RECEIVABLE_COUNT
     );
-    found.extend(waiting);
+
+    let history = rpc(
+        http,
+        json!({"action": "account_history", "account": address,
+               "count": HISTORY_COUNT.to_string(), "raw": "true"}),
+    )
+    .await?;
+    let oldest_invoice = pending.iter().map(|payment| payment.createtime).min();
+    anyhow::ensure!(
+        !history_cut_short(&history, oldest_invoice),
+        "Nano history: more than {HISTORY_COUNT} blocks since the oldest open invoice, check incomplete"
+    );
+    let mut found = parse_history(&history);
+    let seen: HashSet<String> = found.iter().map(|transfer| transfer.send_hash.clone()).collect();
+    found.extend(
+        waiting
+            .into_iter()
+            .filter(|transfer| !seen.contains(&transfer.send_hash)),
+    );
+
+    // Only transfers whose amount pays an open invoice need their send time.
+    let wanted: Vec<String> = found
+        .iter()
+        .filter(|transfer| {
+            raw_to_xno(&transfer.amount_raw).is_some_and(|amount| {
+                amount > 0.0
+                    && pending
+                        .iter()
+                        .any(|payment| amount_matches(&payment.amount, amount).unwrap_or(false))
+            })
+        })
+        .map(|transfer| transfer.send_hash.clone())
+        .collect();
+    for chunk in wanted.chunks(BLOCKS_INFO_CHUNK) {
+        // include_not_found: a pruned or unknown hash stays untimed instead of failing the call
+        let info = rpc(
+            http,
+            json!({"action": "blocks_info", "hashes": chunk, "include_not_found": "true"}),
+        )
+        .await?;
+        apply_send_times(&mut found, &info);
+    }
+    tracing::info!(
+        "Nano via {NANO_RPC}: {} transfers, {} timed for open invoices",
+        found.len(),
+        wanted.len()
+    );
     Ok(found)
 }
 
@@ -202,10 +270,6 @@ impl CryptoChain for NanoChain {
     fn expiry_facts(&self) -> &[Fact] {
         self.credit_facts()
     }
-    // A send whose time the node could not report may only pay an invoice inside its TTL.
-    fn allow_untimed(&self) -> bool {
-        true
-    }
     fn expire_without_wallet(&self) -> bool {
         true
     }
@@ -226,9 +290,9 @@ impl CryptoChain for NanoChain {
         http: &reqwest::Client,
         _prep: &(),
         address: &str,
-        _pending: &[CryptoPayments],
+        pending: &[CryptoPayments],
     ) -> anyhow::Result<Vec<NanoTransfer>> {
-        fetch_nano_transfers(http, address.trim()).await
+        fetch_nano_transfers(http, address.trim(), pending).await
     }
 
     fn tx_time(&self, item: &NanoTransfer) -> anyhow::Result<Option<i64>> {
@@ -316,7 +380,8 @@ mod tests {
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].send_hash, SEND);
         assert_eq!(found[0].from, "nano_sender");
-        assert_eq!(found[0].timestamp, Some(1_700_000_000));
+        // The receive block's time is not the payment time; it comes from blocks_info.
+        assert_eq!(found[0].timestamp, None);
         assert_eq!(found[0].height.as_deref(), Some("7"));
         assert_eq!(found[1].send_hash, "AB".repeat(32));
         assert_eq!(found[1].timestamp, None);
@@ -342,6 +407,32 @@ mod tests {
         // Without `source`, the node maps each hash straight to its amount.
         let bare = parse_receivable(&json!({"blocks": {SEND: "42"}}));
         assert_eq!(bare[0].amount_raw, "42");
+    }
+
+    #[test]
+    fn a_full_history_page_still_inside_the_window_is_incomplete() {
+        let page = |time: &str| {
+            let rows: Vec<Value> = (0..HISTORY_COUNT)
+                .map(|_| json!({"type": "state", "subtype": "send", "local_timestamp": time}))
+                .collect();
+            json!({ "history": rows })
+        };
+        let invoice = Some(1_700_000_000);
+        // Oldest block on the page is newer than the invoice: older receives may be missing.
+        assert!(history_cut_short(&page("1700000100"), invoice));
+        // The page already reaches back past the invoice (with the time tolerance).
+        assert!(!history_cut_short(&page("1699990000"), invoice));
+        // A block with no known time is old.
+        assert!(!history_cut_short(&page("0"), invoice));
+        // No open invoice, or a short page: nothing is missing.
+        assert!(!history_cut_short(&page("1700000100"), None));
+        let short = json!({"history": [{"type": "state", "local_timestamp": "1700000100"}]});
+        assert!(!history_cut_short(&short, invoice));
+    }
+
+    #[test]
+    fn untimed_transfers_never_pay_an_invoice() {
+        assert!(!NanoChain.allow_untimed());
     }
 
     #[test]

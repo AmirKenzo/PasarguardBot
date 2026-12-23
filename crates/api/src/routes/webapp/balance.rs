@@ -144,6 +144,10 @@ async fn enabled_crypto_currencies(state: &ApiState, settings: &Settings) -> Vec
     let mut enabled = Vec::new();
     if settings.flag("arz_mode") {
         for coin in COINS {
+            // Nano is offered only once its rate is set: with arz_nano at 0 no invoice can be priced
+            if coin.code == "nano" && int_setting(settings, coin.rate_key) <= 0 {
+                continue;
+            }
             if wallets::get_wallet_by_type(&state.app.db, coin.wallet_type)
                 .await
                 .is_some()
@@ -519,6 +523,9 @@ async fn deposit_crypto(
             return Err(Fail::refused(fa("api_balance.invoice_not_created")));
         };
         let rate = int_setting(&settings, coin.rate_key);
+        if coin.code == "nano" && rate <= 0 {
+            return Err(Fail::refused(fa("api_balance.bad_coin")));
+        }
         let arz = coin.wallet_type;
         let Some(wallet) = wallets::get_wallet_by_type(db, arz).await else {
             return Err(Fail::Refused(fa_with(

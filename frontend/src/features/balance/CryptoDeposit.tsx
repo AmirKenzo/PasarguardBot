@@ -21,7 +21,7 @@ function xnoToRaw(amount: string): string {
 }
 
 function paymentUri(currency: string, address: string, amount: string): string {
-  if (currency === "nano") return `nano:${address}?amount=${xnoToRaw(amount)}`;
+  if (currency.toLowerCase() === "nano") return `nano:${address}?amount=${xnoToRaw(amount)}`;
   return `${currency}:${address}?amount=${amount}`;
 }
 
