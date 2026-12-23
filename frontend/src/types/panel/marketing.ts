@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/marketing.py */
+/** Mirrors crates/api/src/models/panel/marketing.rs */
 import type { PagedRequest, PageMeta, PanelAuthRequest, PanelEnvelope } from "./common";
 
 export const DISCOUNT_CODE_PATTERN = /^[A-Za-z0-9_-]{2,40}$/;

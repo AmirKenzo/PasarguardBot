@@ -10,7 +10,7 @@ bun install
 bun run dev
 ```
 
-Open `http://localhost:5174` and use hash routing (e.g. `#/login`). API calls are proxied to the FastAPI backend at `http://127.0.0.1:8001` from `vite.config.ts`.
+Open `http://localhost:5174` and use hash routing (e.g. `#/login`). API calls are proxied to the bot's API at `http://127.0.0.1:8001` from `vite.config.ts`.
 
 If the bot/backend is not running locally and you want to preview against a real API, create `frontend/.env.local`:
 
@@ -44,12 +44,12 @@ bun install
 bun run build
 ```
 
-Output goes to `frontend/dist/`. The FastAPI backend serves `index.html` at `/api/webapp` and assets at `/webapp/assets`.
+Output goes to `frontend/dist/`. The bot serves `index.html` at `/api/webapp` and assets at `/webapp/assets`.
 
 Building the Docker image (see the repo `Dockerfile`) runs this automatically in a `frontend-build` stage, so `frontend/dist/` never needs to be committed to git.
 
 ## Run Full Stack
 
-1. Start the FastAPI backend (e.g. `python main.py`, with `FASTAPI_PORT` set in `.env`)
-2. Build the frontend: `cd frontend && bun install && bun run build`
+1. Build the frontend: `cd frontend && bun install && bun run build`
+2. Start the bot with `cargo run` (`FASTAPI_PORT` must be set in `.env`)
 3. Visit `http://localhost:<FASTAPI_PORT>/api/webapp`

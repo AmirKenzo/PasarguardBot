@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/common.py */
+/** Mirrors crates/api/src/models/webapp/common.rs */
 
 export interface WebAppUserData {
   id: number;

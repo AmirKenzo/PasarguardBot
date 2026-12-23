@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/upgrade.py */
+/** Mirrors crates/api/src/models/webapp/upgrade.rs */
 import type { WebAppAuthRequest } from "./common";
 
 export interface TimePlanItem {

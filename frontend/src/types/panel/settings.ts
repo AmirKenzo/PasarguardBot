@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/settings.py */
+/** Mirrors crates/api/src/models/panel/settings.rs */
 import type { PanelAuthRequest, PanelEnvelope } from "./common";
 
 export type PanelSettingValue = boolean | number | string | null;

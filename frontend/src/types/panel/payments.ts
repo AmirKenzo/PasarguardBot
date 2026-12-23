@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/payments.py */
+/** Mirrors crates/api/src/models/panel/payments.rs */
 import type { PanelAuthRequest, PanelEnvelope } from "./common";
 
 export interface PanelWalletRow {

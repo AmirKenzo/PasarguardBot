@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/renew.py */
+/** Mirrors crates/api/src/models/webapp/renew.rs */
 import type { WebAppAuthRequest } from "./common";
 
 export interface RenewPlanItem {

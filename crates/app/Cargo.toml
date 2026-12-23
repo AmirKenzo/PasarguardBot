@@ -1,0 +1,30 @@
+[package]
+name = "pasarguardbot"
+description = "PasarguardBot: Telegram bot, HTTP API and scheduled jobs in one service."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "pasarguardbot"
+path = "src/main.rs"
+
+[dependencies]
+pgb-core.workspace = true
+pgb-domain.workspace = true
+pgb-worker.workspace = true
+pgb-api.workspace = true
+pgb-migrate.workspace = true
+pgb-services.workspace = true
+pgb-bot.workspace = true
+pgb-telegram.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+mimalloc.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[lints]
+workspace = true

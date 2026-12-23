@@ -1,0 +1,33 @@
+[package]
+name = "pgb-core"
+description = "Configuration, database, Redis, i18n and send queue."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+name = "pgb_core"
+
+[dependencies]
+anyhow.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+base64.workspace = true
+sqlx.workspace = true
+redis = { workspace = true, features = ["tokio-rustls-comp", "tls-rustls-webpki-roots"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["registry"] }
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

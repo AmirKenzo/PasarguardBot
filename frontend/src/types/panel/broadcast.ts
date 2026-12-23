@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/broadcast.py */
+/** Mirrors crates/api/src/models/panel/broadcast.rs */
 import type { PanelAuthRequest, PanelEnvelope } from "./common";
 
 export interface PanelBroadcastJobRow {

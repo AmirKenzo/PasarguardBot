@@ -57,7 +57,7 @@ Restart the bot? (Y/n):
 
 ## وب‌سرور و HTTPS [#web]
 
-وب‌سرور داخلی (FastAPI) وب‌هوک پنل، وب‌اپ، پنل تحت وب و کال‌بک TonPays را سرو می‌کند.
+وب‌سرور داخلی وب‌هوک پنل، وب‌اپ، پنل تحت وب و کال‌بک TonPays را سرو می‌کند.
 
 | متغیر | پیش‌فرض | توضیح |
 |-------|---------|-------|
@@ -124,7 +124,6 @@ Restart the bot? (Y/n):
 | `REDIS_RETRY_INTERVAL_SECONDS` | `10.0` | فاصلهٔ تلاش دوباره برای اتصال |
 | `REDIS_SOCKET_CONNECT_TIMEOUT` | `2.0` | تایم‌اوت اتصال (ثانیه) |
 | `REDIS_SOCKET_TIMEOUT` | `0.0` | تایم‌اوت خواندن؛ `0` یعنی خاموش (لازم برای صف پیام). تغییرش ندهید |
-| `REDIS_HEALTH_CHECK_INTERVAL` | `30` | فاصلهٔ چک سلامت اتصال (ثانیه) |
 | `STATE_TTL_SECONDS` | `86400` | عمر وضعیت مکالمه (مرحلهٔ فعلی کاربر در ربات) |
 | `LOCK_TTL_SECONDS` | `300` | عمر قفل‌های داخلی (جلوگیری از کلیک/پرداخت تکراری) |
 | `CALLBACK_TTL_SECONDS` | `3600` | عمر داده‌های دکمه‌های شیشه‌ای |
@@ -133,7 +132,7 @@ Restart the bot? (Y/n):
 
 ## دیتابیس (Pool اتصال) [#db-pool]
 
-فقط برای MariaDB/MySQL/PostgreSQL (نه SQLite).
+ربات فقط با MariaDB و MySQL کار می‌کند.
 
 | متغیر | پیش‌فرض | توضیح |
 |-------|---------|-------|
@@ -162,10 +161,8 @@ Restart the bot? (Y/n):
 | `LOG_LEVEL` | `INFO` | `DEBUG`، `INFO`، `WARNING`، `ERROR` |
 | `LOG_DIR` | `./logs` | پوشهٔ لاگ؛ در Docker روی `/opt/pasarguardbot/logs` سرور مونت است |
 | `LOG_TO_FILE` | `true` | نوشتن `app.log` و `error.log` |
-| `LOG_USE_RICH` | `false` | خروجی رنگی کنسول |
-| `LOG_FORMAT` | `%(asctime)s \| %(levelname)-8s \| %(message)s` | قالب خطوط لاگ (فرمت استاندارد Python logging) |
+| `LOG_FORMAT` | `%(asctime)s \| %(levelname)-8s \| %(message)s` | قالب خطوط لاگ |
 | `LOG_MIDDLEWARE_DEBUG` | `false` | لاگ جزئیات هر آپدیت تلگرام (فقط عیب‌یابی) |
-| `LOG_HANDLER_EVENTS` | `false` | لاگ ورود به هندلرها در سطح DEBUG |
 | `LOG_APP_MAX_BYTES` | `5242880` (۵ مگ) | حجم هر فایل `app.log` قبل از چرخش |
 | `LOG_APP_BACKUP_COUNT` | `5` | تعداد فایل‌های قدیمی `app.log` |
 | `LOG_ERROR_MAX_BYTES` | `2097152` (۲ مگ) | حجم هر فایل `error.log` |
@@ -193,7 +190,6 @@ Restart the bot? (Y/n):
 | `MARIADB_PASSWORD` | تصادفی ۲۴ کاراکتری | رمز یوزر؛ همان رمزی که در `SQLALCHEMY_DATABASE_URL` است |
 | `PASARGUARDBOT_IMAGE_TAG` | `latest` یا `dev` | تگ ایمیج ربات: برنچ `main` ← `latest`، برنچ‌های دیگر ← نام برنچ. در هر آپدیت طبق برنچ انتخابی بازنویسی می‌شود |
 | `PASARGUARDBOT_CONFIG_DIR` | `/opt/pasarguardbot` | مسیر نصب، برای مونت‌های docker-compose |
-| `TELETHON_SESSION_PATH` | `sessions/KenzoSession` | فایل سشن تلگرام ربات (پیش‌فرض کد: `KenzoSession`) |
 
 <Callout type="error" title="رمز دیتابیس را فقط در .env عوض نکنید">
 MariaDB رمزها را فقط در **اولین** راه‌اندازی از `MARIADB_*` می‌خواند. اگر بعداً فقط `.env` را عوض کنید، رمز واقعی دیتابیس تغییر نمی‌کند و ربات دیگر وصل نمی‌شود.
@@ -219,7 +215,6 @@ SSL_KEYFILE=/var/lib/pasarguardbot/certs/bot.example.com/privkey.pem
 
 REDIS_URL=redis://redis:6379/0
 REDIS_NAMESPACE_PREFIX=pasarguardbot:mainbot
-TELETHON_SESSION_PATH=sessions/KenzoSession
 LOG_DIR=./logs
 LOG_TO_FILE=true
 LOG_LEVEL=INFO

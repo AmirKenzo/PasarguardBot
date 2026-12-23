@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/bot_reseller.py */
+/** Mirrors crates/api/src/models/webapp/bot_reseller.rs */
 
 import type { WebAppAuthRequest } from "./common";
 

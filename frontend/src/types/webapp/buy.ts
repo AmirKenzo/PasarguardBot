@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/buy.py */
+/** Mirrors crates/api/src/models/webapp/buy.rs */
 import type { WebAppAuthRequest } from "./common";
 
 export interface WebAppBuyPanelItem {

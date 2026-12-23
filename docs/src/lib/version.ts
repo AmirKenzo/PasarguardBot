@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Read version from repo-root pyproject.toml at build time (server-only). */
+/** Read version from repo-root Cargo.toml at build time (server-only). */
 export function getBotVersion(): string {
   try {
-    const raw = readFileSync(join(process.cwd(), '..', 'pyproject.toml'), 'utf8');
+    const raw = readFileSync(join(process.cwd(), '..', 'Cargo.toml'), 'utf8');
     const match = raw.match(/^version\s*=\s*"([^"]+)"/m);
     return match?.[1] ?? '0.0.0';
   } catch {

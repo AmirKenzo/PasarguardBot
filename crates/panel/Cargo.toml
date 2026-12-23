@@ -1,0 +1,22 @@
+[package]
+name = "pgb-panel"
+description = "Bot-side PasarGuard panel access: credentials, token refresh and re-exports of pasarguard-api."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+name = "pgb_panel"
+
+[dependencies]
+pasarguard-api.workspace = true
+pgb-core.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

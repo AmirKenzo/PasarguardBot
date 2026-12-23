@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/tools.py */
+/** Mirrors crates/api/src/models/panel/tools.rs */
 import type { PanelAuthRequest, PanelEnvelope, PanelOption } from "./common";
 
 export interface PanelSystemMetrics {

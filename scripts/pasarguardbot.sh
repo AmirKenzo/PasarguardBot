@@ -8,13 +8,14 @@
 set -euo pipefail
 
 # ── Paths & constants ──────────────────────────────────────────────────────────
-readonly SCRIPT_VERSION="1.3.3"
+readonly SCRIPT_VERSION="1.4.0"
 readonly CONFIG_DIR="/opt/pasarguardbot"
 readonly COMPOSE_FILE="${CONFIG_DIR}/docker-compose.yml"
 readonly ENV_FILE="${CONFIG_DIR}/.env"
 readonly INSTALL_MODE_FILE="${CONFIG_DIR}/.install_mode"
 readonly INSTALL_BRANCH_FILE="${CONFIG_DIR}/.install_branch"
 readonly APP_DIR="${CONFIG_DIR}/app"
+readonly BACKUP_DIR="${CONFIG_DIR}/backups"
 readonly CONF_DIR="${CONFIG_DIR}/conf"
 readonly RUN_DIR="${CONFIG_DIR}/run"
 readonly PHPMYADMIN_DIR="${CONFIG_DIR}/phpmyadmin"
@@ -29,7 +30,9 @@ readonly NETPLAN_FIX_INSTALLED="${CONFIG_DIR}/${NETPLAN_FIX_SCRIPT_NAME}"
 readonly NETPLAN_FIX_RAW_URL="${SCRIPT_RAW_URL/pasarguardbot.sh/${NETPLAN_FIX_SCRIPT_NAME}}"
 readonly COMPOSE_RAW_URL="https://raw.githubusercontent.com/AmirKenzo/PasarguardBot/${REPO_BRANCH}/docker-compose.yml"
 readonly ENV_EXAMPLE_RAW_URL="https://raw.githubusercontent.com/AmirKenzo/PasarguardBot/${REPO_BRANCH}/.env.example"
-readonly REPO_GIT_URL="https://github.com/AmirKenzo/PasarguardBot.git"
+# Override while testing: PASARGUARDBOT_BUNDLE_URL=file:///root/pasarguardbot-linux-x86_64.tar.gz
+readonly BUNDLE_URL="${PASARGUARDBOT_BUNDLE_URL:-https://github.com/AmirKenzo/PasarguardBot/releases/latest/download/pasarguardbot-linux-x86_64.tar.gz}"
+readonly BOT_UNIT="/etc/systemd/system/pasarguardbot.service"
 readonly PHPMYADMIN_ARCHIVE_URL="https://files.phpmyadmin.net/phpMyAdmin/5.2.2/phpMyAdmin-5.2.2-all-languages.tar.gz"
 readonly BOT_IMAGE="ghcr.io/amirkenzo/pasarguardbot"
 readonly FASTAPI_PORT_DEFAULT=6160
@@ -254,11 +257,6 @@ get_repo_branch() {
     printf '%s' "$DEFAULT_REPO_BRANCH"
 }
 
-repo_archive_url() {
-    local branch="${1:-$(get_repo_branch)}"
-    printf 'https://github.com/AmirKenzo/PasarguardBot/archive/refs/heads/%s.tar.gz' "$branch"
-}
-
 compose_raw_url_for_branch() {
     local branch="${1:-$(get_repo_branch)}"
     printf 'https://raw.githubusercontent.com/AmirKenzo/PasarguardBot/%s/docker-compose.yml' "$branch"
@@ -344,9 +342,9 @@ is_installed() {
         docker) [[ -f "$COMPOSE_FILE" ]] ;;
         native)
             # Empty APP_DIR from mkdir is not a real install.
-            [[ -f "${APP_DIR}/main.py" ]] || [[ -f /etc/systemd/system/pasarguardbot.service ]]
+            [[ -x "${APP_DIR}/pasarguardbot" || -f "$BOT_UNIT" ]]
             ;;
-        *) [[ -f "$COMPOSE_FILE" || -f "${APP_DIR}/main.py" ]] ;;
+        *) [[ -f "$COMPOSE_FILE" || -x "${APP_DIR}/pasarguardbot" || -f "$BOT_UNIT" ]] ;;
     esac
 }
 
@@ -363,6 +361,19 @@ require_native_os() {
             die "Native install is supported on Debian/Ubuntu (apt-get) only. Detected: ${OS_PRETTY_NAME} (${PKG_MANAGER}). Use Docker install instead."
             ;;
     esac
+    [[ "$(uname -m)" == "x86_64" ]] || die "Native install is available for x86_64 only. Detected: $(uname -m)."
+}
+
+require_mysql_url() {
+    local url
+    url="$(get_env_value SQLALCHEMY_DATABASE_URL)"
+    url="${url#[\"\']}"
+    [[ "$url" == mysql* || "$url" == mariadb* ]] \
+        || die "This version supports MySQL/MariaDB only, but SQLALCHEMY_DATABASE_URL in ${ENV_FILE} uses another database. Nothing was changed."
+}
+
+require_native_branch() {
+    [[ "$1" == "main" ]] || die "Native installs use releases only. Choose main, or use Docker for ${1}."
 }
 
 # ── OS detection & bootstrap ───────────────────────────────────────────────────
@@ -794,7 +805,7 @@ check_required_ports() {
 }
 
 ensure_config_dirs() {
-    mkdir -p "$CONFIG_DIR"/{logs,sessions,data/mariadb,data/redis,conf,run,app,phpmyadmin}
+    mkdir -p "$CONFIG_DIR"/{logs,sessions,data/mariadb,data/redis,data/pwa_icons,conf,run,app,phpmyadmin}
     # 755 so service users (mysql) can traverse; secrets stay in .env mode 600.
     chmod 755 "$CONFIG_DIR"
     chmod 755 "$RUN_DIR" "$CONF_DIR" "${CONFIG_DIR}/data" 2>/dev/null || true
@@ -899,16 +910,15 @@ get_installed_bot_version() {
 
     mode="$(get_install_mode)"
     if [[ "$mode" == "native" ]]; then
+        version="$("${APP_DIR}/pasarguardbot" --version 2>/dev/null | awk '{print $NF}' || true)"
+        if [[ -n "$version" ]]; then
+            format_version "$version"
+            return 0
+        fi
+        # Python installs (before v4), shown until they are updated.
         pyproject="${APP_DIR}/pyproject.toml"
         if [[ -f "$pyproject" ]]; then
             version="$(grep -m1 '^version[[:space:]]*=' "$pyproject" | sed -E 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/')"
-            if [[ -n "$version" ]]; then
-                format_version "$version"
-                return 0
-            fi
-        fi
-        if [[ -d "${APP_DIR}/.git" ]] && command -v git &>/dev/null; then
-            version="$(git -C "$APP_DIR" describe --tags --always 2>/dev/null || true)"
             if [[ -n "$version" ]]; then
                 format_version "$version"
                 return 0
@@ -1301,7 +1311,7 @@ pull_images() {
     info "Pulling Docker images..."
     if ! docker_compose pull; then
         err "Failed to pull one or more images."
-        err "If the bot image fails: check GHCR availability and that your CPU architecture is supported (amd64/arm64)."
+        err "If the bot image fails: check GHCR availability and that your CPU architecture is supported (amd64)."
         die "docker compose pull failed."
     fi
     ok "Images pulled."
@@ -1756,12 +1766,8 @@ install_native_packages() {
         php-zip \
         curl \
         ca-certificates \
-        git \
-        tar \
-        build-essential \
-        libffi-dev \
-        libssl-dev \
-        pkg-config
+        iputils-ping \
+        tar
 
     # Leave any pre-existing system MariaDB/Redis services alone (they keep 3306/6379).
     # PasarguardBot uses isolated instances on 6162/6161 only.
@@ -1810,9 +1816,8 @@ EOF
 }
 
 write_native_systemd_units() {
-    local mysqld_bin uv_bin redis_bin
+    local mysqld_bin redis_bin
     mysqld_bin="$(find_mysqld_bin)" || die "mysqld/mariadbd not found after package install."
-    uv_bin="$(command -v uv)" || die "uv not found after install."
     redis_bin="$(command -v redis-server)" || die "redis-server not found after package install."
 
     cat >/etc/systemd/system/pasarguardbot-redis.service <<EOF
@@ -1873,7 +1878,7 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
-    cat >/etc/systemd/system/pasarguardbot.service <<EOF
+    cat >"$BOT_UNIT" <<EOF
 [Unit]
 Description=PasarguardBot
 After=network.target pasarguardbot-mariadb.service pasarguardbot-redis.service
@@ -1881,14 +1886,12 @@ Wants=pasarguardbot-mariadb.service pasarguardbot-redis.service
 
 [Service]
 Type=simple
-WorkingDirectory=${APP_DIR}
+WorkingDirectory=${CONFIG_DIR}
 Environment=PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin
 EnvironmentFile=-${ENV_FILE}
-ExecStartPre=${uv_bin} run alembic upgrade head
-ExecStart=${uv_bin} run main.py
+ExecStart=${APP_DIR}/pasarguardbot
 Restart=on-failure
 RestartSec=5
-TimeoutStartSec=120
 
 [Install]
 WantedBy=multi-user.target
@@ -2034,163 +2037,75 @@ EOF
     ok "phpMyAdmin installed at ${PHPMYADMIN_DIR}"
 }
 
-install_uv_binary() {
-    if command -v uv &>/dev/null; then
-        ok "uv already installed: $(uv --version 2>/dev/null | head -1)"
-        return 0
-    fi
-    info "Installing uv..."
-    curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
-    hash -r 2>/dev/null || true
-    if ! command -v uv &>/dev/null && [[ -x /root/.local/bin/uv ]]; then
-        ln -sf /root/.local/bin/uv /usr/local/bin/uv
-    fi
-    if ! command -v uv &>/dev/null && [[ -x "${HOME}/.local/bin/uv" ]]; then
-        ln -sf "${HOME}/.local/bin/uv" /usr/local/bin/uv
-    fi
-    command -v uv &>/dev/null || die "uv install failed."
-    ok "uv installed."
-}
-
-# Docs site (Fumadocs) is not needed on production servers.
-strip_non_runtime_files() {
-    [[ -d "$APP_DIR" ]] || return 0
-    rm -rf "${APP_DIR}/docs"
-}
-
-# Force local APP_DIR git tree to match remote branch (drops dirty tracked files).
-# Needed because MariaDB/uv may leave local edits that block plain `git checkout`.
-git_sync_app_dir_to_branch() {
-    local branch="$1" target_ref=""
-    git -C "$APP_DIR" remote set-url origin "$REPO_GIT_URL" 2>/dev/null || true
-    git -C "$APP_DIR" fetch --depth 1 origin "$branch" \
-        || die "git fetch origin ${branch} failed."
-
-    # Shallow fetch may only update FETCH_HEAD (origin/<branch> can be missing).
-    if git -C "$APP_DIR" rev-parse --verify "origin/${branch}" >/dev/null 2>&1; then
-        target_ref="origin/${branch}"
-    else
-        target_ref="FETCH_HEAD"
-    fi
-
-    git -C "$APP_DIR" reset --hard HEAD >/dev/null 2>&1 || true
-    git -C "$APP_DIR" clean -fd >/dev/null 2>&1 || true
-    git -C "$APP_DIR" checkout -f -B "$branch" "$target_ref" \
-        || die "git checkout ${branch} failed."
-    git -C "$APP_DIR" reset --hard "$target_ref" \
-        || die "git reset --hard ${target_ref} failed."
-}
-
-fetch_bot_source() {
-    local tmp tmpdir force_refresh="${1:-0}" branch="${2:-}" extracted="" archive_url
-    if [[ -z "$branch" ]]; then
-        branch="$(get_repo_branch)"
-    fi
-    archive_url="$(repo_archive_url "$branch")"
-    ensure_config_dirs
-
-    if [[ "$force_refresh" == "1" ]] && [[ -d "${APP_DIR}/.git" ]]; then
-        info "Updating existing git checkout in ${APP_DIR} (branch ${branch})..."
-        git_sync_app_dir_to_branch "$branch"
-        strip_non_runtime_files
-        set_install_branch "$branch"
-        ok "Source updated ($(git -C "$APP_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown))."
-        return 0
-    fi
-
-    if [[ "$force_refresh" == "1" ]] && [[ -f "${APP_DIR}/main.py" ]]; then
-        info "Refreshing bot source from GitHub archive (${branch})..."
-        tmp="$(mktemp)"
-        tmpdir="$(mktemp -d)"
-        if ! curl_download "$archive_url" "$tmp"; then
-            rm -f "$tmp"
-            rm -rf "$tmpdir"
-            explain_network_failure "download bot source archive"
-            exit 1
-        fi
-        tar -xzf "$tmp" -C "$tmpdir"
-        extracted="$(find "$tmpdir" -mindepth 1 -maxdepth 1 -type d | head -1)"
-        [[ -n "$extracted" ]] || die "Could not find extracted source directory."
-        # Preserve local venv / uv cache if present.
-        rm -rf "${APP_DIR}.bak"
-        mv "$APP_DIR" "${APP_DIR}.bak"
-        mv "$extracted" "$APP_DIR"
-        if [[ -d "${APP_DIR}.bak/.venv" ]]; then
-            mv "${APP_DIR}.bak/.venv" "${APP_DIR}/.venv"
-        fi
-        rm -rf "${APP_DIR}.bak" "$tmpdir"
-        rm -f "$tmp"
-        strip_non_runtime_files
-        set_install_branch "$branch"
-        ok "Source refreshed at ${APP_DIR}"
-        return 0
-    fi
-
-    if [[ -d "${APP_DIR}/.git" ]]; then
-        info "Updating existing git checkout in ${APP_DIR} (branch ${branch})..."
-        git_sync_app_dir_to_branch "$branch"
-        strip_non_runtime_files
-        set_install_branch "$branch"
-        ok "Source updated ($(git -C "$APP_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown))."
-        return 0
-    fi
-
-    if [[ -f "${APP_DIR}/main.py" && -f "${APP_DIR}/pyproject.toml" ]]; then
-        strip_non_runtime_files
-        ok "App source already present at ${APP_DIR}"
-        set_install_branch "$branch"
-        return 0
-    fi
-
-    info "Downloading bot source from GitHub (${branch})..."
-    rm -rf "${APP_DIR}"
-    mkdir -p "$(dirname "$APP_DIR")"
-
-    if command -v git &>/dev/null && git clone --depth 1 --branch "$branch" "$REPO_GIT_URL" "$APP_DIR"; then
-        strip_non_runtime_files
-        set_install_branch "$branch"
-        ok "Cloned repository to ${APP_DIR}"
-        return 0
-    fi
-
-    warn "git clone failed — falling back to source tarball."
-    tmp="$(mktemp)"
-    tmpdir="$(mktemp -d)"
-    if ! curl_download "$archive_url" "$tmp"; then
-        rm -f "$tmp"
-        rm -rf "$tmpdir"
-        explain_network_failure "download bot source archive"
+download_bundle() {
+    local dest="$1" tmp
+    tmp="$(mktemp -d)"
+    info "Downloading the bot..."
+    if ! curl_get --max-time 600 -o "${tmp}/bundle.tar.gz" "$BUNDLE_URL" \
+        || ! curl_get -o "${tmp}/bundle.sha256" "${BUNDLE_URL}.sha256"; then
+        rm -rf "$tmp"
+        explain_network_failure "download the bot from ${BUNDLE_URL}"
         exit 1
     fi
-    tar -xzf "$tmp" -C "$tmpdir"
-    extracted="$(find "$tmpdir" -mindepth 1 -maxdepth 1 -type d | head -1)"
-    [[ -n "$extracted" ]] || die "Could not find extracted source directory."
-    mv "$extracted" "$APP_DIR"
-    rm -f "$tmp"
-    rm -rf "$tmpdir"
-    strip_non_runtime_files
-    set_install_branch "$branch"
-    ok "Source extracted to ${APP_DIR}"
+    if [[ "$(awk '{print $1}' "${tmp}/bundle.sha256")" != "$(sha256sum "${tmp}/bundle.tar.gz" | awk '{print $1}')" ]]; then
+        rm -rf "$tmp"
+        die "The downloaded bot is damaged (checksum mismatch). Nothing was changed; try again."
+    fi
+    rm -rf "$dest"
+    mkdir -p "$dest"
+    tar -xzf "${tmp}/bundle.tar.gz" --no-same-owner -C "$dest" || die "Could not unpack the bot."
+    rm -rf "$tmp"
+    chmod 755 "$dest"
+    [[ -f "${dest}/frontend/dist/index.html" && -n "$("${dest}/pasarguardbot" --version)" ]] \
+        || die "The downloaded bot does not run on this server. Nothing was changed."
+    ok "Downloaded $("${dest}/pasarguardbot" --version)."
 }
 
-link_native_app_paths() {
-    ln -sfn "$ENV_FILE" "${APP_DIR}/.env"
-    ln -sfn "${CONFIG_DIR}/logs" "${APP_DIR}/logs"
-    ln -sfn "${CONFIG_DIR}/sessions" "${APP_DIR}/sessions"
+# Python installs kept these inside the app directory, which updates now replace.
+keep_python_app_data() {
+    local from="$1" file
+    [[ -f "${from}/main.py" ]] || return 0
+    if [[ -d "${from}/data/pwa_icons" ]]; then
+        cp -a "${from}/data/pwa_icons/." "${CONFIG_DIR}/data/pwa_icons/"
+    fi
+    for file in "$from"/*.session; do
+        [[ -f "$file" ]] && cp -a "$file" "$CONFIG_DIR/"
+    done
+    return 0
 }
 
-sync_native_python_deps() {
-    info "Installing Python 3.14 and project dependencies with uv..."
-    (
-        cd "$APP_DIR"
-        uv python install 3.14
-        if [[ -f uv.lock ]]; then
-            uv sync --frozen --no-dev
-        else
-            uv sync --no-dev
-        fi
-    ) || die "uv sync failed."
-    ok "Python dependencies ready."
+activate_bundle() {
+    local staged="$1"
+    rm -rf "${APP_DIR}.old"
+    if [[ -d "$APP_DIR" ]]; then
+        keep_python_app_data "$APP_DIR"
+        mv "$APP_DIR" "${APP_DIR}.old"
+    fi
+    mv "$staged" "$APP_DIR"
+    # The bot runs in CONFIG_DIR, next to .env, logs, sessions and data.
+    ln -sfn "${APP_DIR}/frontend" "${CONFIG_DIR}/frontend"
+}
+
+restore_previous_app() {
+    [[ -d "${APP_DIR}.old" && -f "${APP_DIR}.old.service" ]] || return 1
+    rm -rf "${APP_DIR}.failed"
+    mv "$APP_DIR" "${APP_DIR}.failed"
+    mv "${APP_DIR}.old" "$APP_DIR"
+    cp "${APP_DIR}.old.service" "$BOT_UNIT"
+    systemctl daemon-reload
+}
+
+backup_native_database() {
+    local file
+    file="${BACKUP_DIR}/before-update-$(date +%Y%m%d-%H%M%S).sql.gz"
+    mkdir -p "$BACKUP_DIR"
+    chmod 700 "$BACKUP_DIR"
+    if ! mariadb-dump --socket="${CONFIG_DIR}/data/mariadb/pasarguardbot.sock" -u root \
+        --single-transaction --quick --routines pasarguardbot | gzip >"$file"; then
+        rm -f "$file"
+        return 1
+    fi
+    printf '%s' "$file"
 }
 
 native_systemctl() {
@@ -2213,7 +2128,8 @@ start_native_services() {
     wait_for_native_mariadb
     setup_native_mariadb_user
     native_systemctl enable --now pasarguardbot-phpmyadmin.service
-    native_systemctl enable --now pasarguardbot.service
+    native_systemctl enable pasarguardbot.service
+    native_systemctl restart pasarguardbot.service
     ok "Native services started."
 }
 
@@ -2281,26 +2197,20 @@ purge_pasarguardbot_everything() {
     ok "PasarguardBot fully purged from this server."
 }
 
+# A crashing bot looks active between restarts, so it must stay up for a while.
 wait_for_native_bot() {
-    local i=0
-    local max=90
+    local i
     info "Waiting for bot service..."
-    while (( i < max )); do
-        if systemctl is-active --quiet pasarguardbot.service; then
-            ok "Bot service is active."
-            return 0
-        fi
-        if systemctl is-failed --quiet pasarguardbot.service; then
+    for (( i = 0; i < 20; i++ )); do
+        sleep 1
+        if ! systemctl is-active --quiet pasarguardbot.service \
+            || [[ "$(systemctl show -p NRestarts --value pasarguardbot.service)" != "0" ]]; then
             warn "Bot service failed. Recent logs:"
             journalctl -u pasarguardbot -n 40 --no-pager || true
             return 1
         fi
-        sleep 2
-        i=$((i + 2))
     done
-    warn "Timed out waiting for bot service."
-    systemctl status pasarguardbot --no-pager || true
-    return 1
+    ok "Bot service is active."
 }
 
 show_native_install_summary() {
@@ -2393,6 +2303,7 @@ action_install_native() {
     info "Starting PasarguardBot native installation (branch=${branch}, no Docker)..."
     echo
     require_native_os
+    require_native_branch "$branch"
 
     if is_installed; then
         warn "Bot appears already installed (${CONFIG_DIR})."
@@ -2400,20 +2311,18 @@ action_install_native() {
         [[ "${confirm,,}" == "y" ]] || return 0
     fi
 
-    set_install_branch "$branch"
     check_disk_space
     check_required_ports native
     ensure_config_dirs
+    download_bundle "${APP_DIR}.new"
+    set_install_branch "$branch"
     install_native_packages
     generate_env_file native "$branch"
     write_native_redis_conf
     write_native_mariadb_conf
     init_native_mariadb_datadir
     install_phpmyadmin_files
-    install_uv_binary
-    fetch_bot_source 0 "$branch"
-    link_native_app_paths
-    sync_native_python_deps
+    activate_bundle "${APP_DIR}.new"
     write_native_systemd_units
     install_manager_command
     start_native_services
@@ -2602,6 +2511,8 @@ action_update_docker() {
     command -v docker &>/dev/null || die "Docker is not installed."
     docker info &>/dev/null || die "Docker daemon is not running."
 
+    require_mysql_url
+
     old_ver="$(get_installed_bot_version)"
     set_install_branch "$branch"
 
@@ -2629,32 +2540,58 @@ action_update_docker() {
     ok "Update complete (${old_ver} → ${new_ver}) [branch=${branch}, image=$(get_bot_image_tag)]."
 }
 
+print_restore_commands() {
+    local client="mariadb --socket=${CONFIG_DIR}/data/mariadb/pasarguardbot.sock -u root"
+    echo "  systemctl stop pasarguardbot"
+    echo "  ${client} -e 'DROP DATABASE pasarguardbot; CREATE DATABASE pasarguardbot CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'"
+    echo "  zcat $1 | ${client} pasarguardbot"
+    echo "  systemctl start pasarguardbot"
+}
+
 action_update_native() {
-    local old_ver new_ver branch="${1:-main}"
+    local old_ver new_ver dump branch="${1:-main}"
     require_native_os
+    require_native_branch "$branch"
+    require_mysql_url
     [[ -d "$APP_DIR" ]] || die "Native app directory missing: ${APP_DIR}"
 
     old_ver="$(get_installed_bot_version)"
-    set_install_branch "$branch"
-    info "Updating bot source from branch '${branch}'..."
-    fetch_bot_source 1 "$branch"
-    link_native_app_paths
-    sync_native_python_deps
-    if [[ -f "${APP_DIR}/scripts/pasarguardbot.sh" ]]; then
-        info "Refreshing manager script from updated source..."
-        install_manager_from_file "${APP_DIR}/scripts/pasarguardbot.sh"
-    fi
-    write_native_systemd_units
+    ensure_config_dirs
+    download_bundle "${APP_DIR}.new"
 
-    info "Restarting native services..."
-    native_systemctl restart pasarguardbot-redis.service || true
-    native_systemctl restart pasarguardbot-mariadb.service || true
-    native_systemctl restart pasarguardbot-phpmyadmin.service || true
-    native_systemctl restart pasarguardbot.service
-    wait_for_native_bot || true
+    native_systemctl start pasarguardbot-redis.service pasarguardbot-mariadb.service || true
+    wait_for_native_mariadb
+    info "Backing up the database..."
+    native_systemctl stop pasarguardbot.service || true
+    if ! dump="$(backup_native_database)"; then
+        native_systemctl start pasarguardbot.service || true
+        die "Database backup failed. The update was cancelled and the previous version is running again."
+    fi
+    ok "Database saved to ${dump}"
+
+    [[ -f "$BOT_UNIT" ]] && cp "$BOT_UNIT" "${APP_DIR}.old.service"
+    activate_bundle "${APP_DIR}.new"
+    write_native_systemd_units
+    set_install_branch "$branch"
+
+    info "Starting the new version..."
+    systemctl reset-failed pasarguardbot.service 2>/dev/null || true
+    native_systemctl enable pasarguardbot.service
+    native_systemctl restart pasarguardbot.service || true
+    if ! wait_for_native_bot; then
+        err "The new version did not start. The database from before the update is in ${dump}"
+        if restore_previous_app; then
+            systemctl reset-failed pasarguardbot.service 2>/dev/null || true
+            native_systemctl restart pasarguardbot.service || true
+            warn "The previous version (${old_ver}) was put back. If it does not start either, restore the database:"
+            print_restore_commands "$dump"
+            exit 1
+        fi
+        die "Update failed."
+    fi
 
     new_ver="$(get_installed_bot_version)"
-    ok "Update complete (${old_ver} → ${new_ver}) [branch=${branch}]."
+    ok "Update complete (${old_ver} → ${new_ver})."
 }
 
 # Download+install the manager script for $1 if it differs from what is

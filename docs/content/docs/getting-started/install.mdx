@@ -185,7 +185,6 @@ Choice [1]: `}
 | `SQLALCHEMY_DATABASE_URL` | `mysql+asyncmy://pasarguardbot:…@mariadb:3306/pasarguardbot` |
 | `REDIS_URL` | `redis://redis:6379/0` |
 | `FASTAPI_PORT` | `6160` |
-| `TELETHON_SESSION_PATH` | `sessions/KenzoSession` |
 | `CRYPTO_KEY` و `WEBHOOK_SECRET` | در **دیتابیس** (جدول `secrets`) با مقدار تصادفی ساخته می‌شوند — نه در `.env` |
 
 رمزهای دیتابیس یک‌بار در ترمینال چاپ می‌شوند. اگر از دستشان دادید، همیشه داخل `/opt/pasarguardbot/.env` هستند.
@@ -197,7 +196,7 @@ Choice [1]: `}
 
 اسکریپت فایل `docker-compose.yml` را از برنچ انتخابی دانلود و اعتبارسنجی می‌کند، ایمیج‌ها را از `ghcr.io/amirkenzo/pasarguardbot` می‌کشد و کانتینرها را بالا می‌آورد (تا ۹۰ ثانیه منتظر می‌ماند).
 
-در اولین اجرا، ربات خودش جدول‌های دیتابیس را می‌سازد (`alembic upgrade head`).
+در اولین اجرا، ربات خودش جدول‌های دیتابیس را می‌سازد.
 
 <Callout type="info">
 اولین بالا آمدن MariaDB ممکن است چند دقیقه طول بکشد. اگر ربات بلافاصله جواب نداد، یکی دو دقیقه صبر کنید.

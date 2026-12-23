@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/pwa.py */
+/** Mirrors crates/api/src/models/panel/pwa.rs */
 import type { ActionResponse, PanelAuthRequest, PanelEnvelope } from "./common";
 
 export interface PwaSettingsResponse extends PanelEnvelope {

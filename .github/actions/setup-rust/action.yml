@@ -1,0 +1,29 @@
+name: Set up Rust
+description: Installs the Rust version the Dockerfile builds with and restores the cargo cache.
+
+inputs:
+  components:
+    description: "Extra rustup components, comma separated"
+    default: ""
+  cache:
+    description: "Restore and save the cargo cache"
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Install toolchain
+      shell: bash
+      env:
+        COMPONENTS: ${{ inputs.components }}
+      run: |
+        version="$(sed -nE 's/^FROM rust:([0-9.]+).*/\1/p' Dockerfile)"
+        [ -n "$version" ] || { echo "::error::No Rust version found in the Dockerfile"; exit 1; }
+        rustup toolchain install "$version" --profile minimal ${COMPONENTS:+--component "$COMPONENTS"}
+        rustup default "$version"
+
+    - name: Cargo cache
+      if: ${{ inputs.cache == 'true' }}
+      uses: Swatinem/rust-cache@v2
+      with:
+        save-if: ${{ github.event_name != 'pull_request' }}

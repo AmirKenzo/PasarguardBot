@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/reseller.py */
+/** Mirrors crates/api/src/models/webapp/reseller.rs */
 import type { WebAppAuthRequest } from "./common";
 
 export interface WebAppResellerEnvelope {

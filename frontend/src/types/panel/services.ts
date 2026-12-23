@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/services.py */
+/** Mirrors crates/api/src/models/panel/services.rs */
 import type { PagedRequest, PageMeta, PanelAuthRequest, PanelEnvelope, PanelOption } from "./common";
 
 export interface PanelServiceRow {

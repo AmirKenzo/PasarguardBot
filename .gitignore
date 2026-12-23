@@ -24,3 +24,8 @@ business_connections.json
 
 # Admin-uploaded PWA icons (runtime data, not source)
 /data/pwa_icons/
+
+/target*
+
+!/crates/**/data/
+!/crates/**/logs/

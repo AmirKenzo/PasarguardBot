@@ -1,4 +1,4 @@
-/** Mirrors app/routers/webapp/trial.py */
+/** Mirrors crates/api/src/models/webapp/trial.rs */
 import type { WebAppAuthRequest } from "./common";
 
 /** Why a trial is or is not offered; the bot's own rules decide it. */

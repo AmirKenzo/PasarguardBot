@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/channels.py */
+/** Mirrors crates/api/src/models/panel/channels.rs */
 import type { PanelAuthRequest, PanelEnvelope } from "./common";
 
 export interface PanelChannelRow {

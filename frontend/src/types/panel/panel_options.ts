@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/panel_options.py */
+/** Mirrors crates/api/src/models/panel/panel_options.rs */
 import type { PagedRequest, PanelEnvelope, PageMeta } from "./common";
 
 /** Never add secret-bearing columns here (password, cookie) — the backend

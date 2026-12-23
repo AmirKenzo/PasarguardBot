@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/help_buttons.py */
+/** Mirrors crates/api/src/models/panel/help_buttons.rs */
 import type { PanelAuthRequest, PanelEnvelope } from "./common";
 
 export type HelpButtonKind = "link" | "app" | "text";

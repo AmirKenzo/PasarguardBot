@@ -8,7 +8,7 @@ bun run dev
 
 Open http://localhost:3000
 
-Content lives in `content/docs/` (MDX). Version badge is read from repo-root `pyproject.toml`.
+Content lives in `content/docs/` (MDX). Version badge is read from repo-root `Cargo.toml`.
 
 ```bash
 bun run build                      # local static export → out/

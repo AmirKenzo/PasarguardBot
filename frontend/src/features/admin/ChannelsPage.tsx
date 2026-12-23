@@ -61,7 +61,7 @@ const destinationLabels = (t: TFunction): Record<string, string> => ({
 });
 
 // Icon per report type — mirrors the bot's own "Log management" Telegram menu
-// (app/telegram/admin/logs/states.py: ALL_LOG_TYPES), which is also where
+// (crates/bot/src/plugins/admin/logs/states.rs: ALL_LOG_TYPES), which is also where
 // the picker's actual option list comes from (query.data.log_types).
 const REPORT_TYPE_ICONS: Record<string, LucideIcon> = {
   manual_card: CreditCard,

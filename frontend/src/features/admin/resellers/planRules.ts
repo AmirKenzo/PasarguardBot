@@ -1,6 +1,6 @@
 /**
  * Reseller plan rules for the admin plan form.
- * Mirrors app/services/reseller/plan_rules.py (RULES, validate_plan, normalize_plan); keep both in step.
+ * Mirrors crates/services/src/reseller/plan_rules.rs (RULES, validate_plan, normalize_plan); keep both in step.
  */
 import type { TFunction } from "i18next";
 

@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/bot_resellers.py */
+/** Mirrors crates/api/src/models/panel/bot_resellers.rs */
 
 import type { PanelAuthRequest } from "./common";
 

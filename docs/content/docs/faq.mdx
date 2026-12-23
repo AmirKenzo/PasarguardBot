@@ -29,12 +29,9 @@ pasarguardbot logs
 </Accordion>
 <Accordion title="BOT_TOKEN را عوض کردم ولی هنوز ربات قبلی جواب می‌دهد">
 
-سشن تلگرام ربات قبلی در پوشهٔ `sessions` ذخیره شده و با آن دوباره وصل می‌شود. ربات را متوقف کنید، فایل سشن را پاک کنید و دوباره راه بیندازید:
+ربات تا ری‌استارت نشود توکن جدید را نمی‌خواند. سشن هر ربات جدا ذخیره می‌شود و لازم نیست فایلی را پاک کنید:
 
 ```bash
-cd /opt/pasarguardbot
-docker compose stop bot
-rm -f sessions/KenzoSession.session
 pasarguardbot restart
 ```
 
