@@ -12,7 +12,7 @@ COPY frontend/ ./
 RUN bun run build
 
 # CI reads the Rust version from this line (.github/actions/setup-rust).
-FROM rust:1.99-slim-bookworm AS rust-build
+FROM rust:1.100-slim-bookworm AS rust-build
 
 ENV CARGO_BUILD_TARGET=x86_64-unknown-linux-musl
 
