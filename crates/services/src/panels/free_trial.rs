@@ -238,12 +238,13 @@ fn is_this_claims_user(found: &UserResponse, payload: &UserCreate, expires_at: i
 async fn create_on_panel(
     ctx: &Ctx,
     panel: &mut Panel,
+    user_id: i64,
     payload: &UserCreate,
     expires_at: i64,
 ) -> PanelResult<UserResponse> {
     let created = with_auth_retry(ctx, panel, |client| {
         let payload = payload.clone();
-        async move { client.add_user(&payload).await }
+        async move { client.add_user_for(user_id, &payload).await }
     })
     .await;
     let error = match created {
@@ -294,7 +295,7 @@ async fn provision(
         payload.expire = Some(expires_at.into());
         payload.note = Some(format!("{user_id}\ntest"));
         payload.data_limit_reset_strategy = Some(DataLimitResetStrategy::NoReset);
-        match create_on_panel(ctx, &mut handle, &payload, expires_at).await {
+        match create_on_panel(ctx, &mut handle, user_id, &payload, expires_at).await {
             Ok(user) => break (user, payload.username, expires_at),
             Err(err) if is_conflict(&err) && !retried => {
                 retried = true;

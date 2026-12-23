@@ -309,6 +309,17 @@ CREATE TABLE `panels` (
   PRIMARY KEY (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `pending_configs` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `panel_code` bigint(20) NOT NULL,
+  `panel_userid` bigint(20) NOT NULL,
+  `username` varchar(64) NOT NULL,
+  `telegram_id` bigint(20) NOT NULL,
+  `approved` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ix_pending_configs_panel_user` (`panel_code`,`panel_userid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `plans` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `price` float NOT NULL,

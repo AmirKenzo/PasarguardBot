@@ -9,6 +9,6 @@ pub use pasarguard_api::{
 };
 
 pub use auth::{PanelAuth, PanelAuthenticator, PanelCookieStore, PasswordProvider, RefreshLocks};
-pub use backends::{PanelBackend, PanelClient};
+pub use backends::{PanelBackend, PanelClient, PanelContact};
 pub use credential::{AuthType, Credential, credential_for_panel};
 pub use pgb_core::panel_type::PanelType;

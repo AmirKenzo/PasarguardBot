@@ -20,7 +20,7 @@ export interface PanelTypeOption {
   label: string;
   password_login: boolean;
   resellers: boolean;
-  webhooks: boolean;
+  config_import: boolean;
   required_permissions: string[];
   optional_permissions: string[];
 }
@@ -160,6 +160,42 @@ export interface PanelDetailSettingsResponse extends PanelEnvelope {
   reseller_buttons: PanelResellerButtonSettings;
   volume_plans: PanelVolumeUpgradePlan[];
   time_plans: PanelTimeUpgradePlan[];
+  own_webhook: boolean;
+  webhook_url?: string | null;
+  webhook_events: string[];
+}
+
+export interface PanelConfigImportRequest extends PanelCodeRequest {
+  page?: number;
+}
+
+export interface PanelConfigImportApproveRequest extends PanelCodeRequest {
+  last_id: number;
+}
+
+export interface PanelConfigImportRow {
+  username: string;
+  telegram_id: number;
+  approved: boolean;
+  started: boolean;
+  name?: string | null;
+}
+
+export interface PanelConfigImportResponse extends PanelEnvelope {
+  enabled: boolean;
+  total: number;
+  in_bot: number;
+  new: number;
+  waiting: number;
+  without_id: number;
+  bad_id: string[];
+  other_owner: string[];
+  expired: number;
+  unusable_name: number;
+  last_id: number;
+  page: number;
+  pages: number;
+  rows: PanelConfigImportRow[];
 }
 
 /** Every group is optional — only send the groups that changed. */

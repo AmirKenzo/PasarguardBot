@@ -102,24 +102,25 @@ pub async fn handle_user_expired(ctx: &Ctx, event: &WebhookEvent) -> anyhow::Res
         return Ok(());
     }
 
+    notify_expired(ctx, &service, &panel).await
+}
+
+pub async fn notify_expired(ctx: &Ctx, service: &Service, panel: &Panels) -> anyhow::Result<()> {
     if service.is_test == Some(true) {
-        return remove_test_service(ctx, &service, &panel, TestEnd::Time).await;
+        return remove_test_service(ctx, service, panel, TestEnd::Time).await;
     }
 
-    let key = if panel_expired_auto_delete_enabled(&panel) {
+    let key = if panel_expired_auto_delete_enabled(panel) {
         "webhook_notification_expired"
     } else {
         "webhook_notification_expired_no_delete"
     };
-    let owner = service_owner(&service)?;
+    let owner = service_owner(service)?;
     let message = bot_text(ctx, owner, key)
         .await
         .replace("{service_code}", &service.code.to_string())
         .replace("{config_name}", &service.username)
-        .replace(
-            "{grace_days}",
-            &panel_expired_grace_days(Some(&panel)).to_string(),
-        );
+        .replace("{grace_days}", &panel_expired_grace_days(Some(panel)).to_string());
 
     if notify_webhook_user(ctx, owner, &message, Mode::Html).await == Notified::Sent {
         tracing::info!(

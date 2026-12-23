@@ -25,6 +25,8 @@ const actionLabels = (t: TFunction): Record<string, string> => ({
   tx_approve: t("panel.audit.transactionApprove"),
   tx_reject: t("panel.audit.transactionReject"),
   panel_create: t("panel.common.addPanel"),
+  panel_config_import_approve: t("panel.panels.configImport.auditApprove"),
+  panel_config_import_stop: t("panel.panels.configImport.auditStop"),
   panel_update: t("panel.audit.panelUpdate"),
   panel_delete: t("panel.audit.panelDelete"),
   plan_create: t("panel.common.addPlan"),

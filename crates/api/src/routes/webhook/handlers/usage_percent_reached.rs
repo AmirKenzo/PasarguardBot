@@ -1,4 +1,5 @@
 use pgb_domain::format::{PyNum, format_size};
+use pgb_domain::models::Service;
 use pgb_services::Ctx;
 use pgb_services::billing::direct_pay::bot_text;
 use pgb_services::lifecycle::panel_webhook_notifications_enabled;
@@ -34,8 +35,17 @@ pub async fn handle_usage_percent_reached(ctx: &Ctx, event: &WebhookEvent) -> an
 
     let used_percent = event.used_percent.unwrap_or(0.0);
     let remaining = user.data_limit.unwrap_or(0) - user.used_traffic;
+    notify_low_volume(ctx, &service, remaining, used_percent).await
+}
+
+pub async fn notify_low_volume(
+    ctx: &Ctx,
+    service: &Service,
+    remaining: i64,
+    used_percent: f64,
+) -> anyhow::Result<()> {
     let remaining_text = format_size(Some(PyNum::Int(remaining)), 2);
-    let owner = service_owner(&service)?;
+    let owner = service_owner(service)?;
     let message = bot_text(ctx, owner, "webhook_notification_low_data")
         .await
         .replace("{remaining_volume}", &remaining_text)

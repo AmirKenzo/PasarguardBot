@@ -403,6 +403,10 @@
     "hours_minutes": "{count} h {rest} min"
   },
   "admin_logs": {
+    "configs_added": "🔗 <b>Automatic config adding</b>\n\n◾️ Panel: {panel}\n◾️ User ID: <code>{user_id}</code>\n◾️ {count} configs added:\n{configs}",
+    "configs_found": "🔎 <b>Automatic config adding</b>\n\n{count} new configs were found on panel {panel} and wait for your approval.",
+    "config_import_done": "✅ <b>Automatic config adding is done</b>\n\nEvery config of panel {panel} is in the bot, so it was turned off.",
+    "config_import_timed_out": "⏹ <b>Automatic config adding was turned off</b>\n\n{days} days have passed for panel {panel}. {left} configs were not added; turn it on again if needed.",
     "all_users": "all users",
     "active_service_users": "users with an active service",
     "payment_approved": "✅ Payment approved.",

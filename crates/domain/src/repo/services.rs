@@ -197,6 +197,34 @@ pub async fn find_by_panel_user(
     .await
 }
 
+pub async fn config_exists(
+    db: &Db,
+    conn: &mut AnyConnection,
+    panel_code: i64,
+    panel_userid: i64,
+    username: &str,
+) -> DbResult<bool> {
+    let count = db::fetch_int(
+        db,
+        conn,
+        "SELECT COUNT(*) FROM services WHERE in_panel = ? AND (panel_userid = ? OR username = ?)",
+        vec![panel_code.into(), panel_userid.into(), username.into()],
+    )
+    .await?;
+    Ok(count.unwrap_or(0) > 0)
+}
+
+pub async fn get_by_panel_userid(db: &Db, panel_code: i64, panel_userid: i64) -> DbResult<Option<Service>> {
+    let mut conn = db.pool().acquire().await?;
+    fetch_model::<Service>(
+        db,
+        &mut conn,
+        "WHERE in_panel = ? AND panel_userid = ? ORDER BY code LIMIT 1",
+        vec![panel_code.into(), panel_userid.into()],
+    )
+    .await
+}
+
 async fn models_or_log(db: &Db, tail: &str, binds: Vec<SqlValue>, message: &str) -> Vec<Service> {
     let result = async {
         let mut conn = db.pool().acquire().await?;

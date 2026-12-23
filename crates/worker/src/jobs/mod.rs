@@ -30,6 +30,16 @@ pub fn jobs() -> Vec<Job> {
             expiration::handle_service_expiration
         ),
         job!("check_low_volume", MINUTE, low_volume::check_low_volume),
+        job!(
+            "import_approved_configs",
+            MINUTE,
+            panels::config_import::import_approved_configs
+        ),
+        job!(
+            "find_new_configs",
+            10 * MINUTE,
+            panels::config_import::find_new_configs
+        ),
         job!("get_cookies", 5 * MINUTE, panels::cookie_refresh::get_cookies),
         job!(
             "get_prices_and_update",

@@ -14,6 +14,13 @@ use serde_json::json;
 
 mod nx;
 mod pasarguard;
+
+#[derive(Clone, Debug)]
+pub struct PanelContact {
+    pub user: UserResponse,
+    pub telegram_id: Option<String>,
+}
+
 #[async_trait]
 pub trait PanelBackend: Debug + Send + Sync {
     async fn add_user(&self, user: &UserCreate) -> PanelResult<UserResponse>;
@@ -43,13 +50,36 @@ pub trait PanelBackend: Debug + Send + Sync {
     async fn get_system_stats(&self, admin_username: Option<&str>) -> PanelResult<SystemStats>;
     async fn list_groups(&self) -> PanelResult<Vec<(i64, String)>>;
     async fn list_nodes(&self) -> PanelResult<Vec<(i64, String)>>;
+
+    async fn add_user_for(&self, _telegram_id: i64, user: &UserCreate) -> PanelResult<UserResponse> {
+        self.add_user(user).await
+    }
+
+    async fn set_owner(&self, user_id: i64, telegram_id: i64) -> PanelResult<UserResponse> {
+        let change = UserModify {
+            note: Some(telegram_id.to_string()),
+            ..UserModify::default()
+        };
+        self.modify_user_by_id(user_id, &change).await
+    }
+
     async fn missing_permissions(&self) -> PanelResult<Vec<&'static str>> {
         Ok(Vec::new())
     }
+
+    async fn list_contacts(&self) -> PanelResult<Vec<PanelContact>> {
+        Err(unsupported())
+    }
+
+    async fn get_contact(&self, _user_id: i64) -> PanelResult<PanelContact> {
+        Err(unsupported())
+    }
+
     fn pasarguard(&self) -> PanelResult<&PasarGuardClient> {
         Err(unsupported())
     }
 }
+
 #[derive(Clone, Debug)]
 pub struct PanelClient(Arc<dyn PanelBackend>);
 

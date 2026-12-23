@@ -1,3 +1,4 @@
+use pgb_domain::models::{Panels, Service};
 use pgb_services::Ctx;
 use pgb_services::billing::direct_pay::bot_text;
 use pgb_services::lifecycle::panel_webhook_notifications_enabled;
@@ -40,7 +41,14 @@ pub async fn handle_user_limited(ctx: &Ctx, event: &WebhookEvent) -> anyhow::Res
         "🚨 DATA EXHAUSTED - User {} has used all their data!",
         event.username
     );
-    let owner = service_owner(&service)?;
+    notify_used_up(ctx, &service, &panel).await
+}
+
+pub async fn notify_used_up(ctx: &Ctx, service: &Service, panel: &Panels) -> anyhow::Result<()> {
+    if service.is_test == Some(true) {
+        return remove_test_service(ctx, service, panel, TestEnd::Volume).await;
+    }
+    let owner = service_owner(service)?;
 
     let message = bot_text(ctx, owner, "webhook_notification_data_exhausted")
         .await

@@ -95,6 +95,7 @@ pub async fn finalize_admin_config(event: &AnyEvent, username: &str) -> HandlerR
     let code_service: i64 = rand::Rng::random_range(&mut rand::rng(), 10_000..=9_999_999);
     let gb_value: f64 = gb_config.trim().parse()?;
     let time_value = py_int(&time_config)?;
+    let target_user = py_int(&user_id_text)?;
     let client = panel_client(&panel);
     let mut new_user = UserCreate::new(username);
     new_user.group_ids = Some(panel_group_ids(ctx, &panel).await?);
@@ -102,7 +103,7 @@ pub async fn finalize_admin_config(event: &AnyEvent, username: &str) -> HandlerR
     new_user.expire = Some(day_to_timestamp(time_value).into());
     new_user.note = Some(user_id_text.clone());
     new_user.data_limit_reset_strategy = Some(DataLimitResetStrategy::NoReset);
-    let added_user = match client.add_user(&new_user).await {
+    let added_user = match client.add_user_for(target_user, &new_user).await {
         Ok(user) => user,
         Err(err) if is_panel_username_conflict(&err) => {
             respond(event, tr("manage_user.username_exists", &[]))
@@ -147,7 +148,6 @@ pub async fn finalize_admin_config(event: &AnyEvent, username: &str) -> HandlerR
         ],
     );
 
-    let target_user = py_int(&user_id_text)?;
     let buttons: InlineRows = vec![
         vec![styled_webview_button(
             fa("trial.details_button"),

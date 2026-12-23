@@ -200,6 +200,10 @@ pub const CHAIN: &[Revision] = &[
         id: "e4b7c1d9a2f5",
         steps: &[Step::Sql(include_sql!("e4b7c1d9a2f5_add_panel_type"))],
     },
+    Revision {
+        id: "a6d3f1b8c470",
+        steps: &[Step::Sql(include_sql!("a6d3f1b8c470_add_pending_configs_table"))],
+    },
 ];
 
 #[cfg(test)]

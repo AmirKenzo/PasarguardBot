@@ -4,6 +4,9 @@ import type {
   PanelButtonStyleResponse,
   PanelButtonStyleSaveRequest,
   PanelCodeRequest,
+  PanelConfigImportApproveRequest,
+  PanelConfigImportRequest,
+  PanelConfigImportResponse,
   PanelGroupsResponse,
   PanelListResponse,
   PanelOptionsRequest,
@@ -58,4 +61,16 @@ export function getPanelButtonStyle(body: PanelCodeRequest) {
 
 export function savePanelButtonStyle(body: PanelButtonStyleSaveRequest) {
   return panelPost<ActionResponse>("/panels/button-style/save", body);
+}
+
+export function getConfigImport(body: PanelConfigImportRequest) {
+  return panelPost<PanelConfigImportResponse>("/panels/config-import", body);
+}
+
+export function approveConfigImport(body: PanelConfigImportApproveRequest) {
+  return panelPost<ActionResponse>("/panels/config-import/approve", body);
+}
+
+export function stopConfigImport(body: PanelCodeRequest) {
+  return panelPost<ActionResponse>("/panels/config-import/stop", body);
 }

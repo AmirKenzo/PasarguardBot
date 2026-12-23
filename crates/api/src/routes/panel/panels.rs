@@ -10,7 +10,9 @@ use pgb_panel::PanelType;
 use pgb_panel::auth::{TokenError, verify_panel_password, verify_panel_token};
 use pgb_services::panels::Panel;
 use pgb_services::panels::auth::{authenticator, missing_permissions_text, refresh_panel_cookie};
+use pgb_services::panels::config_import;
 use pgb_services::panels::groups::AUTH_API_KEY;
+use pgb_services::panels::webhooks::{has_own_webhook, webhook_url};
 use serde_json::{Map, Value, json};
 
 use crate::Json;
@@ -24,7 +26,8 @@ use crate::models::panel::panel_options::{
 };
 use crate::models::panel::panels::{
     AUTH_TYPES, BUTTON_STYLES, PanelButtonSettingsPayload, PanelButtonStyleResponse,
-    PanelButtonStyleSaveRequest, PanelCodeRequest, PanelCustomBuySettingsPayload, PanelGroupOption,
+    PanelButtonStyleSaveRequest, PanelCodeRequest, PanelConfigImportApproveRequest, PanelConfigImportRequest,
+    PanelConfigImportResponse, PanelConfigImportRow, PanelCustomBuySettingsPayload, PanelGroupOption,
     PanelGroupsResponse, PanelListResponse, PanelRenewalSettingsPayload, PanelResellerButtonSettingsPayload,
     PanelResellerCapacitySettingsPayload, PanelRow, PanelSalesSettingsPayload, PanelSaveRequest,
     PanelSettingsResponse, PanelSettingsSaveRequest, PanelStatusResponse, PanelSubscriptionSettingsPayload,
@@ -37,6 +40,7 @@ use crate::response::Failure;
 use crate::routing::Router;
 use crate::state::ApiState;
 
+const CONFIG_IMPORT_PAGE_SIZE: usize = 20;
 const PLACEHOLDER_USERNAME: &str = "-";
 
 fn panel_display_keyboard_key(panel_code: i64) -> String {
@@ -52,6 +56,9 @@ pub fn router() -> Router {
         .post("/panel/panels/delete", delete_panel)
         .post("/panel/panels/settings", get_panel_settings)
         .post("/panel/panels/settings/save", save_panel_settings)
+        .post("/panel/panels/config-import", get_config_import)
+        .post("/panel/panels/config-import/approve", approve_config_import)
+        .post("/panel/panels/config-import/stop", stop_config_import)
         .post("/panel/panels/status", get_panel_status)
         .post("/panel/panels/groups", get_panel_groups)
         .post("/panel/panels/button-style", get_panel_button_style)
@@ -474,6 +481,14 @@ async fn settings_response(
         )?,
         volume_plans,
         time_plans,
+        own_webhook: has_own_webhook(panel),
+        webhook_url: webhook_url(&state.ctx().app.config.webapp_url, panel),
+        webhook_events: panel
+            .kind()
+            .webhook_events()
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
         ..PanelSettingsResponse::default()
     })
 }
@@ -614,6 +629,130 @@ async fn save_panel_settings(
         ops::upsert_panel(state, &actor, payload.code, values).await?;
         Ok(ActionResponse {
             message: Some(fa("api_panels.settings_saved").into()),
+            ..ActionResponse::default()
+        })
+    })
+    .await?;
+    Ok(Json(result))
+}
+
+async fn importable_panel(state: &ApiState, code: i64) -> anyhow::Result<Option<Panels>> {
+    let panel = queries::get_panel(state, code).await?;
+    Ok(panel.filter(|panel| panel.kind().supports_config_import()))
+}
+
+async fn get_config_import(
+    State(state): State<ApiState>,
+    caller: Caller,
+    Body(payload): Body<PanelConfigImportRequest>,
+) -> ApiResult<Json<PanelConfigImportResponse>> {
+    let state = &state;
+    let result = panel::run(state, &caller, &payload.auth, |_| async move {
+        let Some(panel) = importable_panel(state, payload.code).await? else {
+            return Ok(PanelConfigImportResponse::failure(fa(
+                "api_common.panel_code_not_found",
+            )));
+        };
+        let page = usize::try_from(payload.page).unwrap_or(0);
+        let view = match config_import::view(state.ctx(), &panel, page, CONFIG_IMPORT_PAGE_SIZE).await {
+            Ok(view) => view,
+            Err(err) => {
+                tracing::warn!("config import view of panel {} failed: {err:#}", panel.code);
+                return Ok(PanelConfigImportResponse::failure(fa(
+                    "config_import.panel_failed",
+                )));
+            }
+        };
+        let report = view.report;
+        Ok(PanelConfigImportResponse {
+            enabled: view.enabled,
+            total: report.total,
+            in_bot: report.in_bot,
+            new: view.new,
+            waiting: view.waiting,
+            without_id: report.without_id,
+            bad_id: report.bad_id,
+            other_owner: report.other_owner,
+            expired: report.expired,
+            unusable_name: report.unusable_name,
+            last_id: view.last_id,
+            page: view.page,
+            pages: view.pages,
+            rows: view
+                .rows
+                .into_iter()
+                .map(|row| PanelConfigImportRow {
+                    username: row.config.username,
+                    telegram_id: row.config.telegram_id,
+                    approved: row.config.approved,
+                    started: row.started,
+                    name: row.name,
+                })
+                .collect(),
+            ..PanelConfigImportResponse::default()
+        })
+    })
+    .await?;
+    Ok(Json(result))
+}
+
+async fn approve_config_import(
+    State(state): State<ApiState>,
+    caller: Caller,
+    Body(payload): Body<PanelConfigImportApproveRequest>,
+) -> ApiResult<Json<ActionResponse>> {
+    let state = &state;
+    let result = panel::run(state, &caller, &payload.auth, |actor| async move {
+        let Some(panel) = importable_panel(state, payload.code).await? else {
+            return Ok(ActionResponse::failure(fa("api_common.panel_code_not_found")));
+        };
+        let added = match config_import::approve(state.ctx(), &panel, payload.last_id).await {
+            Ok(added) => added,
+            Err(err) => {
+                tracing::warn!("config import of panel {} is tried again: {err:#}", panel.code);
+                return Ok(ActionResponse::failure(fa("config_import.panel_failed")));
+            }
+        };
+        audit_record(
+            state,
+            &actor,
+            "panel_config_import_approve",
+            Some("panel"),
+            Some(panel.code.to_string()),
+            detail(vec![("added", json!(added))]),
+        )
+        .await;
+        Ok(ActionResponse {
+            message: Some(fa_with("config_import.approved", &[("count", &added)])),
+            ..ActionResponse::default()
+        })
+    })
+    .await?;
+    Ok(Json(result))
+}
+
+async fn stop_config_import(
+    State(state): State<ApiState>,
+    caller: Caller,
+    Body(payload): Body<PanelCodeRequest>,
+) -> ApiResult<Json<ActionResponse>> {
+    let state = &state;
+    let result = panel::run(state, &caller, &payload.auth, |actor| async move {
+        let Some(panel) = importable_panel(state, payload.code).await? else {
+            return Ok(ActionResponse::failure(fa("api_common.panel_code_not_found")));
+        };
+        config_import::stop(state.ctx(), panel.code).await?;
+        audit_record(
+            state,
+            &actor,
+            "panel_config_import_stop",
+            Some("panel"),
+            Some(panel.code.to_string()),
+            None,
+        )
+        .await;
+        Ok(ActionResponse {
+            message: Some(fa("config_import.stopped").into()),
             ..ActionResponse::default()
         })
     })

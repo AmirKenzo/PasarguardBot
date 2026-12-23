@@ -6,9 +6,11 @@ import {
   Building2,
   Check,
   Clock,
+  Copy,
   Database,
   Gift,
   LayoutGrid,
+  Link2,
   PackagePlus,
   Palette,
   Plus,
@@ -36,9 +38,12 @@ import type {
   PanelVolumeUpgradePlan,
 } from "../../../types/panel";
 import { usePanelAction, usePanelQuery } from "../../../queries/usePanelApi";
+import { copyToClipboard } from "../../../lib/format";
+import { useToast } from "../../../components/ui/Toast";
+import { ConfigImportTab } from "./ConfigImportTab";
 import { STYLE_CLASSES, SWATCH_CLASSES } from "../keyboard/shared";
 
-type TabKey = "style" | "buttons" | "subscription" | "trial" | "renewal" | "addons" | "features" | "reseller";
+type TabKey = "style" | "buttons" | "subscription" | "trial" | "renewal" | "addons" | "features" | "reseller" | "configImport";
 
 function buttonDefs(t: TFunction): { key: keyof PanelButtonSettings; label: string; desc: string }[] {
   return [
@@ -216,9 +221,9 @@ export interface PanelSettingsModalProps {
 
 export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSettingsModalProps) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<TabKey>("style");
   const hasResellers = panelType?.resellers !== false;
-  const hasWebhooks = panelType?.webhooks !== false;
   const [draft, setDraft] = useState<PanelDetailSettingsResponse | null>(null);
   const [styleDraft, setStyleDraft] = useState<PanelButtonStyleResponse | null>(null);
   const [originalIconId, setOriginalIconId] = useState<string | null | undefined>(null);
@@ -339,8 +344,12 @@ export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSett
     { key: "addons", label: t("panel.panels.tab.addons"), icon: PackagePlus },
     { key: "features", label: t("panel.panels.tab.features"), icon: Sparkles },
     { key: "reseller", label: t("panel.panels.tab.reseller"), icon: Building2 },
+    { key: "configImport", label: t("panel.panels.configImport.tab"), icon: Link2 },
   ];
-  const visibleTabs = TABS.filter((tab) => tab.key !== "reseller" || hasResellers);
+  const hiddenTabs: TabKey[] = [];
+  if (!hasResellers) hiddenTabs.push("reseller");
+  if (!panelType?.config_import) hiddenTabs.push("configImport");
+  const visibleTabs = TABS.filter((tab) => !hiddenTabs.includes(tab.key));
 
   return (
     <FormModal
@@ -706,21 +715,42 @@ export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSett
             {activeTab === "renewal" && (
               <div className="space-y-4">
                 <p className="text-xs leading-relaxed text-muted">{t("panel.panels.renewalTabHint")}</p>
-                {hasWebhooks && (
-                  <>
-                    <Toggle
-                      checked={draft.renewal.webhook_notifications_enabled}
-                      onChange={(checked) =>
-                        setDraft({ ...draft, renewal: { ...draft.renewal, webhook_notifications_enabled: checked } })
-                      }
-                      label={t("panel.panels.webhookMethod")}
-                      hint={t("panel.panels.webhookMethodHint")}
-                    />
-                    <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 p-3">
-                      <AlertTriangle size={15} className="mt-0.5 shrink-0 text-danger" />
-                      <p className="text-xs font-semibold leading-relaxed text-danger">{t("panel.panels.webhookWarning")}</p>
+                <Toggle
+                  checked={draft.renewal.webhook_notifications_enabled}
+                  onChange={(checked) =>
+                    setDraft({ ...draft, renewal: { ...draft.renewal, webhook_notifications_enabled: checked } })
+                  }
+                  label={t("panel.panels.webhookMethod")}
+                  hint={t("panel.panels.webhookMethodHint")}
+                />
+                <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 p-3">
+                  <AlertTriangle size={15} className="mt-0.5 shrink-0 text-danger" />
+                  <p className="text-xs font-semibold leading-relaxed text-danger">
+                    {!draft.own_webhook
+                      ? t("panel.panels.webhookWarning")
+                      : draft.webhook_url
+                        ? t("panel.panels.ownWebhookSteps", { events: draft.webhook_events.join(", ") })
+                        : t("panel.panels.ownWebhookNoUrl")}
+                  </p>
+                </div>
+                {draft.webhook_url && (
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Input label={t("panel.panels.ownWebhookUrl")} value={draft.webhook_url} readOnly dir="ltr" />
                     </div>
-                  </>
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        void copyToClipboard(draft.webhook_url as string).then(
+                          () => toast.show(t("panel.panels.ownWebhookCopied"), "success"),
+                          () => undefined
+                        )
+                      }
+                    >
+                      <Copy size={14} />
+                      {t("panel.panels.ownWebhookCopy")}
+                    </Button>
+                  </div>
                 )}
                 <div>
                   <FieldLabel>{t("panel.panels.volumeRenewMode")}</FieldLabel>
@@ -773,6 +803,8 @@ export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSett
                 </div>
               </div>
             )}
+
+            {activeTab === "configImport" && code !== null && <ConfigImportTab code={code} />}
 
             {activeTab === "addons" && (
               <div className="space-y-4">

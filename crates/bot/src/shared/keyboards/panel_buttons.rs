@@ -13,6 +13,8 @@ use pgb_services::billing::panel_tools::{
 };
 use pgb_services::lifecycle::{panel_expired_auto_delete_enabled, panel_expired_grace_days};
 use pgb_services::panels::auth::panel_auth_type_label;
+use pgb_services::panels::config_import::import_enabled;
+use pgb_services::panels::webhooks::has_own_webhook;
 use pgb_services::reseller::plan_rules::{panel_reseller_button_enabled, panel_reseller_sale_flag};
 use pgb_services::webapp::panel_settings::{
     TimeUpgradePlan, VolumeUpgradePlan, panel_button_enabled, panel_display_mode, panel_time_plans,
@@ -253,19 +255,21 @@ pub fn build_panel_admin_settings_buttons(panel: &Panels) -> InlineRows {
             format!("panel_toggle_reseller_sale:{code}"),
         ));
     }
-    let mut renew_row = vec![button(
-        tr("panel_buttons.renew_volume_button", &[("mode", &renew_vol_short)]),
-        format!("panel_renew_volume_mode:{code}"),
-    )];
-    if kind.supports_webhooks() {
-        renew_row.insert(
-            0,
-            button(
-                tr("panel_buttons.alerts_button", &[("mode", &webhook)]),
-                format!("panel_webhook_notifications:{code}"),
-            ),
-        );
-    }
+    let alerts_action = if has_own_webhook(panel) {
+        "panel_webhook_setup"
+    } else {
+        "panel_webhook_notifications"
+    };
+    let renew_row = vec![
+        button(
+            tr("panel_buttons.alerts_button", &[("mode", &webhook)]),
+            format!("{alerts_action}:{code}"),
+        ),
+        button(
+            tr("panel_buttons.renew_volume_button", &[("mode", &renew_vol_short)]),
+            format!("panel_renew_volume_mode:{code}"),
+        ),
+    ];
 
     let mut rows: InlineRows = vec![
         vec![button(
@@ -361,6 +365,15 @@ pub fn build_panel_admin_settings_buttons(panel: &Panels) -> InlineRows {
             format!("panel_time_plans:{code}"),
         ),
     ]);
+    if kind.supports_config_import() {
+        rows.push(vec![button(
+            tr(
+                "panel_buttons.config_import_button",
+                &[("state", &flag(import_enabled(panel)))],
+            ),
+            format!("panel_config_import:{code}"),
+        )]);
+    }
     if panel.tunnel_url.as_deref().is_some_and(|url| !url.is_empty()) {
         rows.push(vec![button(
             tr("panel_buttons.clear_tunnel_button", &[]),

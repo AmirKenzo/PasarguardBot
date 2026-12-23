@@ -146,24 +146,33 @@ pub fn summarize_selected_groups(groups: &GroupList, selected_ids: &[i64]) -> St
     }
 }
 
-pub fn build_add_panel_group_message(groups: &GroupList, selected_ids: &[i64]) -> String {
-    tr(
+fn with_type_note(kind: PanelType, text: String) -> String {
+    match kind {
+        PanelType::PasarGuard => text,
+        PanelType::Nx => format!("{text}\n\n{}", tr("panel_groups.nx_note", &[])),
+    }
+}
+
+pub fn build_add_panel_group_message(kind: PanelType, groups: &GroupList, selected_ids: &[i64]) -> String {
+    let text = tr(
         "panel_groups.add_panel",
         &[
             ("groups", &build_group_list_text(groups)),
             ("selected", &summarize_selected_groups(groups, selected_ids)),
         ],
-    )
+    );
+    with_type_note(kind, text)
 }
 
-pub fn build_change_panel_group_message(groups: &GroupList, selected_ids: &[i64]) -> String {
-    tr(
+pub fn build_change_panel_group_message(kind: PanelType, groups: &GroupList, selected_ids: &[i64]) -> String {
+    let text = tr(
         "panel_groups.change_panel",
         &[
             ("groups", &build_group_list_text(groups)),
             ("selected", &summarize_selected_groups(groups, selected_ids)),
         ],
-    )
+    );
+    with_type_note(kind, text)
 }
 
 pub async fn fetch_panel_groups(ctx: &Ctx, panel: &Panels) -> Result<GroupList, PanelError> {

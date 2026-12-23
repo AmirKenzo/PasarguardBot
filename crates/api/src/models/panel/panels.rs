@@ -30,7 +30,7 @@ pub struct PanelTypeOption {
     pub label: String,
     pub password_login: bool,
     pub resellers: bool,
-    pub webhooks: bool,
+    pub config_import: bool,
     pub required_permissions: Vec<String>,
     pub optional_permissions: Vec<String>,
 }
@@ -43,7 +43,7 @@ fn panel_types() -> Vec<PanelTypeOption> {
             label: kind.label().to_string(),
             password_login: kind.supports_password_login(),
             resellers: kind.supports_resellers(),
-            webhooks: kind.supports_webhooks(),
+            config_import: kind.supports_config_import(),
             required_permissions: permission_labels(kind, kind.required_permissions()),
             optional_permissions: permission_labels(kind, kind.optional_permissions()),
         })
@@ -109,6 +109,53 @@ pub struct PanelTestResponse {
     pub error: Option<String>,
     pub message: Option<String>,
     pub latency_ms: Option<f64>,
+}
+
+#[derive(Debug, Clone, Validate)]
+pub struct PanelConfigImportRequest {
+    #[field(flatten)]
+    pub auth: PanelRequest,
+    pub code: i64,
+    #[field(default = 0)]
+    pub page: i64,
+}
+
+#[derive(Debug, Clone, Validate)]
+pub struct PanelConfigImportApproveRequest {
+    #[field(flatten)]
+    pub auth: PanelRequest,
+    pub code: i64,
+    pub last_id: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PanelConfigImportRow {
+    pub username: String,
+    pub telegram_id: i64,
+    pub approved: bool,
+    pub started: bool,
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, crate::Model)]
+pub struct PanelConfigImportResponse {
+    #[model(default = true)]
+    pub ok: bool,
+    pub error: Option<String>,
+    pub enabled: bool,
+    pub total: usize,
+    pub in_bot: usize,
+    pub new: usize,
+    pub waiting: usize,
+    pub without_id: usize,
+    pub bad_id: Vec<String>,
+    pub other_owner: Vec<String>,
+    pub expired: usize,
+    pub unusable_name: usize,
+    pub last_id: i64,
+    pub page: usize,
+    pub pages: usize,
+    pub rows: Vec<PanelConfigImportRow>,
 }
 
 pub fn coerce<T: Validate>(value: &Value) -> anyhow::Result<T> {
@@ -353,6 +400,9 @@ pub struct PanelSettingsResponse {
     pub reseller_buttons: PanelResellerButtonSettingsPayload,
     pub volume_plans: Vec<PanelVolumeUpgradePlanPayload>,
     pub time_plans: Vec<PanelTimeUpgradePlanPayload>,
+    pub own_webhook: bool,
+    pub webhook_url: Option<String>,
+    pub webhook_events: Vec<String>,
 }
 
 #[derive(Debug, Clone, Validate)]

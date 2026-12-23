@@ -180,6 +180,7 @@ async fn models_match_the_schema() {
             ManualAutoApproveRule,
             ManualCard,
             Panels,
+            PendingConfig,
             Plan,
             ReceiptHash,
             ReferralPayout,

@@ -27,6 +27,7 @@ use pgb_services::panels::groups::{
     get_add_panel_groups_from_redis, get_add_panel_type, get_cached_panel_groups, serialize_group_ids,
     step_data_to_group_ids, summarize_selected_groups,
 };
+use pgb_services::panels::webhooks::has_own_webhook;
 use pgb_services::reseller::plan_rules::panel_reseller_sale_flag;
 use pgb_services::subscriptions::links::resolve_subscription_link_mode;
 use pgb_services::webapp::panel_settings::{
@@ -35,6 +36,7 @@ use pgb_services::webapp::panel_settings::{
 };
 use serde_json::{Map, Value, json};
 
+use super::config_import_view::{approve_config_import, show_config_import, stop_config_import};
 use super::locations_view::{
     build_locations_view, build_node_prefixes_view, locations_edit_prompt, resolve_prefix_token,
 };
@@ -47,6 +49,7 @@ use super::service::{
     update_panel_buttons, url_prompt, value_text,
 };
 use super::states::{LOCATIONS_PANEL_KEY, PANEL_ADMIN_EXACT, PANEL_ADMIN_PREFIXES, STEP_WAITING_LOCATIONS};
+use super::webhook_view::show_webhook_setup;
 use crate::framework::{CallbackEvent, CallbackFilter, EventCommon, HandlerResult};
 use crate::keyboards::admin::panel_xui_buttons;
 use crate::keyboards::registry::style_label;
@@ -746,6 +749,9 @@ async fn panel_admin_callback_handler(event: CallbackEvent) -> HandlerResult {
             update_panel(ctx, code, vec![(field, value)]).await?;
             let panel = load_panel(ctx, code).await?.context("panel not found")?;
             alert(ev, message).await?;
+            if field == "webhook_notifications_enabled" && has_own_webhook(&panel) {
+                return show_webhook_setup(ev, &panel).await;
+            }
             update_panel_buttons(
                 ev,
                 &panel,
@@ -753,6 +759,32 @@ async fn panel_admin_callback_handler(event: CallbackEvent) -> HandlerResult {
                 &tr("admin_panels.server_status_pending", &[]),
             )
             .await?;
+        }
+        "panel_webhook_setup" => {
+            let code = int_at(&parts, 1)?;
+            if let Some(panel) = panel_or_alert(ev, code, &tr("admin_panels.panel_not_found", &[])).await? {
+                show_webhook_setup(ev, &panel).await?;
+            }
+        }
+        "panel_config_import" => {
+            let code = int_at(&parts, 1)?;
+            let page = if parts.len() > 2 { int_at(&parts, 2)? } else { 0 };
+            if let Some(panel) = panel_or_alert(ev, code, &tr("admin_panels.panel_not_found", &[])).await? {
+                show_config_import(ev, &panel, usize::try_from(page).unwrap_or(0)).await?;
+            }
+        }
+        "panel_config_import_ok" => {
+            let code = int_at(&parts, 1)?;
+            let last_id = int_at(&parts, 2)?;
+            if let Some(panel) = panel_or_alert(ev, code, &tr("admin_panels.panel_not_found", &[])).await? {
+                approve_config_import(ev, &panel, last_id).await?;
+            }
+        }
+        "panel_config_import_off" => {
+            let code = int_at(&parts, 1)?;
+            if let Some(panel) = panel_or_alert(ev, code, &tr("admin_panels.panel_not_found", &[])).await? {
+                stop_config_import(ev, &panel).await?;
+            }
         }
         "panel_ms_buttons" => {
             let code = int_at(&parts, 1)?;
@@ -1663,7 +1695,8 @@ async fn edit_add_group_selection(
     groups: &GroupList,
     selected: &[i64],
 ) -> HandlerResult {
-    let message = build_add_panel_group_message(groups, selected);
+    let kind = get_add_panel_type(event.ctx(), event.sender_id()).await;
+    let message = build_add_panel_group_message(kind, groups, selected);
     let buttons = build_group_selection_buttons(
         groups,
         selected,
@@ -1682,7 +1715,10 @@ async fn edit_change_group_selection(
     groups: &GroupList,
     selected: &[i64],
 ) -> HandlerResult {
-    let message = build_change_panel_group_message(groups, selected);
+    let kind = load_panel(event.ctx(), code)
+        .await?
+        .map_or_else(PanelType::default, |panel| panel.kind());
+    let message = build_change_panel_group_message(kind, groups, selected);
     let buttons = build_group_selection_buttons(
         groups,
         selected,

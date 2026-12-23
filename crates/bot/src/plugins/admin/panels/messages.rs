@@ -1271,7 +1271,8 @@ async fn send_add_group_selection(event: &MessageEvent, groups: GroupList) {
     cache_panel_groups("add", user_id, &groups, None);
     state::set_data(ctx, user_id, "panel_add_groups_list", groups_to_value(&groups)).await;
     state::set_data(ctx, user_id, "panel_selected_groups", Value::Array(Vec::new())).await;
-    let message = build_add_panel_group_message(&groups, &[]);
+    let kind = get_add_panel_type(ctx, user_id).await;
+    let message = build_add_panel_group_message(kind, &groups, &[]);
     let buttons = build_group_selection_buttons(
         &groups,
         &[],

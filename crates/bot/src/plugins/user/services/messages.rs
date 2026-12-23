@@ -7,7 +7,6 @@ use pgb_domain::format::traffic::{PyNum, format_ip_limit};
 use pgb_domain::models::Service;
 use pgb_domain::pyfmt::fmt_int_commas;
 use pgb_domain::repo::{discount_codes, plans, services, user as user_repo};
-use pgb_panel::models::UserModify;
 use pgb_services::Ctx;
 use pgb_services::LogText;
 use pgb_services::billing::direct_pay::bot_text;
@@ -280,15 +279,7 @@ async fn handle_transfer(ctx: &Ctx, event: &MessageEvent, text: &str) -> Handler
     {
         let outcome = async {
             let user_id = require_panel_userid(&service)?;
-            panel_client(&panel)
-                .modify_user_by_id(
-                    user_id,
-                    &UserModify {
-                        note: Some(target.id.to_string()),
-                        ..UserModify::default()
-                    },
-                )
-                .await?;
+            panel_client(&panel).set_owner(user_id, target.id).await?;
             anyhow::Ok(())
         }
         .await;

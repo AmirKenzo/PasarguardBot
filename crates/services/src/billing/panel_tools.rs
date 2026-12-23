@@ -34,7 +34,7 @@ fn renewal_flag(panel: &Panels, key: &str) -> bool {
 }
 
 pub fn panel_webhook_notifications_enabled(panel: &Panels) -> bool {
-    panel.kind().supports_webhooks() && renewal_flag(panel, "webhook_notifications_enabled")
+    renewal_flag(panel, "webhook_notifications_enabled")
 }
 
 pub fn panel_renew_volume_remaining_mode(panel: &Panels) -> bool {
@@ -332,7 +332,7 @@ pub async fn add_panel_user(
     user_id: i64,
     new_user: &UserCreate,
 ) -> PanelResult<UserResponse> {
-    let err = match client.add_user(new_user).await {
+    let err = match client.add_user_for(user_id, new_user).await {
         Ok(user) => return Ok(user),
         Err(err) if err.status().is_some() => return Err(err),
         Err(err) => err,

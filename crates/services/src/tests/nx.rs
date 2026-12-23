@@ -1,11 +1,14 @@
 // Runs on a real NX panel: also needs `TEST_NX_PANEL_URL` and `TEST_NX_PANEL_TOKEN`.
 
+use std::panic::AssertUnwindSafe;
+
+use futures_util::FutureExt;
 use pgb_core::time::now_secs;
 use pgb_domain::models::{Panels, Service};
 use pgb_domain::repo::bot_reseller::GB;
 use pgb_domain::repo::panels;
 use pgb_panel::enums::UserStatus;
-use pgb_panel::models::{ProxyTable, UserModify, UserResponse};
+use pgb_panel::models::{ProxyTable, UserCreate, UserModify, UserResponse};
 use pgb_panel::{PanelClient, PanelType};
 use serde_json::{Value, json};
 
@@ -16,6 +19,7 @@ use crate::billing::vpn_purchase::{VpnPurchase, create_vpn_purchase_for_user};
 use crate::billing::vpn_renew::{VpnRenew, create_vpn_renew_for_user};
 use crate::lifecycle::expiration::handle_service_expiration;
 use crate::lifecycle::low_volume::check_low_volume;
+use crate::panels::config_import::{self, import_enabled};
 use crate::panels::free_trial;
 use crate::panels::nodes::fetch_node_names;
 use crate::webapp::config_links::fetch_service_config_links;
@@ -163,6 +167,8 @@ async fn sell_and_manage(w: &World, panel: &Panels, client: &PanelClient, user: 
     let revoked = client.revoke_user_subscription_by_id(id).await.unwrap();
     assert_ne!(revoked.subscription_url, grown.subscription_url);
     client.reset_user_data_usage_by_id(id).await.unwrap();
+    let owner = client.get_contact(id).await.unwrap().telegram_id;
+    assert_eq!(owner, Some(user.to_string()));
 
     for expire in [now_secs() + DAY / 2, now_secs() - DAY] {
         let modify = UserModify {
@@ -247,5 +253,191 @@ fn services_are_sold_and_managed_on_nx() {
         }
         w.sql("DELETE FROM services").await;
         w.sql(&format!("DELETE FROM panels WHERE code = {CODE}")).await;
+    });
+}
+
+async fn set_telegram_id(user_id: i64, telegram_id: &str) {
+    let [url, token] = ["TEST_NX_PANEL_URL", "TEST_NX_PANEL_TOKEN"].map(|name| std::env::var(name).unwrap());
+    let answer = pgb_panel::shared_http_client()
+        .unwrap()
+        .patch(format!("{}/api/v1/users/{user_id}", url.trim_end_matches('/')))
+        .bearer_auth(token)
+        .json(&json!({ "contact": { "telegram_id": telegram_id } }))
+        .send()
+        .await
+        .unwrap();
+    assert!(answer.status().is_success(), "{}", answer.status());
+}
+
+async fn names(w: &World, user: i64) -> Vec<String> {
+    let mut names: Vec<String> = w.services(user).await.into_iter().map(|s| s.username).collect();
+    names.sort();
+    names
+}
+
+async fn fresh(w: &World) -> Panels {
+    panels::get_panel_by_code(w.db(), CODE).await.unwrap().unwrap()
+}
+
+async fn check_config_import(w: &World, client: &PanelClient, made: &mut Vec<i64>) {
+    let [ali, sara, later] = [w.user(0).await, w.user(0).await, w.id()];
+    let run = now_secs();
+    let mut ids = Vec::new();
+    for (index, telegram_id) in [
+        ali.to_string(),
+        ali.to_string(),
+        sara.to_string(),
+        later.to_string(),
+        format!("@{ali}"),
+        format!("id{sara}"),
+        String::new(),
+        sara.to_string(),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let expire = if index == 7 { run - 30 * DAY } else { run + 9 * DAY };
+        let user = UserCreate {
+            username: format!("bot-import-{run}-{index}"),
+            data_limit: Some(GB),
+            expire: Some(expire.into()),
+            ..UserCreate::default()
+        };
+        let id = client.add_user(&user).await.unwrap().id;
+        made.push(id);
+        ids.push(id);
+        if !telegram_id.is_empty() {
+            set_telegram_id(id, telegram_id).await;
+        }
+    }
+    let name = |index: usize| format!("bot-import-{run}-{index}");
+
+    let view = config_import::view(&w.ctx, &fresh(w).await, 0, 100)
+        .await
+        .unwrap();
+    let mine: Vec<(String, i64)> = view
+        .rows
+        .iter()
+        .map(|row| (row.config.username.clone(), row.config.telegram_id))
+        .filter(|(username, _)| username.starts_with("bot-import-"))
+        .collect();
+    let expected = [(0, ali), (1, ali), (2, sara), (3, later)].map(|(index, id)| (name(index), id));
+    assert_eq!(mine, expected);
+    assert!(!view.enabled);
+    println!("import report: {:?}", view.report);
+    assert!(view.report.bad_id.contains(&name(4)));
+    assert!(view.report.expired >= 1 && view.report.without_id >= 1);
+
+    config_import::import_approved_configs(&w.ctx).await.unwrap();
+    assert!(names(w, ali).await.is_empty());
+
+    let owned = UserCreate::new(format!("bot-import-{run}-owned"));
+    let owned = client.add_user_for(ali, &owned).await.unwrap().id;
+    made.push(owned);
+    let contact = client.get_contact(owned).await.unwrap();
+    assert_eq!(contact.telegram_id, Some(ali.to_string()));
+    let moved = client.set_owner(owned, sara).await.unwrap();
+    assert_eq!(moved.note, Some(sara.to_string()));
+    let contact = client.get_contact(owned).await.unwrap();
+    assert_eq!(contact.telegram_id, Some(sara.to_string()));
+    client.remove_user_by_id(owned).await.unwrap();
+    made.pop();
+
+    let not_shown = view
+        .rows
+        .iter()
+        .find(|row| row.config.username == name(2))
+        .unwrap();
+    let last_shown = not_shown.config.id - 1;
+    config_import::approve(&w.ctx, &fresh(w).await, last_shown)
+        .await
+        .unwrap();
+    assert!(import_enabled(&fresh(w).await));
+    assert_eq!(names(w, ali).await, [name(0), name(1)]);
+    assert!(names(w, sara).await.is_empty());
+    let service = w
+        .services(ali)
+        .await
+        .into_iter()
+        .find(|s| s.username == name(0))
+        .unwrap();
+    assert_eq!(
+        (service.panel_userid, service.in_panel),
+        (Some(ids[0]), Some(CODE))
+    );
+    assert_eq!(
+        (service.package_size, service.expiration_time),
+        (Some(GB), Some(run + 9 * DAY))
+    );
+
+    set_telegram_id(ids[2], &ali.to_string()).await;
+    w.sql("UPDATE pending_configs SET approved = 1").await;
+    config_import::import_approved_configs(&w.ctx).await.unwrap();
+    assert!(names(w, sara).await.is_empty());
+    assert_eq!(names(w, ali).await.len(), 2);
+    assert!(w.services(later).await.is_empty());
+
+    w.sql(&format!("INSERT INTO user (id, amount) VALUES ({later}, 0)"))
+        .await;
+    config_import::import_approved_configs(&w.ctx).await.unwrap();
+    config_import::import_approved_configs(&w.ctx).await.unwrap();
+    assert_eq!(names(w, later).await, [name(3)]);
+
+    set_telegram_id(ids[0], &sara.to_string()).await;
+    config_import::find_new_configs(&w.ctx).await.unwrap();
+    let view = config_import::view(&w.ctx, &fresh(w).await, 0, 100)
+        .await
+        .unwrap();
+    assert!(view.report.other_owner.contains(&name(0)));
+    let found = view
+        .rows
+        .iter()
+        .find(|row| row.config.username == name(2))
+        .unwrap();
+    assert_eq!((found.config.telegram_id, found.config.approved), (ali, false));
+    config_import::import_approved_configs(&w.ctx).await.unwrap();
+    assert_eq!(names(w, ali).await, [name(0), name(1)]);
+    assert!(names(w, sara).await.is_empty());
+
+    config_import::stop(&w.ctx, CODE).await.unwrap();
+    assert!(!import_enabled(&fresh(w).await));
+    let pending = "SELECT COUNT(*) FROM pending_configs";
+    let left: i64 = sqlx::query_scalar(pending)
+        .fetch_one(w.db().pool())
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+
+    config_import::approve(&w.ctx, &fresh(w).await, 0).await.unwrap();
+    let started = now_secs() - (config_import::MAX_DAYS + 1) * DAY;
+    w.sql(&format!(
+        "UPDATE panels SET feature_settings = '{{\"config_import\": {{\"started_at\": {started}}}}}' \
+         WHERE code = {CODE}"
+    ))
+    .await;
+    config_import::find_new_configs(&w.ctx).await.unwrap();
+    assert!(!import_enabled(&fresh(w).await));
+}
+
+#[test]
+fn old_configs_only_go_to_their_owner() {
+    run(|w| async move {
+        if nx_panel(w).await.is_none() {
+            return;
+        }
+        let client = panel_client(&fresh(w).await);
+        let mut made = Vec::new();
+        let outcome = AssertUnwindSafe(check_config_import(w, &client, &mut made))
+            .catch_unwind()
+            .await;
+        for id in made {
+            client.remove_user_by_id(id).await.unwrap();
+        }
+        w.sql("DELETE FROM services").await;
+        w.sql("DELETE FROM pending_configs").await;
+        w.sql(&format!("DELETE FROM panels WHERE code = {CODE}")).await;
+        if let Err(panic) = outcome {
+            std::panic::resume_unwind(panic);
+        }
     });
 }

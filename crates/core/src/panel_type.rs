@@ -25,30 +25,47 @@ impl PanelType {
             Self::Nx => "NX",
         }
     }
+
     pub fn supports_resellers(self) -> bool {
         match self {
             Self::PasarGuard => true,
             Self::Nx => false,
         }
     }
-    pub fn supports_webhooks(self) -> bool {
+
+    pub fn webhook_events(self) -> &'static [&'static str] {
         match self {
-            Self::PasarGuard => true,
-            Self::Nx => false,
+            Self::PasarGuard => &[],
+            Self::Nx => &[
+                "user.quota_reached",
+                "user.expired",
+                "user.quota_warning",
+                "user.expiring",
+            ],
         }
     }
+
+    pub fn supports_config_import(self) -> bool {
+        match self {
+            Self::PasarGuard => false,
+            Self::Nx => true,
+        }
+    }
+
     pub fn supports_password_login(self) -> bool {
         match self {
             Self::PasarGuard => true,
             Self::Nx => false,
         }
     }
+
     pub fn required_permissions(self) -> &'static [&'static str] {
         match self {
             Self::PasarGuard => &[],
             Self::Nx => &["users:write", "templates:read", "stats:read"],
         }
     }
+
     pub fn optional_permissions(self) -> &'static [&'static str] {
         match self {
             Self::PasarGuard => &[],

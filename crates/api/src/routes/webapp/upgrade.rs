@@ -4,7 +4,6 @@ use pgb_domain::format::conversions::gigabytes_to_bytes;
 use pgb_domain::models::{Panels, Service};
 use pgb_domain::pyfmt::fmt_int_commas;
 use pgb_domain::repo::{services, user as user_repo};
-use pgb_panel::models::UserModify;
 use pgb_services::LogText;
 use pgb_services::billing::panel_tools::panel_client;
 use pgb_services::billing::upgrade::{Upgrade, add_volume, extend_time};
@@ -291,12 +290,8 @@ async fn transfer_config(
         }
 
         let note = async {
-            let modify = UserModify {
-                note: Some(target.id.to_string()),
-                ..UserModify::default()
-            };
             panel_client(&panel)
-                .modify_user_by_id(required_panel_userid(&service)?, &modify)
+                .set_owner(required_panel_userid(&service)?, target.id)
                 .await?;
             anyhow::Ok(())
         };

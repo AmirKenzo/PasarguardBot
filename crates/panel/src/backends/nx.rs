@@ -18,7 +18,7 @@ use pgb_core::panel_type::PanelType;
 use rand::RngCore;
 use serde_json::{Value, json};
 
-use super::{PanelBackend, status_error, unsupported};
+use super::{PanelBackend, PanelContact, status_error, unsupported};
 
 const PARALLEL_READS: usize = 8;
 const NODE_TOTALS_HOURS: i64 = 30 * 24;
@@ -98,6 +98,15 @@ fn user_response(user: nx::User) -> UserResponse {
         subscription_url: Some(user.sub_url),
         admin: None,
         extra: Extra::new(),
+    }
+}
+
+const TELEGRAM_ID: &str = "telegram_id";
+
+fn contact(mut user: nx::User) -> PanelContact {
+    PanelContact {
+        telegram_id: user.contact.remove(TELEGRAM_ID).filter(|id| !id.is_empty()),
+        user: user_response(user),
     }
 }
 
@@ -225,9 +234,8 @@ fn user_patch(current: &nx::User, change: &UserModify) -> nx::UserPatch {
         Some(UserStatus::Active) => patch.enable = Some(true),
         Some(UserStatus::OnHold) => patch.duration = change.on_hold_expire_duration,
         _ => {
-            let switched_off_by_panel =
-                !current.enable && matches!(current.disabled_reason.as_str(), "expiry" | "volume");
-            if switched_off_by_panel && (patch.volume.is_some() || patch.expiry.is_some()) {
+            let kept_on = current.enable || matches!(current.disabled_reason.as_str(), "expiry" | "volume");
+            if kept_on && (patch.volume.is_some() || patch.expiry.is_some()) {
                 patch.enable = Some(true);
             }
         }
@@ -343,8 +351,51 @@ impl PanelBackend for NxPanel {
             .collect())
     }
 
+    async fn list_contacts(&self) -> PanelResult<Vec<PanelContact>> {
+        let client = self.client()?;
+        let mut contacts: Vec<PanelContact> = Vec::new();
+        loop {
+            let query = NxUsersParams {
+                limit: Some(MAX_PAGE_SIZE),
+                offset: Some(contacts.len() as i64),
+                sort: Some(nx::UserSort::Id),
+                order: Some(nx::SortOrder::Asc),
+                ..NxUsersParams::default()
+            };
+            let page = client.get_users(&query).await.map_err(convert_error)?;
+            let last = page.items.is_empty();
+            contacts.extend(page.items.into_iter().map(contact));
+            if last || contacts.len() as i64 >= page.total {
+                return Ok(contacts);
+            }
+        }
+    }
+
+    async fn get_contact(&self, user_id: i64) -> PanelResult<PanelContact> {
+        let user = self.client()?.get_user(user_id).await.map_err(convert_error)?;
+        Ok(contact(user))
+    }
+
     async fn add_user(&self, user: &UserCreate) -> PanelResult<UserResponse> {
         convert(self.client()?.create_user(&new_user(user)).await)
+    }
+
+    async fn add_user_for(&self, telegram_id: i64, user: &UserCreate) -> PanelResult<UserResponse> {
+        let mut user = new_user(user);
+        user.contact = Some([(TELEGRAM_ID.to_string(), telegram_id.to_string())].into());
+        convert(self.client()?.create_user(&user).await)
+    }
+
+    async fn set_owner(&self, user_id: i64, telegram_id: i64) -> PanelResult<UserResponse> {
+        let client = self.client()?;
+        let mut contact = client.get_user(user_id).await.map_err(convert_error)?.contact;
+        contact.insert(TELEGRAM_ID.to_string(), telegram_id.to_string());
+        let patch = nx::UserPatch {
+            desc: Some(telegram_id.to_string()),
+            contact: Some(contact),
+            ..nx::UserPatch::default()
+        };
+        convert(client.patch_user(user_id, &patch).await)
     }
 
     async fn get_user_by_id(&self, user_id: i64) -> PanelResult<UserResponse> {

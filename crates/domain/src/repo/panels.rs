@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 use crate::db::{
     self, ColKind, DbResult, Model, SqlValue, fetch_model, fetch_models, get_opt_i64_at, json_truthy, quote,
 };
-use crate::models::{BotText, Panels, Service};
+use crate::models::{BotText, Panels, PendingConfig, Service};
 use crate::repo::services::{IntArg, py_int_str, py_isdigit, py_strip};
 
 const JSON_SETTING_COLUMNS: [&str; 5] = [
@@ -456,6 +456,7 @@ pub async fn delete_panel(db: &Db, code: impl IntArg) -> DbResult<bool> {
     };
     let mut tx = db.pool().begin().await?;
     db::delete::<Panels>(db, &mut tx, "WHERE code = ?", vec![panel.code.into()]).await?;
+    db::delete::<PendingConfig>(db, &mut tx, "WHERE panel_code = ?", vec![panel.code.into()]).await?;
     tx.commit().await?;
     let key = format!("panel_locations_{}", panel.code);
     let tail = format!("WHERE {} = ? AND lang = ?", quote(db.dialect(), "key"));

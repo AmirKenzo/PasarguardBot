@@ -1,6 +1,7 @@
 pub mod handlers;
 pub mod helpers;
 pub mod ir_gateways;
+pub mod nx;
 pub mod payment_page;
 pub mod processor;
 pub mod tonpays;
@@ -28,6 +29,7 @@ pub fn router() -> Router {
     Router::new()
         .include(tonpays::router())
         .include(ir_gateways::router())
+        .include(nx::router())
         .include(events())
 }
 

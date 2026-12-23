@@ -13,6 +13,7 @@ pub mod keyboards;
 pub mod log_channels;
 pub mod manual_auto_approve_rules;
 pub mod panels;
+pub mod pending_configs;
 pub mod plans;
 pub mod receipt_hash;
 pub mod referral;
