@@ -40,16 +40,18 @@ const STATIC_CALLBACKS: [&str; 15] = [
     "discount_custom_start",
 ];
 
-const PREFIX_CALLBACKS: [&str; 22] = [
+const PREFIX_CALLBACKS: [&str; 24] = [
     "discount_hours_",
     "discount_days_",
     "discount_limit_",
     "discount_percent_",
     "edit_discount_percent_",
     "edit_discount_limit_",
+    "edit_discount_userlimit_",
     "EditDiscCode:",
     "EditDiscPercent:",
     "EditDiscLimit:",
+    "EditDiscUserLimit:",
     "ResetDiscUsage:",
     "EditDiscUser:",
     "SetDiscPublic:",
