@@ -58,7 +58,7 @@ impl InlineButton {
                 data: data.clone(),
             }),
             InlineKind::Url(url) => T::Url(t::InlineButtonTypeUrl { url: url.clone() }),
-            InlineKind::WebView(url) => T::WebView(t::InlineButtonTypeWebView { url: url.clone() }),
+            InlineKind::WebView(url) => pgb_telegram::buttons::web_view_type(url.clone()),
             InlineKind::Copy(copy_text) => T::Copy(t::InlineButtonTypeCopy {
                 copy_text: copy_text.clone(),
             }),

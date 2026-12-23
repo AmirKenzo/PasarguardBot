@@ -229,7 +229,7 @@ fn button_from_item(item: &Value) -> Result<Option<tl::enums::KeyboardInlineButt
         }
         "web_view" | "simple_web_view" => {
             let url = item.get("url").map(py_str).unwrap_or_default();
-            button(text, T::WebView(t::InlineButtonTypeWebView { url }), style)
+            button(text, web_view_type(url), style)
         }
         "copy" => {
             let copy_text = field_or(item, "copy_text", "value");
@@ -237,4 +237,27 @@ fn button_from_item(item: &Value) -> Result<Option<tl::enums::KeyboardInlineButt
         }
         _ => return Ok(None),
     }))
+}
+
+pub fn web_view_type(url: String) -> tl::enums::InlineButtonType {
+    if url.starts_with("https://") {
+        tl::enums::InlineButtonType::WebView(tl::types::InlineButtonTypeWebView { url })
+    } else {
+        tl::enums::InlineButtonType::Url(tl::types::InlineButtonTypeUrl { url })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_https_addresses_open_as_a_web_app() {
+        use tl::enums::InlineButtonType as T;
+        assert!(matches!(web_view_type("https://p/sub/a".into()), T::WebView(_)));
+        assert!(matches!(
+            web_view_type("http://1.2.3.4:2096/sub/a".into()),
+            T::Url(_)
+        ));
+    }
 }

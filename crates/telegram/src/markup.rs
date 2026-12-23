@@ -139,7 +139,7 @@ impl Button {
     pub fn web_view(text: impl Into<String>, url: impl Into<String>) -> Self {
         Self::inline_of(
             text.into(),
-            tl::enums::InlineButtonType::WebView(tl::types::InlineButtonTypeWebView { url: url.into() }),
+            crate::buttons::web_view_type(url.into()),
             Style::default(),
         )
     }

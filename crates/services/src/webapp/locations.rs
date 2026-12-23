@@ -138,6 +138,7 @@ pub async fn resolve_plan_locations(
         }
     }
     match fetch_node_locations(ctx, panel, plan).await {
+        Ok(locations) if locations.is_empty() => Ok(None),
         Ok(locations) => Ok(Some(LocationsBlock {
             text: locations.join(LOCATIONS_SEPARATOR),
             custom: false,

@@ -96,9 +96,7 @@ pub fn page_button(button: &InlineButton) -> tl::enums::PageButton {
         InlineKind::Url(url) => {
             tl::enums::InlineButtonType::Url(tl::types::InlineButtonTypeUrl { url: url.clone() })
         }
-        InlineKind::WebView(url) => {
-            tl::enums::InlineButtonType::WebView(tl::types::InlineButtonTypeWebView { url: url.clone() })
-        }
+        InlineKind::WebView(url) => pgb_telegram::buttons::web_view_type(url.clone()),
         InlineKind::Copy(copy_text) => tl::enums::InlineButtonType::Copy(tl::types::InlineButtonTypeCopy {
             copy_text: copy_text.clone(),
         }),
