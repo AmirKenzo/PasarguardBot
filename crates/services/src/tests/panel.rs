@@ -271,6 +271,9 @@ impl State {
                 }
                 (200, user.clone())
             }
+            ("DELETE", _) if path.starts_with("/api/admin/by-id/") && !self.admins.contains_key(&id) => {
+                (404, json!({"detail": "Admin not found"}))
+            }
             ("DELETE", _) if path.ends_with("/users") => (200, json!({"detail": "done 0 users deleted"})),
             (_, _) if path.starts_with("/api/admin/by-id/") => {
                 if method == "DELETE" {

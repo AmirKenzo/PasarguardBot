@@ -212,6 +212,15 @@ pub async fn remove_reseller_admin(ctx: &Ctx, panel: &mut Panel, admin_id: i64) 
     .await
 }
 
+/// The panel itself says the admin does not exist; a wrong URL answers 404 with another detail.
+fn is_admin_missing(err: &PanelError) -> bool {
+    err.is_not_found()
+        && err
+            .body()
+            .and_then(|body| serde_json::from_str::<serde_json::Value>(body).ok())
+            .is_some_and(|body| body["detail"] == "Admin not found")
+}
+
 pub async fn purge_reseller_admin(ctx: &Ctx, panel: &mut Panel, account: &ResellerAccount) -> (i64, bool) {
     let Some(admin_id) = account.panel_admin_id.filter(|id| *id != 0) else {
         tracing::error!("purge skipped: account={} has no panel_admin_id", account.code);
@@ -219,12 +228,15 @@ pub async fn purge_reseller_admin(ctx: &Ctx, panel: &mut Panel, account: &Resell
     };
     let deleted_users = match delete_reseller_admin_users(ctx, panel, admin_id).await {
         Ok(count) => count,
+        Err(err) if is_admin_missing(&err) => 0,
         Err(err) => {
             tracing::error!("delete reseller admin users failed admin_id={admin_id}, admin kept: {err}");
             return (0, false);
         }
     };
-    if let Err(err) = remove_reseller_admin(ctx, panel, admin_id).await {
+    if let Err(err) = remove_reseller_admin(ctx, panel, admin_id).await
+        && !is_admin_missing(&err)
+    {
         tracing::error!("remove reseller admin failed admin_id={admin_id}: {err}");
         return (deleted_users, false);
     }

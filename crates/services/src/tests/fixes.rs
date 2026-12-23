@@ -606,6 +606,15 @@ fn reseller_renewed_during_the_billing_run_keeps_its_admin() {
         let purged = purge_account(&w.ctx, now, &stale).await.unwrap();
         assert_eq!(purged, Some((0, true)));
         assert!(admin_status(&stale).is_none());
+
+        let gone = reseller(w, now - DAY, "expired").await;
+        w.panel.state().admins.clear();
+        w.panel.fail("DELETE /api/admin/by-id/", Fault::Status(404));
+        let kept = purge_account(&w.ctx, now, &gone).await.unwrap();
+        assert_eq!(kept, Some((0, false)));
+        w.panel.reset_faults();
+        let purged = purge_account(&w.ctx, now, &gone).await.unwrap();
+        assert_eq!(purged, Some((0, true)));
     });
 }
 
