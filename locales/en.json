@@ -341,6 +341,7 @@
     "page_expired": "⚠️ This page has expired; open it again from the ticket."
   },
   "services": {
+    "start_date": "**📅 Start date:** {date}\n",
     "renewal_volume": "{volume} / {days} days"
   },
   "shop": {
