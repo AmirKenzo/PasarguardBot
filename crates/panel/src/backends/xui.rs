@@ -21,7 +21,7 @@ use xui_rs::{
 };
 
 use super::secrets::{new_uuid, random_bytes};
-use super::{PanelBackend, status_error, unsupported};
+use super::{PanelBackend, one_decimal, status_error, unsupported};
 
 const PARALLEL_READS: usize = 8;
 const LINK_BASE_TTL: Duration = Duration::from_secs(300);
@@ -738,7 +738,7 @@ impl PanelBackend for XuiPanel {
             disk_total: Some(bytes(server.disk.total)),
             disk_used: Some(bytes(server.disk.current)),
             cpu_cores: Some(i64::from(server.cpu_cores)),
-            cpu_usage: Some(server.cpu),
+            cpu_usage: Some(one_decimal(server.cpu)),
             total_user: users.len() as i64,
             online_users: list_or_empty(online)?.len() as i64,
             active_users: count(UserStatus::Active),

@@ -18,7 +18,7 @@ use pgb_core::panel_type::PanelType;
 use serde_json::{Value, json};
 
 use super::secrets::{new_uuid, random_bytes};
-use super::{PanelBackend, PanelContact, status_error, unsupported};
+use super::{PanelBackend, PanelContact, one_decimal, status_error, unsupported};
 
 const PARALLEL_READS: usize = 8;
 const NODE_TOTALS_HOURS: i64 = 30 * 24;
@@ -28,6 +28,10 @@ pub(super) struct NxPanel {
     http: reqwest::Client,
     base_url: String,
     token: Secret,
+}
+
+fn cpu_percent(load: f64, cores: i64) -> Option<f64> {
+    (cores > 0).then(|| one_decimal((load / cores as f64 * 100.0).clamp(0.0, 100.0)))
 }
 
 fn not_found(name: &str) -> PanelError {
@@ -541,7 +545,7 @@ impl PanelBackend for NxPanel {
             disk_total: Some(info.disk_total),
             disk_used: Some(info.disk_used),
             cpu_cores: Some(info.num_cpu),
-            cpu_usage: None,
+            cpu_usage: cpu_percent(info.load_avg_1, info.num_cpu),
             total_user: users.total,
             online_users: users.online,
             active_users: users.active,
@@ -598,6 +602,13 @@ mod tests {
     use super::*;
 
     const DAY: i64 = 86_400;
+
+    #[test]
+    fn cpu_percent_comes_from_the_load_average() {
+        assert_eq!(cpu_percent(0.35834, 2), Some(17.9));
+        assert_eq!(cpu_percent(3.0, 1), Some(100.0));
+        assert_eq!(cpu_percent(0.5, 0), None);
+    }
 
     fn user(changes: Value) -> nx::User {
         let mut fields = json!({

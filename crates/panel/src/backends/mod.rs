@@ -112,6 +112,10 @@ fn unsupported() -> PanelError {
     )
 }
 
+fn one_decimal(value: f64) -> f64 {
+    (value * 10.0).round() / 10.0
+}
+
 fn status_error(status: u16, method: String, url: String, detail: &str) -> PanelError {
     PanelError::Status(HttpStatusError {
         status,
