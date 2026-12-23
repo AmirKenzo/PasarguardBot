@@ -14,6 +14,8 @@ use serde_json::json;
 
 mod nx;
 mod pasarguard;
+mod secrets;
+mod xui;
 
 #[derive(Clone, Debug)]
 pub struct PanelContact {
@@ -88,6 +90,7 @@ impl PanelClient {
         Self(match kind {
             PanelType::PasarGuard => Arc::new(PasarGuardClient::with_http(http, base_url, credential)),
             PanelType::Nx => Arc::new(nx::NxPanel::new(http, base_url, credential)),
+            PanelType::Xui => Arc::new(xui::XuiPanel::new(base_url, credential)),
         })
     }
 }

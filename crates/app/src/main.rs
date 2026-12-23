@@ -48,7 +48,7 @@ fn start(only_migrate: bool) -> anyhow::Result<ExitCode> {
         .context("cannot create the logs, sessions and data folders")?;
     telemetry::init_logging(&config);
     // axum-server, sqlx, reqwest and redis share rustls, which does not choose a provider itself.
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
     let workers = std::thread::available_parallelism().map_or(1, usize::from);
     let runtime = tokio::runtime::Builder::new_multi_thread()

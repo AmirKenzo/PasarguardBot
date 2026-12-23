@@ -1,4 +1,4 @@
-// Runs on a real NX panel: also needs `TEST_NX_PANEL_URL` and `TEST_NX_PANEL_TOKEN`.
+// Runs on real panels: also needs `TEST_NX_PANEL_URL` and `TEST_NX_PANEL_TOKEN`, or the same for `XUI`.
 
 use std::panic::AssertUnwindSafe;
 
@@ -29,16 +29,22 @@ const PRICE: i64 = 1000;
 const DAY: i64 = 86_400;
 const CODE: i64 = 2;
 
-async fn nx_panel(w: &World) -> Option<Panels> {
-    let vars = ["TEST_NX_PANEL_URL", "TEST_NX_PANEL_TOKEN"].map(std::env::var);
-    let [Ok(url), Ok(token)] = vars else {
-        eprintln!("skipped: TEST_NX_PANEL_URL and TEST_NX_PANEL_TOKEN are not set");
-        return None;
-    };
+fn access(kind: PanelType) -> Option<(String, String)> {
+    let kind = kind.as_str().to_uppercase();
+    let read = |name: &str| std::env::var(format!("TEST_{kind}_PANEL_{name}")).ok();
+    let found = read("URL").zip(read("TOKEN"));
+    if found.is_none() {
+        eprintln!("skipped: TEST_{kind}_PANEL_URL and TEST_{kind}_PANEL_TOKEN are not set");
+    }
+    found
+}
+
+async fn live_panel(w: &World, kind: PanelType) -> Option<Panels> {
+    let (url, token) = access(kind)?;
     let panel = panels::add_panel(
         w.db(),
         CODE,
-        "nx",
+        kind.as_str(),
         Some(true),
         url.trim_end_matches('/'),
         "-",
@@ -48,7 +54,7 @@ async fn nx_panel(w: &World) -> Option<Panels> {
         None,
         None,
         "api_key",
-        PanelType::Nx,
+        kind,
     )
     .await
     .unwrap();
@@ -214,8 +220,17 @@ async fn sell_and_manage(w: &World, panel: &Panels, client: &PanelClient, user: 
 
 #[test]
 fn services_are_sold_and_managed_on_nx() {
+    check_services(PanelType::Nx);
+}
+
+#[test]
+fn services_are_sold_and_managed_on_xui() {
+    check_services(PanelType::Xui);
+}
+
+fn check_services(kind: PanelType) {
     run(|w| async move {
-        let Some(panel) = nx_panel(w).await else {
+        let Some(panel) = live_panel(w, kind).await else {
             return;
         };
         w.sql("DELETE FROM services").await;
@@ -256,8 +271,15 @@ fn services_are_sold_and_managed_on_nx() {
     });
 }
 
-async fn set_telegram_id(user_id: i64, telegram_id: &str) {
-    let [url, token] = ["TEST_NX_PANEL_URL", "TEST_NX_PANEL_TOKEN"].map(|name| std::env::var(name).unwrap());
+async fn set_telegram_id(client: &PanelClient, kind: PanelType, user_id: i64, telegram_id: &str) {
+    if kind == PanelType::Xui {
+        client
+            .set_owner(user_id, telegram_id.parse().unwrap_or(0))
+            .await
+            .unwrap();
+        return;
+    }
+    let (url, token) = access(kind).unwrap();
     let answer = pgb_panel::shared_http_client()
         .unwrap()
         .patch(format!("{}/api/v1/users/{user_id}", url.trim_end_matches('/')))
@@ -279,7 +301,7 @@ async fn fresh(w: &World) -> Panels {
     panels::get_panel_by_code(w.db(), CODE).await.unwrap().unwrap()
 }
 
-async fn check_config_import(w: &World, client: &PanelClient, made: &mut Vec<i64>) {
+async fn check_config_import(w: &World, client: &PanelClient, kind: PanelType, made: &mut Vec<i64>) {
     let [ali, sara, later] = [w.user(0).await, w.user(0).await, w.id()];
     let run = now_secs();
     let mut ids = Vec::new();
@@ -307,7 +329,7 @@ async fn check_config_import(w: &World, client: &PanelClient, made: &mut Vec<i64
         made.push(id);
         ids.push(id);
         if !telegram_id.is_empty() {
-            set_telegram_id(id, telegram_id).await;
+            set_telegram_id(client, kind, id, telegram_id).await;
         }
     }
     let name = |index: usize| format!("bot-import-{run}-{index}");
@@ -325,7 +347,7 @@ async fn check_config_import(w: &World, client: &PanelClient, made: &mut Vec<i64
     assert_eq!(mine, expected);
     assert!(!view.enabled);
     println!("import report: {:?}", view.report);
-    assert!(view.report.bad_id.contains(&name(4)));
+    assert_eq!(view.report.bad_id.contains(&name(4)), kind == PanelType::Nx);
     assert!(view.report.expired >= 1 && view.report.without_id >= 1);
 
     config_import::import_approved_configs(&w.ctx).await.unwrap();
@@ -370,7 +392,7 @@ async fn check_config_import(w: &World, client: &PanelClient, made: &mut Vec<i64
         (Some(GB), Some(run + 9 * DAY))
     );
 
-    set_telegram_id(ids[2], &ali.to_string()).await;
+    set_telegram_id(client, kind, ids[2], &ali.to_string()).await;
     w.sql("UPDATE pending_configs SET approved = 1").await;
     config_import::import_approved_configs(&w.ctx).await.unwrap();
     assert!(names(w, sara).await.is_empty());
@@ -383,7 +405,7 @@ async fn check_config_import(w: &World, client: &PanelClient, made: &mut Vec<i64
     config_import::import_approved_configs(&w.ctx).await.unwrap();
     assert_eq!(names(w, later).await, [name(3)]);
 
-    set_telegram_id(ids[0], &sara.to_string()).await;
+    set_telegram_id(client, kind, ids[0], &sara.to_string()).await;
     config_import::find_new_configs(&w.ctx).await.unwrap();
     let view = config_import::view(&w.ctx, &fresh(w).await, 0, 100)
         .await
@@ -420,14 +442,23 @@ async fn check_config_import(w: &World, client: &PanelClient, made: &mut Vec<i64
 }
 
 #[test]
-fn old_configs_only_go_to_their_owner() {
+fn old_configs_only_go_to_their_owner_on_nx() {
+    check_old_configs(PanelType::Nx);
+}
+
+#[test]
+fn old_configs_only_go_to_their_owner_on_xui() {
+    check_old_configs(PanelType::Xui);
+}
+
+fn check_old_configs(kind: PanelType) {
     run(|w| async move {
-        if nx_panel(w).await.is_none() {
+        if live_panel(w, kind).await.is_none() {
             return;
         }
         let client = panel_client(&fresh(w).await);
         let mut made = Vec::new();
-        let outcome = AssertUnwindSafe(check_config_import(w, &client, &mut made))
+        let outcome = AssertUnwindSafe(check_config_import(w, &client, kind, &mut made))
             .catch_unwind()
             .await;
         for id in made {

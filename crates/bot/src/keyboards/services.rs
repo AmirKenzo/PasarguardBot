@@ -145,7 +145,9 @@ pub async fn create_inline_service_buttons(
         active.push(transfer());
         active.push(other_links());
         active.push(show_clients());
-        active.push(usage_chart());
+        if get_panel.kind().supports_usage_chart() {
+            active.push(usage_chart());
+        }
     } else {
         if !is_test_service {
             if flag("upg_mode")

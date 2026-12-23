@@ -400,6 +400,8 @@ pub struct PanelSettingsResponse {
     pub reseller_buttons: PanelResellerButtonSettingsPayload,
     pub volume_plans: Vec<PanelVolumeUpgradePlanPayload>,
     pub time_plans: Vec<PanelTimeUpgradePlanPayload>,
+    pub webhook_supported: bool,
+    pub usage_chart_supported: bool,
     pub own_webhook: bool,
     pub webhook_url: Option<String>,
     pub webhook_events: Vec<String>,

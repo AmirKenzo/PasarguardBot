@@ -34,7 +34,7 @@ fn renewal_flag(panel: Option<&Panels>, key: &str, default: bool) -> bool {
 }
 
 pub fn panel_webhook_notifications_enabled(panel: &Panels) -> bool {
-    renewal_flag(Some(panel), "webhook_notifications_enabled", false)
+    panel.kind().supports_webhook() && renewal_flag(Some(panel), "webhook_notifications_enabled", false)
 }
 
 pub fn panel_expired_auto_delete_enabled(panel: &Panels) -> bool {

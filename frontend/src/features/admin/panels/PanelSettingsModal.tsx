@@ -469,7 +469,7 @@ export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSett
             {activeTab === "buttons" && (
               <div className="space-y-1">
                 <p className="mb-2 text-xs leading-relaxed text-muted">{t("panel.panels.buttonsTabHint")}</p>
-                {buttonDefs(t).map((def) => (
+                {buttonDefs(t).filter((def) => def.key !== "usage_chart" || draft.usage_chart_supported).map((def) => (
                   <div key={def.key} className="border-b border-border/50 py-2 last:border-0">
                     <Toggle
                       checked={draft.buttons[def.key]}
@@ -715,24 +715,28 @@ export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSett
             {activeTab === "renewal" && (
               <div className="space-y-4">
                 <p className="text-xs leading-relaxed text-muted">{t("panel.panels.renewalTabHint")}</p>
-                <Toggle
-                  checked={draft.renewal.webhook_notifications_enabled}
-                  onChange={(checked) =>
-                    setDraft({ ...draft, renewal: { ...draft.renewal, webhook_notifications_enabled: checked } })
-                  }
-                  label={t("panel.panels.webhookMethod")}
-                  hint={t("panel.panels.webhookMethodHint")}
-                />
-                <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 p-3">
-                  <AlertTriangle size={15} className="mt-0.5 shrink-0 text-danger" />
-                  <p className="text-xs font-semibold leading-relaxed text-danger">
-                    {!draft.own_webhook
-                      ? t("panel.panels.webhookWarning")
-                      : draft.webhook_url
-                        ? t("panel.panels.ownWebhookSteps", { events: draft.webhook_events.join(", ") })
-                        : t("panel.panels.ownWebhookNoUrl")}
-                  </p>
-                </div>
+                {draft.webhook_supported && (
+                  <>
+                    <Toggle
+                      checked={draft.renewal.webhook_notifications_enabled}
+                      onChange={(checked) =>
+                        setDraft({ ...draft, renewal: { ...draft.renewal, webhook_notifications_enabled: checked } })
+                      }
+                      label={t("panel.panels.webhookMethod")}
+                      hint={t("panel.panels.webhookMethodHint")}
+                    />
+                    <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 p-3">
+                      <AlertTriangle size={15} className="mt-0.5 shrink-0 text-danger" />
+                      <p className="text-xs font-semibold leading-relaxed text-danger">
+                        {!draft.own_webhook
+                          ? t("panel.panels.webhookWarning")
+                          : draft.webhook_url
+                            ? t("panel.panels.ownWebhookSteps", { events: draft.webhook_events.join(", ") })
+                            : t("panel.panels.ownWebhookNoUrl")}
+                      </p>
+                    </div>
+                  </>
+                )}
                 {draft.webhook_url && (
                   <div className="flex items-end gap-2">
                     <div className="min-w-0 flex-1">
@@ -804,7 +808,7 @@ export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSett
               </div>
             )}
 
-            {activeTab === "configImport" && code !== null && <ConfigImportTab code={code} />}
+            {activeTab === "configImport" && code !== null && <ConfigImportTab code={code} panelType={panelType?.value} />}
 
             {activeTab === "addons" && (
               <div className="space-y-4">

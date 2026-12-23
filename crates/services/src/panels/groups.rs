@@ -150,6 +150,7 @@ fn with_type_note(kind: PanelType, text: String) -> String {
     match kind {
         PanelType::PasarGuard => text,
         PanelType::Nx => format!("{text}\n\n{}", tr("panel_groups.nx_note", &[])),
+        PanelType::Xui => format!("{text}\n\n{}", tr("panel_groups.xui_note", &[])),
     }
 }
 

@@ -17,6 +17,7 @@ pgb-domain = { path = "crates/domain" }
 pgb-panel = { path = "crates/panel" }
 pasarguard-api = { git = "https://github.com/AmirKenzo/pasarguard-api-rs", tag = "v0.2.0" }
 nx-panel-api = { git = "https://github.com/AmirKenzo/nx-panel-api-rs", rev = "94f143e369585fee7989931008d05c7f81df7c0a" }
+xui-rs = { version = "=3.12.0", default-features = false }
 pgb-telegram = { path = "crates/telegram" }
 pgb-migrate = { path = "crates/migrate" }
 pgb-services = { path = "crates/services" }

@@ -1,6 +1,6 @@
 [package]
 name = "pgb-panel"
-description = "Bot-side access to PasarGuard and NX panels: credentials, token refresh and one client for both."
+description = "Bot-side access to PasarGuard, NX and 3x-ui panels: credentials, token refresh and one client for all."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,7 @@ name = "pgb_panel"
 [dependencies]
 pasarguard-api.workspace = true
 nx-panel-api.workspace = true
+xui-rs.workspace = true
 pgb-core.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true

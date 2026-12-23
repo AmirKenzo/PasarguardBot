@@ -17,8 +17,8 @@ use pgb_services::panels::config_import::import_enabled;
 use pgb_services::panels::webhooks::has_own_webhook;
 use pgb_services::reseller::plan_rules::{panel_reseller_button_enabled, panel_reseller_sale_flag};
 use pgb_services::webapp::panel_settings::{
-    TimeUpgradePlan, VolumeUpgradePlan, panel_button_enabled, panel_display_mode, panel_time_plans,
-    panel_volume_plans,
+    TimeUpgradePlan, USAGE_CHART_BUTTON, VolumeUpgradePlan, panel_button_enabled, panel_display_mode,
+    panel_time_plans, panel_volume_plans,
 };
 
 use crate::keyboards::buy::buy_cancel_button;
@@ -89,7 +89,11 @@ pub fn panel_ms_buttons_menu_text(panel: &Panels) -> String {
 
 pub fn build_panel_ms_buttons_menu(panel: &Panels) -> InlineRows {
     let code = panel.code;
-    let mut rows: InlineRows = PANEL_MS_BUTTON_TOGGLES
+    let shown: Vec<_> = PANEL_MS_BUTTON_TOGGLES
+        .iter()
+        .filter(|(_, attr, _)| *attr != USAGE_CHART_BUTTON || panel.kind().supports_usage_chart())
+        .collect();
+    let mut rows: InlineRows = shown
         .chunks(2)
         .map(|chunk| {
             chunk
@@ -260,16 +264,19 @@ pub fn build_panel_admin_settings_buttons(panel: &Panels) -> InlineRows {
     } else {
         "panel_webhook_notifications"
     };
-    let renew_row = vec![
-        button(
-            tr("panel_buttons.alerts_button", &[("mode", &webhook)]),
-            format!("{alerts_action}:{code}"),
-        ),
-        button(
-            tr("panel_buttons.renew_volume_button", &[("mode", &renew_vol_short)]),
-            format!("panel_renew_volume_mode:{code}"),
-        ),
-    ];
+    let mut renew_row = vec![button(
+        tr("panel_buttons.renew_volume_button", &[("mode", &renew_vol_short)]),
+        format!("panel_renew_volume_mode:{code}"),
+    )];
+    if kind.supports_webhook() {
+        renew_row.insert(
+            0,
+            button(
+                tr("panel_buttons.alerts_button", &[("mode", &webhook)]),
+                format!("{alerts_action}:{code}"),
+            ),
+        );
+    }
 
     let mut rows: InlineRows = vec![
         vec![button(

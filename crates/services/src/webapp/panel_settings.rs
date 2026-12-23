@@ -8,6 +8,8 @@ use serde_json::{Map, Value};
 
 use crate::payments::support::{parse_py_float, py_int, py_str, truthy};
 
+pub const USAGE_CHART_BUTTON: &str = "btn_usage_chart";
+
 const LEGACY_BUTTONS: [(&str, &str); 13] = [
     ("btn_zaman", "time"),
     ("btn_hajm", "volume"),
@@ -19,7 +21,7 @@ const LEGACY_BUTTONS: [(&str, &str); 13] = [
     ("btn_qr", "qr"),
     ("btn_transfer", "transfer"),
     ("btn_clients", "clients"),
-    ("btn_usage_chart", "usage_chart"),
+    (USAGE_CHART_BUTTON, "usage_chart"),
     ("btn_info", "info"),
     ("btn_del_service", "delete_service"),
 ];
@@ -47,6 +49,9 @@ pub fn subscription_settings(panel: &Panels) -> Map<String, Value> {
 }
 
 pub fn panel_button_enabled(panel: &Panels, legacy_attr: &str) -> bool {
+    if legacy_attr == USAGE_CHART_BUTTON && !panel.kind().supports_usage_chart() {
+        return false;
+    }
     let key = LEGACY_BUTTONS
         .iter()
         .find(|(attr, _)| *attr == legacy_attr)

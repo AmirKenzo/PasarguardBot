@@ -564,6 +564,7 @@ pub fn url_prompt(kind: PanelType) -> String {
     match kind {
         PanelType::PasarGuard => tr("admin_panels.url_prompt", &[]),
         PanelType::Nx => tr("panel_types.nx_url_prompt", &[]),
+        PanelType::Xui => tr("panel_types.xui_url_prompt", &[]),
     }
 }
 
@@ -571,6 +572,7 @@ pub fn change_url_prompt(panel: &Panels) -> String {
     let key = match panel.kind() {
         PanelType::PasarGuard => "admin_panels.change_url_prompt",
         PanelType::Nx => "panel_types.nx_change_url_prompt",
+        PanelType::Xui => "panel_types.xui_change_url_prompt",
     };
     tr(key, &[("url", &panel.base_url)])
 }
@@ -586,6 +588,13 @@ fn permission_lines(kind: PanelType, permissions: &[&str], mark: &str) -> String
 pub fn token_prompt(kind: PanelType) -> String {
     match kind {
         PanelType::PasarGuard => tr("admin_panels.api_key_prompt", &[]),
+        PanelType::Xui => tr(
+            "panel_types.xui_token_prompt",
+            &[(
+                "required",
+                &permission_lines(kind, kind.required_permissions(), "✅"),
+            )],
+        ),
         PanelType::Nx => tr(
             "panel_types.nx_token_prompt",
             &[

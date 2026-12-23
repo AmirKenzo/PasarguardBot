@@ -481,6 +481,8 @@ async fn settings_response(
         )?,
         volume_plans,
         time_plans,
+        webhook_supported: panel.kind().supports_webhook(),
+        usage_chart_supported: panel.kind().supports_usage_chart(),
         own_webhook: has_own_webhook(panel),
         webhook_url: webhook_url(&state.ctx().app.config.webapp_url, panel),
         webhook_events: panel

@@ -1,8 +1,8 @@
 // Skipped without `TEST_DATABASE_URL` and `TEST_REDIS_URL`.
 
 mod fixes;
+mod live_panels;
 mod money;
-mod nx;
 mod panel;
 mod reseller;
 

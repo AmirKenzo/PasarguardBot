@@ -1,5 +1,6 @@
 use pgb_core::i18n::tr;
 use pgb_domain::models::Panels;
+use pgb_panel::PanelType;
 use pgb_services::panels::config_import::{self, ImportRow, ImportView, MAX_DAYS};
 use pgb_telegram::format::escape_html;
 
@@ -55,6 +56,10 @@ fn view_text(panel: &Panels, view: &ImportView) -> String {
     } else {
         "config_import.off"
     };
+    let how_it_works = match panel.kind() {
+        PanelType::Xui => "config_import.xui_how_it_works",
+        _ => "config_import.how_it_works",
+    };
     let mut lines = vec![tr(
         "config_import.summary",
         &[
@@ -88,7 +93,7 @@ fn view_text(panel: &Panels, view: &ImportView) -> String {
     lines.push(if view.new > 0 {
         tr("config_import.check_first", &[])
     } else {
-        tr("config_import.how_it_works", &[("days", &MAX_DAYS)])
+        tr(how_it_works, &[("days", &MAX_DAYS)])
     });
     lines.join("\n")
 }

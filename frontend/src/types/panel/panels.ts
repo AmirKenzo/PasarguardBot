@@ -160,6 +160,8 @@ export interface PanelDetailSettingsResponse extends PanelEnvelope {
   reseller_buttons: PanelResellerButtonSettings;
   volume_plans: PanelVolumeUpgradePlan[];
   time_plans: PanelTimeUpgradePlan[];
+  webhook_supported: boolean;
+  usage_chart_supported: boolean;
   own_webhook: boolean;
   webhook_url?: string | null;
   webhook_events: string[];
