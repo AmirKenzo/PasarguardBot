@@ -196,6 +196,10 @@ pub const CHAIN: &[Revision] = &[
             Step::Sql(include_sql!("c9fe357f1c0d_rename_panel_audit_to_audit_logs")),
         ],
     },
+    Revision {
+        id: "e4b7c1d9a2f5",
+        steps: &[Step::Sql(include_sql!("e4b7c1d9a2f5_add_panel_type"))],
+    },
 ];
 
 #[cfg(test)]

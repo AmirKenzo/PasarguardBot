@@ -317,7 +317,7 @@ pub async fn purchase_reseller_account(
     let started = Instant::now();
     let created = with_auth_retry(ctx, &mut panel, |client| {
         let payload = payload.clone();
-        async move { client.create_admin(&payload).await }
+        async move { client.pasarguard()?.create_admin(&payload).await }
     })
     .await;
     let created = match created {

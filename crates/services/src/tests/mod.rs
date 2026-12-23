@@ -2,6 +2,7 @@
 
 mod fixes;
 mod money;
+mod nx;
 mod panel;
 mod reseller;
 

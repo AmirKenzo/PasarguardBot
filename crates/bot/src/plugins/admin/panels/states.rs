@@ -9,6 +9,7 @@ pub const PANEL_ADMIN_EXACT: [&str; 6] = [
 
 pub const PANEL_ADMIN_PREFIXES: &[&str] = &[
     "panel_info:",
+    "panel_add_type:",
     "panel_add_auth:",
     "panel_auth_type:",
     "change_panel_url:",

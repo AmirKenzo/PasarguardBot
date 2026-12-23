@@ -1949,6 +1949,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nx-panel-api"
+version = "0.1.0"
+source = "git+https://github.com/AmirKenzo/nx-panel-api-rs?rev=94f143e369585fee7989931008d05c7f81df7c0a#94f143e369585fee7989931008d05c7f81df7c0a"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "objc2"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2360,8 +2372,15 @@ version = "4.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "futures-util",
+ "hex",
+ "nx-panel-api",
  "pasarguard-api",
  "pgb-core",
+ "rand 0.9.5",
+ "serde_json",
  "tokio",
  "tracing",
 ]

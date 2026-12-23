@@ -34,9 +34,10 @@ fn flags_from(raw: Option<&Value>, defaults: &[(&str, bool)]) -> Map<String, Val
 
 pub fn panel_reseller_sale_flag(panel: &Panels) -> bool {
     let feature = feature_settings(panel);
-    flags_from(feature.get(FEATURE_SALES), &SALES_DEFAULTS)
-        .get("reseller_enabled")
-        .is_some_and(json_truthy)
+    panel.kind().supports_resellers()
+        && flags_from(feature.get(FEATURE_SALES), &SALES_DEFAULTS)
+            .get("reseller_enabled")
+            .is_some_and(json_truthy)
 }
 
 pub fn panel_reseller_button_settings(panel: &Panels) -> Map<String, Value> {

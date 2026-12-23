@@ -609,7 +609,7 @@ async fn show_role_page(event: &CallbackEvent, panel_code: i64, page: Option<i64
 }
 
 async fn panel_list(event: &CallbackEvent, prefix: &str) -> anyhow::Result<Option<InlineRows>> {
-    let panels = panels_repo::get_all_panels(&event.ctx().app.db).await?;
+    let panels = panels_repo::get_reseller_panels(&event.ctx().app.db).await?;
     if panels.is_empty() {
         return Ok(None);
     }
@@ -883,7 +883,7 @@ async fn reseller_plan_callbacks(event: CallbackEvent) -> HandlerResult {
     }
 
     if data == "ResellerPlanManagePanel" {
-        let panels = panels_repo::get_all_panels(db).await?;
+        let panels = panels_repo::get_reseller_panels(db).await?;
         let mut rows: InlineRows = panels
             .iter()
             .map(|panel| {

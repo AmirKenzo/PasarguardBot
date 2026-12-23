@@ -18,7 +18,7 @@ pub async fn fetch_panel_roles(
 ) -> anyhow::Result<(Vec<PanelRole>, Option<String>)> {
     let mut panel = Panel::new(panel.clone());
     let result = with_auth_retry(ctx, &mut panel, |client| async move {
-        client.get_roles_simple().await
+        client.pasarguard()?.get_roles_simple().await
     })
     .await;
     let roles: Vec<PanelRole> = match result {

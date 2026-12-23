@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use pgb_core::Db;
+use pgb_core::panel_type::PanelType;
 use serde_json::{Map, Value, json};
 
 use crate::db::{
@@ -369,6 +370,7 @@ pub async fn add_panel(
     default_group_ids: Option<&Value>,
     user_limit: Option<i64>,
     auth_type: &str,
+    kind: PanelType,
 ) -> DbResult<Panels> {
     let group_ids = parse_group_ids_value(default_group_ids.unwrap_or(&Value::Null));
     let json_settings = default_panel_json_settings((!group_ids.is_empty()).then_some(group_ids), user_limit);
@@ -382,6 +384,7 @@ pub async fn add_panel(
         ("cookie", cookie.into()),
         ("tunnel_url", tunnel_url.into()),
         ("auth_type", auth_type.into()),
+        ("panel_type", kind.as_str().into()),
     ];
     values.extend(
         json_settings
@@ -508,6 +511,12 @@ pub async fn is_panel_at_capacity(db: &Db, panel_code: impl IntArg) -> DbResult<
         return Ok(false);
     };
     Ok(count_panel_users(db, code).await? >= limit)
+}
+
+pub async fn get_reseller_panels(db: &Db) -> DbResult<Vec<Panels>> {
+    let mut panels = get_all_panels(db).await?;
+    panels.retain(|panel| panel.kind().supports_resellers());
+    Ok(panels)
 }
 
 pub async fn get_available_panels(db: &Db) -> DbResult<Vec<Panels>> {

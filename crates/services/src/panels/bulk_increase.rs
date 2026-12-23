@@ -298,6 +298,13 @@ pub struct Strategy {
 
 async fn panel_strategy(panel: &Panels) -> Strategy {
     let client = panel_client(panel);
+    let Ok(client) = client.pasarguard() else {
+        return Strategy {
+            can_bulk: false,
+            admin_id: None,
+            reason: tr("bulk_increase.no_bulk_support", &[]),
+        };
+    };
     match client.get_current_admin().await {
         Ok(admin) => {
             let (mut can_bulk, mut reason) = admin_bulk_strategy(&admin);
@@ -426,11 +433,13 @@ impl BulkRun<'_> {
         let dry_run = async {
             if volume_bytes != 0 {
                 client
+                    .pasarguard()?
                     .bulk_modify_users_datalimit(&bulk(true, volume_bytes))
                     .await?;
             }
             if expire_seconds != 0 {
                 client
+                    .pasarguard()?
                     .bulk_modify_users_expire(&bulk(true, expire_seconds))
                     .await?;
             }
@@ -456,11 +465,13 @@ impl BulkRun<'_> {
         let apply = async {
             if volume_bytes != 0 {
                 client
+                    .pasarguard()?
                     .bulk_modify_users_datalimit(&bulk(false, volume_bytes))
                     .await?;
             }
             if expire_seconds != 0 {
                 client
+                    .pasarguard()?
                     .bulk_modify_users_expire(&bulk(false, expire_seconds))
                     .await?;
             }

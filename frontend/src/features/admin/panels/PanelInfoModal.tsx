@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ErrorState, Modal, ProgressRing, Skeleton } from "../../../components/ui";
 import { StatTile } from "../components";
 import { panelPanelsApi } from "../../../api/panel";
+import type { PanelTypeOption } from "../../../types/panel";
 import { usePanelQuery } from "../../../queries/usePanelApi";
 
 function bytesToGb(value: number | null | undefined): string {
@@ -19,10 +20,11 @@ function formatCount(value: number | null | undefined): string {
 export interface PanelInfoModalProps {
   code: number | null;
   name?: string;
+  panelType?: PanelTypeOption;
   onClose: () => void;
 }
 
-export function PanelInfoModal({ code, name, onClose }: PanelInfoModalProps) {
+export function PanelInfoModal({ code, name, panelType, onClose }: PanelInfoModalProps) {
   const { t } = useTranslation();
   const query = usePanelQuery(["panel-status", code], (auth) => panelPanelsApi.getPanelStatus({ code: code as number, ...auth }), {
     enabled: code !== null,
@@ -41,6 +43,7 @@ export function PanelInfoModal({ code, name, onClose }: PanelInfoModalProps) {
           <div>
             <p className="mb-2 text-xs font-bold text-primary">{t("panel.panels.infoSpecTitle")}</p>
             <div className="divide-y divide-border/60 rounded-md border border-border bg-surface-2/40 px-3">
+              {panelType && <Row label={t("panel.panels.panelType")}>{panelType.label}</Row>}
               <Row label={t("panel.common.status")}>
                 {status.enable ? (
                   <span className="font-bold text-success">{t("panel.common.active")}</span>
@@ -55,13 +58,15 @@ export function PanelInfoModal({ code, name, onClose }: PanelInfoModalProps) {
                   <span className="font-bold text-danger">{t("panel.common.inactive")}</span>
                 )}
               </Row>
-              <Row label={t("panel.panels.resellerSaleStatus")}>
-                {status.reseller_enabled ? (
-                  <span className="font-bold text-success">{t("panel.common.active")}</span>
-                ) : (
-                  <span className="font-bold text-danger">{t("panel.common.inactive")}</span>
-                )}
-              </Row>
+              {panelType?.resellers !== false && (
+                <Row label={t("panel.panels.resellerSaleStatus")}>
+                  {status.reseller_enabled ? (
+                    <span className="font-bold text-success">{t("panel.common.active")}</span>
+                  ) : (
+                    <span className="font-bold text-danger">{t("panel.common.inactive")}</span>
+                  )}
+                </Row>
+              )}
               <Row label={t("panel.panels.authType")}>{status.auth_type === "api_key" ? t("panel.common.apiKey") : t("panel.panels.usernamePassword")}</Row>
               <Row label={t("panel.panels.url")}>
                 <span className="ltr-field">{status.base_url}</span>

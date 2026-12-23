@@ -82,7 +82,9 @@ fn bucket_index(column: &str, starts: &[i64]) -> String {
 }
 
 pub async fn list_panels(db: &Db) -> DbResult<Vec<Panels>> {
-    models(db, "ORDER BY code", vec![]).await
+    let mut panels: Vec<Panels> = models(db, "ORDER BY code", vec![]).await?;
+    panels.retain(|panel| panel.kind().supports_resellers());
+    Ok(panels)
 }
 
 pub async fn get_panel(db: &Db, code: i64) -> DbResult<Option<Panels>> {
@@ -90,10 +92,11 @@ pub async fn get_panel(db: &Db, code: i64) -> DbResult<Option<Panels>> {
 }
 
 pub async fn panel_names(db: &Db) -> DbResult<IndexMap<i64, String>> {
-    let rows = rows(db, "SELECT code, name FROM panels", vec![]).await?;
-    rows.iter()
-        .map(|row| Ok((int_at(row, 0)?, get_opt_string_at(row, 1)?.unwrap_or_default())))
-        .collect()
+    Ok(list_panels(db)
+        .await?
+        .into_iter()
+        .map(|panel| (panel.code, panel.name))
+        .collect())
 }
 
 pub async fn panel_names_for(db: &Db, codes: &[i64]) -> DbResult<HashMap<i64, String>> {

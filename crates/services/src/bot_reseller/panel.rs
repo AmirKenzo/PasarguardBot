@@ -110,9 +110,13 @@ pub async fn bulk_set_enabled(
             let selection = BulkUsersSelection::ids(chunk.to_vec());
             async move {
                 if enabled {
-                    client.bulk_enable_users(&selection).await.map(drop)
+                    client.pasarguard()?.bulk_enable_users(&selection).await.map(drop)
                 } else {
-                    client.bulk_disable_users(&selection).await.map(drop)
+                    client
+                        .pasarguard()?
+                        .bulk_disable_users(&selection)
+                        .await
+                        .map(drop)
                 }
             }
         })

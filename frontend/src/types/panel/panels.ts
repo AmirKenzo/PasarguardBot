@@ -7,6 +7,7 @@ export interface PanelRow {
   base_url: string;
   tunnel_url?: string | null;
   username?: string | null;
+  panel_type: string;
   auth_type: string;
   enable: boolean;
   test_enabled: boolean;
@@ -14,9 +15,20 @@ export interface PanelRow {
   test_duration_days: number;
 }
 
+export interface PanelTypeOption {
+  value: string;
+  label: string;
+  password_login: boolean;
+  resellers: boolean;
+  webhooks: boolean;
+  required_permissions: string[];
+  optional_permissions: string[];
+}
+
 export interface PanelListResponse extends PanelEnvelope {
   panels: PanelRow[];
   auth_types: string[];
+  panel_types: PanelTypeOption[];
 }
 
 /** Creates when `code` is null, otherwise updates that panel.
@@ -26,6 +38,7 @@ export interface PanelSaveRequest extends PanelAuthRequest {
   name: string;
   base_url: string;
   tunnel_url?: string;
+  panel_type?: string;
   auth_type?: string;
   username?: string;
   secret?: string;
@@ -171,6 +184,7 @@ export interface PanelStatusResponse extends PanelEnvelope {
   enable: boolean;
   shop_enabled: boolean;
   reseller_enabled: boolean;
+  panel_type: string;
   auth_type: string;
   base_url: string;
   tunnel_url?: string | null;

@@ -95,9 +95,12 @@ export function UserTransferDialog({
     setNotify(false);
   }
 
+  const adminTypes = (panels.data?.panel_types || []).filter((type) => type.resellers).map((type) => type.value);
   const panelOptions = [
     { value: "", label: t("panel.userDetail.transfer.choosePanel") },
-    ...(panels.data?.panels || []).map((panel) => ({ value: String(panel.code), label: `${panel.name} (#${panel.code})` })),
+    ...(panels.data?.panels || [])
+      .filter((panel) => adminTypes.includes(panel.panel_type))
+      .map((panel) => ({ value: String(panel.code), label: `${panel.name} (#${panel.code})` })),
   ];
   const botAdmin = admins.data?.current_admin || "";
   const adminOptions = [

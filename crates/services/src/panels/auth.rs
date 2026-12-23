@@ -2,14 +2,14 @@ use std::future::Future;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use pgb_core::i18n::I18n;
+use pgb_core::i18n::{I18n, tr};
 use pgb_core::{Db, Secret};
 use pgb_domain::crypto::decrypt_data;
 use pgb_domain::models::Panels;
 use pgb_domain::repo::{panels as panels_repo, secrets};
 use pgb_panel::{
-    AuthType, PanelAuth, PanelAuthenticator, PanelClient, PanelCookieStore, PanelResult, PasswordProvider,
-    RefreshLocks,
+    AuthType, PanelAuth, PanelAuthenticator, PanelClient, PanelCookieStore, PanelResult, PanelType,
+    PasswordProvider, RefreshLocks,
 };
 use serde_json::Value;
 
@@ -31,6 +31,7 @@ impl Panel {
             password: Secret::new(row.password.clone()),
             cookie: Secret::new(row.cookie.clone()),
             auth_type: AuthType::from_db(Some(&row.auth_type)),
+            panel_type: row.kind(),
         };
         Self { row, auth }
     }
@@ -154,7 +155,31 @@ where
     result
 }
 
+pub fn permission_labels(kind: PanelType, permissions: &[&str]) -> Vec<String> {
+    permissions
+        .iter()
+        .map(|permission| {
+            let name = permission.replace(':', "_");
+            tr(&format!("panel_types.{}_{name}", kind.as_str()), &[])
+        })
+        .collect()
+}
+
+pub fn missing_permissions_text(kind: PanelType, missing: &[&str]) -> String {
+    let labels: Vec<String> = permission_labels(kind, missing)
+        .iter()
+        .map(|label| format!("❌ {label}"))
+        .collect();
+    tr(
+        "panel_types.missing_permissions",
+        &[("permissions", &labels.join("\n"))],
+    )
+}
+
 pub fn panel_auth_type_label(panel: &Panels, short: bool) -> &'static str {
+    if !panel.kind().supports_password_login() {
+        return if short { "API Token" } else { "🔑 API Token" };
+    }
     let uses_api_key =
         pgb_panel::credential::panel_uses_api_key(AuthType::from_db(Some(&panel.auth_type)), &panel.cookie);
     match (uses_api_key, short) {

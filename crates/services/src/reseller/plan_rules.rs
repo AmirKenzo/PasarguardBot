@@ -165,13 +165,14 @@ pub fn panel_reseller_sale_enabled(panel: &Panels) -> bool {
     let flag = feature_section(panel, "sales")
         .and_then(|sales| sales.get("reseller_enabled"))
         .is_none_or(pgb_domain::db::json_truthy);
-    panel.enable.unwrap_or(false) && flag
+    panel.enable.unwrap_or(false) && panel.kind().supports_resellers() && flag
 }
 
 pub fn panel_reseller_sale_flag(panel: &Panels) -> bool {
-    feature_section(panel, "sales")
-        .and_then(|sales| sales.get("reseller_enabled"))
-        .is_none_or(pgb_domain::db::json_truthy)
+    panel.kind().supports_resellers()
+        && feature_section(panel, "sales")
+            .and_then(|sales| sales.get("reseller_enabled"))
+            .is_none_or(pgb_domain::db::json_truthy)
 }
 
 pub fn panel_reseller_button_enabled(panel: &Panels, key: &str) -> bool {

@@ -29,7 +29,7 @@ pub async fn find_admin_by_username(
         };
         let wanted = wanted.clone();
         async move {
-            let resp = client.get_admins(&params).await?;
+            let resp = client.pasarguard()?.get_admins(&params).await?;
             Ok(resp
                 .admins
                 .into_iter()
@@ -53,7 +53,7 @@ pub async fn get_reseller_admin(
             limit: Some(1),
             ..GetAdminsParams::default()
         };
-        let resp = client.get_admins(&params).await?;
+        let resp = client.pasarguard()?.get_admins(&params).await?;
         Ok(resp.admins.into_iter().find(|admin| admin.id == Some(admin_id)))
     })
     .await
@@ -81,7 +81,7 @@ pub async fn get_reseller_admins_by_id(
             ..GetAdminsParams::default()
         };
         async move {
-            let resp = client.get_admins(&params).await?;
+            let resp = client.pasarguard()?.get_admins(&params).await?;
             let mut found = HashMap::new();
             for admin in resp.admins {
                 if let Some(id) = admin.id.filter(|id| *id != 0) {
@@ -109,7 +109,13 @@ pub async fn modify_reseller_admin(
     };
     with_auth_retry(ctx, panel, |client| {
         let admin = admin.clone();
-        async move { client.modify_admin_by_id(admin_id, &admin).await.map(drop) }
+        async move {
+            client
+                .pasarguard()?
+                .modify_admin_by_id(admin_id, &admin)
+                .await
+                .map(drop)
+        }
     })
     .await
 }
@@ -193,7 +199,7 @@ fn parse_removed_users_count(result: &AnyPayload) -> i64 {
 
 pub async fn delete_reseller_admin_users(ctx: &Ctx, panel: &mut Panel, admin_id: i64) -> PanelResult<i64> {
     with_auth_retry(ctx, panel, |client| async move {
-        client.remove_all_users_by_id(admin_id).await
+        client.pasarguard()?.remove_all_users_by_id(admin_id).await
     })
     .await
     .map(|result| parse_removed_users_count(&result))
@@ -201,7 +207,7 @@ pub async fn delete_reseller_admin_users(ctx: &Ctx, panel: &mut Panel, admin_id:
 
 pub async fn remove_reseller_admin(ctx: &Ctx, panel: &mut Panel, admin_id: i64) -> PanelResult<()> {
     with_auth_retry(ctx, panel, |client| async move {
-        client.remove_admin_by_id(admin_id).await
+        client.pasarguard()?.remove_admin_by_id(admin_id).await
     })
     .await
 }

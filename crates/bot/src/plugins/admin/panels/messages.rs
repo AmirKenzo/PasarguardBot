@@ -6,7 +6,8 @@ use pgb_domain::format::traffic::PyNum;
 use pgb_domain::pyfmt::{float_repr, fmt_int_commas};
 use pgb_domain::repo::{keyboards as keyboards_repo, panels as panels_repo, secrets};
 use pgb_panel::PanelError;
-use pgb_panel::auth::{list_groups, verify_panel_api_key, verify_panel_password};
+use pgb_panel::PanelType;
+use pgb_panel::auth::{TokenError, verify_panel_password, verify_panel_token};
 use pgb_services::billing::panel_tools::parse_single_config_link_indexes;
 use pgb_services::lifecycle::{MAX_EXPIRED_GRACE_DAYS, MIN_EXPIRED_GRACE_DAYS};
 use pgb_services::panels::auth::authenticator;
@@ -18,7 +19,7 @@ use pgb_services::panels::feature_settings::{
 };
 use pgb_services::panels::groups::{
     AUTH_API_KEY, AUTH_PASSWORD, GroupList, PANEL_AUTH_PLACEHOLDER_USERNAME, build_add_panel_group_message,
-    cache_panel_groups, groups_to_value,
+    cache_panel_groups, get_add_panel_type, groups_to_value,
 };
 use pgb_services::webapp::panel_settings::{get_panel_time_plan, get_panel_volume_plan, panel_node_prefixes};
 use serde_json::{Value, json};
@@ -27,7 +28,7 @@ use super::locations_view::build_locations_view;
 use super::service::{
     build_group_selection_buttons, build_panel_expired_delete_content, build_panel_test_settings_content,
     digits_value, display_panels, load_panel, mutate_panel_feature_settings, normalize_price,
-    panel_api_error_text, parse_stored_id, py_float, value_text,
+    panel_api_error_text, parse_stored_id, py_float, token_error_text, token_prompt, value_text,
 };
 use super::states::{LOCATIONS_PANEL_KEY, STEP_WAITING_LOCATIONS};
 use crate::framework::{
@@ -233,13 +234,30 @@ async fn panel_admin_message_handler(event: MessageEvent) -> HandlerResult {
         && !is_text("admin_keyboards.add_panel", &msg)
     {
         state::set_data(ctx, user_id, "name", msg.clone()).await;
-        send(&event, tr("admin_panels.url_prompt", &[])).await?;
-        state::set_step(ctx, user_id, "AddPanel_url").await;
+        let types = PanelType::ALL
+            .into_iter()
+            .map(|kind| {
+                vec![InlineButton::inline(
+                    kind.label(),
+                    format!("panel_add_type:{}", kind.as_str()),
+                )]
+            })
+            .collect::<InlineRows>();
+        send(&event, tr("panel_types.choose_type", &[]))
+            .buttons(types)
+            .await?;
+        state::set_step(ctx, user_id, "AddPanel_type").await;
         return Ok(());
     }
 
     if step_str == "AddPanel_url" && !is_text("common.back_to_panel", &msg) {
         state::set_data(ctx, user_id, "url", msg.trim().trim_end_matches('/').to_string()).await;
+        let kind = get_add_panel_type(ctx, user_id).await;
+        if !kind.supports_password_login() {
+            send(&event, token_prompt(kind)).await?;
+            state::set_step(ctx, user_id, "AddPanel_api_key").await;
+            return Ok(());
+        }
         send(&event, tr("admin_panels.login_method_prompt", &[]))
             .buttons(vec![
                 vec![InlineButton::inline(
@@ -264,19 +282,24 @@ async fn panel_admin_message_handler(event: MessageEvent) -> HandlerResult {
         let panel_url = value_text(&state::get_data(ctx, user_id, "url").await).unwrap_or_default();
         let api_key = msg.trim().to_string();
         let http = authenticator(ctx).http().clone();
-        let result: Result<(), PanelError> = async {
-            let client = verify_panel_api_key(http, &panel_url, &api_key).await?;
+        let kind = get_add_panel_type(ctx, user_id).await;
+        let result: Result<(), TokenError> = async {
+            let client = verify_panel_token(http, kind, &panel_url, &api_key).await?;
             state::set_data(ctx, user_id, "auth_type", AUTH_API_KEY).await;
             state::set_data(ctx, user_id, "username", PANEL_AUTH_PLACEHOLDER_USERNAME).await;
             state::set_data(ctx, user_id, "api_key", api_key.clone()).await;
-            let groups = list_groups(&client).await?;
+            let groups = client.list_groups().await?;
             send_add_group_selection(&event, groups).await;
             state::set_step(ctx, user_id, "AddPanel_select_group").await;
             Ok(())
         }
         .await;
-        if let Err(err) = result {
-            report_add_panel_error(&event, &err).await?;
+        match result {
+            Ok(()) => {}
+            Err(err @ TokenError::MissingPermissions(_)) => {
+                event.respond(token_error_text(kind, &err)).await?;
+            }
+            Err(TokenError::Panel(err)) => report_add_panel_error(&event, &err).await?,
         }
         return Ok(());
     }
@@ -291,7 +314,7 @@ async fn panel_admin_message_handler(event: MessageEvent) -> HandlerResult {
                 verify_panel_password(http, &panel_url, &panel_username, &panel_password).await?;
             state::set_data(ctx, user_id, "auth_type", AUTH_PASSWORD).await;
             state::set_data(ctx, user_id, "password", panel_password.clone()).await;
-            let groups = list_groups(&client).await?;
+            let groups = client.list_groups().await?;
             send_add_group_selection(&event, groups).await;
             state::set_step(ctx, user_id, "AddPanel_select_group").await;
             Ok(())
@@ -370,7 +393,7 @@ async fn panel_admin_message_handler(event: MessageEvent) -> HandlerResult {
         };
         let api_key = msg.trim().to_string();
         let http = authenticator(ctx).http().clone();
-        match verify_panel_api_key(http, &panel.base_url, &api_key).await {
+        match verify_panel_token(http, panel.kind(), &panel.base_url, &api_key).await {
             Ok(_) => {
                 panels_repo::update_panel(
                     &ctx.app.db,
@@ -394,8 +417,8 @@ async fn panel_admin_message_handler(event: MessageEvent) -> HandlerResult {
                     .await?;
             }
             Err(err) => {
-                event.respond(panel_api_error_text(&err)).await?;
-                tracing::error!("Change panel auth error: {err}");
+                event.respond(token_error_text(panel.kind(), &err)).await?;
+                tracing::error!("Change panel auth error: {err:?}");
             }
         }
         return Ok(());

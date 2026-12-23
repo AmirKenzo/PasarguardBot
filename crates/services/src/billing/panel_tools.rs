@@ -34,7 +34,7 @@ fn renewal_flag(panel: &Panels, key: &str) -> bool {
 }
 
 pub fn panel_webhook_notifications_enabled(panel: &Panels) -> bool {
-    renewal_flag(panel, "webhook_notifications_enabled")
+    panel.kind().supports_webhooks() && renewal_flag(panel, "webhook_notifications_enabled")
 }
 
 pub fn panel_renew_volume_remaining_mode(panel: &Panels) -> bool {
@@ -50,7 +50,8 @@ fn http() -> reqwest::Client {
 }
 
 pub fn panel_client(panel: &Panels) -> PanelClient {
-    PanelClient::with_http(
+    PanelClient::new(
+        panel.kind(),
         http(),
         &panel.base_url,
         Credential::from_token(panel.cookie.clone()),

@@ -65,11 +65,9 @@ fn scope_is_all(value: Option<PermissionValue>) -> bool {
 }
 
 async fn current_admin(ctx: &Ctx, panel: &mut Panel) -> Result<AdminDetails> {
-    let me = match with_auth_retry(
-        ctx,
-        panel,
-        |client| async move { client.get_current_admin().await },
-    )
+    let me = match with_auth_retry(ctx, panel, |client| async move {
+        client.pasarguard()?.get_current_admin().await
+    })
     .await
     {
         Ok(me) => me,
@@ -129,7 +127,7 @@ async fn list_panel_admins(
                     limit: Some(ADMIN_PAGE_SIZE),
                     ..GetAdminsParams::default()
                 };
-                let resp = client.get_admins(&params).await?;
+                let resp = client.pasarguard()?.get_admins(&params).await?;
                 if resp.admins.is_empty() {
                     break;
                 }
@@ -625,7 +623,7 @@ async fn set_owner_chunk(
     };
     let moved: HashSet<i64> = match with_auth_retry(ctx, panel, |client| {
         let bulk = bulk.clone();
-        async move { client.bulk_set_owner(&bulk).await }
+        async move { client.pasarguard()?.bulk_set_owner(&bulk).await }
     })
     .await
     {
@@ -647,7 +645,7 @@ async fn set_owner_chunk(
             continue;
         }
         let result = with_auth_retry(ctx, panel, |client| async move {
-            client.set_owner_by_id(user_id, target).await
+            client.pasarguard()?.set_owner_by_id(user_id, target).await
         })
         .await;
         outcome.insert(user_id, result.err().map(|err| status_error(&err)));

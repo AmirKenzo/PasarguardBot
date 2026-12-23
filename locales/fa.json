@@ -3288,6 +3288,19 @@
     "no_username_log": "ندارد",
     "phone_prompt": "🔐 برای دریافت تست رایگان، ابتدا باید شماره تلفن خود را تایید کنید.\n\n👈 لطفاً شماره تماس مرتبط با اکانت خود را از طریق دکمه زیر به اشتراک بگذارید.\n\n✅ توجه: شماره شما کاملاً محرمانه بوده و صرفاً برای اطمینان از صحت اطلاعات و ارائه خدمات بهتر استفاده خواهد شد."
   },
+  "panel_types": {
+    "choose_type": "🧩 نوع پنل را انتخاب کنید:",
+    "missing_permissions": "⚠️ توکن درست است، ولی این دسترسی‌ها را ندارد:\n\n{permissions}\n\nدر پنل، این دسترسی‌ها را برای همین توکن روشن کنید یا توکن جدیدی بسازید و دوباره بفرستید.",
+    "token_login_settings": "🔐 تنظیمات ورود پنل «{name}»\n\n🌐 آدرس فعلی:\n`{url}`\n\nتوکن یا آدرس پنل را تغییر دهید:",
+    "change_token_button": "🔑 تغییر API Token",
+    "nx_url_prompt": "🌐 آدرس پنل NX را ارسال کنید.\n\n⚠️ آدرس را کامل و همراه مسیر مخفی پنل بفرستید؛ یعنی همان آدرسی که با آن وارد پنل می‌شوید.\n〰️ مثال: `https://panel.example.com:2053/secret-path`",
+    "nx_change_url_prompt": "🌐 آدرس فعلی پنل:\n`{url}`\n\nآدرس جدید را ارسال کنید.\n\n⚠️ آدرس را کامل و همراه مسیر مخفی پنل بفرستید.\n〰️ مثال: `https://panel.example.com:2053/secret-path`",
+    "nx_token_prompt": "🔑 API Token پنل NX را ارسال کنید.\n\nموقع ساخت توکن در پنل، این دسترسی‌ها را حتماً روشن کنید:\n{required}\n\nاختیاری، برای نمایش خودکار لیست سرورها:\n{optional}\n\n⚠️ اگر یکی از دسترسی‌های لازم روشن نباشد، پنل ثبت نمی‌شود و ربات می‌گوید کدام دسترسی کم است.",
+    "nx_users_write": "Create and edit users",
+    "nx_templates_read": "See templates",
+    "nx_stats_read": "Traffic, reports and health",
+    "nx_nodes_read": "See nodes"
+  },
   "admin_panels": {
     "new_name_prompt": "📝 لطفاً نام پنل جدید را وارد کنید:",
     "tunnel_url_prompt": "🌐 لطفاً دامنه یا IP تانل شده را وارد کنید:\n\nمثال: https://tunnel.example.com",
@@ -3516,7 +3529,7 @@
     "server_status": "┄┄<b>وضعیت سرور</b>┄┄\n🔖 <b>نسخه:</b> {version}\n🧠 <b>مجموع رم:</b> {mem_total} گیگ\n📊 <b>رم استفاده‌شده:</b> {mem_used} گیگ\n🧩 <b>تعداد هسته سی‌پی‌یو:</b> {cpu_cores}\n📉 <b>درصد استفاده سی‌پی‌یو:</b> {cpu_usage}%\n👤 <b>تعداد کل کاربران:</b> {total_user}\n🟢 <b>کاربران آنلاین:</b> {online_users}\n✅ <b>کاربران فعال:</b> {active_users}\n⏸️ <b>کاربران آن‌هولد:</b> {on_hold_users}\n🚫 <b>کاربران غیرفعال:</b> {disabled_users}\n📆 <b>کاربران تاریخ‌گذشته:</b> {expired_users}\n📉 <b>کاربران دارای محدودیت:</b> {limited_users}\n📥 <b>دانلود کل:</b> {incoming_bandwidth} گیگ\n📤 <b>آپلود کل:</b> {outgoing_bandwidth} گیگ\n",
     "summary_short": "<b>┄┄مشخصات پنل┄┄</b>\n🏷️ <b>اسم پنل:</b> {name}\n🧷 <b>کدپنل:</b> {code}\n📶 <b>وضعیت:</b> {status}\n🌐 <b>آدرس پنل:</b> {url}\n🔄 <b>لینک تانل:</b> {tunnel_url}\n",
     "not_set": "تنظیم نشده",
-    "summary": "<b>┄┄مشخصات پنل┄┄</b>\n🏷️ <b>اسم پنل:</b> {name}\n🧷 <b>کدپنل:</b> {code}\n📶 <b>وضعیت:</b> {status}\n🛒 <b>فروش سرویس:</b> {service_sale}\n🏢 <b>فروش نمایندگی:</b> {reseller_sale}\n🌐 <b>آدرس پنل:</b> {url}\n🔄 <b>لینک تانل:</b> {tunnel_url}\n🔐 <b>نوع ورود:</b> {login_method}",
+    "summary": "<b>┄┄مشخصات پنل┄┄</b>\n🏷️ <b>اسم پنل:</b> {name}\n🧷 <b>کدپنل:</b> {code}\n🧩 <b>نوع پنل:</b> {type}\n📶 <b>وضعیت:</b> {status}\n🛒 <b>فروش سرویس:</b> {service_sale}\n🏢 <b>فروش نمایندگی:</b> {reseller_sale}\n🌐 <b>آدرس پنل:</b> {url}\n🔄 <b>لینک تانل:</b> {tunnel_url}\n🔐 <b>نوع ورود:</b> {login_method}",
     "server_status_pending": "وضعیت سرور در حال بررسی است...",
     "locations_auto_button": "🛰 خودکار",
     "locations_manual_button": "✍️ دستی",
@@ -3895,6 +3908,7 @@
     "mode_mixed": "{bulk_panels} پنل bulk، {manual_panels} پنل معمولی",
     "mode_bulk": "bulk پاسارگارد",
     "mode_manual": "معمولی تک‌به‌تک",
+    "no_bulk_support": "این نوع پنل bulk ندارد؛ کاربران تک‌به‌تک تغییر می‌کنند.",
     "access_owner": "مالک کامل پنل است؛ عملیات با bulk پاسارگارد انجام می‌شود.",
     "access_confirmed": "دسترسی users.update=all و admins.read_simple=true تایید شد؛ bulk فعال است.",
     "access_missing": "دسترسی کافی برای bulk ندارد: {missing}",

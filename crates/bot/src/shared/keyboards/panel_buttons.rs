@@ -101,19 +101,21 @@ pub fn build_panel_ms_buttons_menu(panel: &Panels) -> InlineRows {
                 .collect()
         })
         .collect();
-    rows.push(vec![InlineButton::inline(
-        tr("panel_buttons.reseller_header", &[]),
-        format!("panel_ms_reseller_header:{code}"),
-    )]);
-    for (key, label) in PANEL_MS_RESELLER_BUTTON_TOGGLES {
+    if panel.kind().supports_resellers() {
         rows.push(vec![InlineButton::inline(
-            format!(
-                "{} ({})",
-                tr(label, &[]),
-                flag(panel_reseller_button_enabled(panel, key))
-            ),
-            format!("panel_ms_reseller_btn:{key}:{code}"),
+            tr("panel_buttons.reseller_header", &[]),
+            format!("panel_ms_reseller_header:{code}"),
         )]);
+        for (key, label) in PANEL_MS_RESELLER_BUTTON_TOGGLES {
+            rows.push(vec![InlineButton::inline(
+                format!(
+                    "{} ({})",
+                    tr(label, &[]),
+                    flag(panel_reseller_button_enabled(panel, key))
+                ),
+                format!("panel_ms_reseller_btn:{key}:{code}"),
+            )]);
+        }
     }
     rows.push(vec![glass_inline_button(
         &tr("common.back_to_panel", &[]),
@@ -240,6 +242,31 @@ pub fn build_panel_admin_settings_buttons(panel: &Panels) -> InlineRows {
     };
     let button = |text: String, data: String| InlineButton::inline(text, data);
 
+    let kind = panel.kind();
+    let mut sale_row = vec![button(
+        tr("panel_buttons.shop_button", &[("state", &shop_on)]),
+        format!("panel_toggle_shop_sale:{code}"),
+    )];
+    if kind.supports_resellers() {
+        sale_row.push(button(
+            tr("panel_buttons.reseller_button", &[("state", &reseller_on)]),
+            format!("panel_toggle_reseller_sale:{code}"),
+        ));
+    }
+    let mut renew_row = vec![button(
+        tr("panel_buttons.renew_volume_button", &[("mode", &renew_vol_short)]),
+        format!("panel_renew_volume_mode:{code}"),
+    )];
+    if kind.supports_webhooks() {
+        renew_row.insert(
+            0,
+            button(
+                tr("panel_buttons.alerts_button", &[("mode", &webhook)]),
+                format!("panel_webhook_notifications:{code}"),
+            ),
+        );
+    }
+
     let mut rows: InlineRows = vec![
         vec![button(
             tr("panel_buttons.style_button", &[]),
@@ -249,16 +276,7 @@ pub fn build_panel_admin_settings_buttons(panel: &Panels) -> InlineRows {
             tr("panel_buttons.status_button", &[("state", &on)]),
             format!("panel_toggle_status:{code}"),
         )],
-        vec![
-            button(
-                tr("panel_buttons.shop_button", &[("state", &shop_on)]),
-                format!("panel_toggle_shop_sale:{code}"),
-            ),
-            button(
-                tr("panel_buttons.reseller_button", &[("state", &reseller_on)]),
-                format!("panel_toggle_reseller_sale:{code}"),
-            ),
-        ],
+        sale_row,
         vec![button(
             tr("panel_buttons.name_button", &[]),
             format!("change_panel_name:{code}"),
@@ -286,16 +304,7 @@ pub fn build_panel_admin_settings_buttons(panel: &Panels) -> InlineRows {
             tr("panel_buttons.display_button", &[("mode", &display_short)]),
             format!("panel_display_mode:{code}"),
         )],
-        vec![
-            button(
-                tr("panel_buttons.alerts_button", &[("mode", &webhook)]),
-                format!("panel_webhook_notifications:{code}"),
-            ),
-            button(
-                tr("panel_buttons.renew_volume_button", &[("mode", &renew_vol_short)]),
-                format!("panel_renew_volume_mode:{code}"),
-            ),
-        ],
+        renew_row,
         vec![button(
             tr("panel_buttons.renew_time_button", &[("mode", &renew_time_short)]),
             format!("panel_renew_time_mode:{code}"),
@@ -335,21 +344,23 @@ pub fn build_panel_admin_settings_buttons(panel: &Panels) -> InlineRows {
             tr("panel_buttons.custom_buy_button", &[]),
             format!("panel_custom_buy:{code}"),
         )],
-        vec![button(
+    ];
+    if kind.supports_resellers() {
+        rows.push(vec![button(
             tr("panel_buttons.extra_users_button", &[]),
             format!("panel_reseller_capacity:{code}"),
-        )],
-        vec![
-            button(
-                tr("panel_buttons.volume_plans_button", &[]),
-                format!("panel_volume_plans:{code}"),
-            ),
-            button(
-                tr("panel_buttons.time_plans_button", &[]),
-                format!("panel_time_plans:{code}"),
-            ),
-        ],
-    ];
+        )]);
+    }
+    rows.push(vec![
+        button(
+            tr("panel_buttons.volume_plans_button", &[]),
+            format!("panel_volume_plans:{code}"),
+        ),
+        button(
+            tr("panel_buttons.time_plans_button", &[]),
+            format!("panel_time_plans:{code}"),
+        ),
+    ]);
     if panel.tunnel_url.as_deref().is_some_and(|url| !url.is_empty()) {
         rows.push(vec![button(
             tr("panel_buttons.clear_tunnel_button", &[]),
@@ -361,10 +372,12 @@ pub fn build_panel_admin_settings_buttons(panel: &Panels) -> InlineRows {
             format!("set_panel_tunnel_url:{code}"),
         )]);
     }
-    rows.push(vec![button(
-        tr("panel_buttons.login_path_button", &[]),
-        format!("set_panel_login_path:{code}"),
-    )]);
+    if kind.supports_resellers() {
+        rows.push(vec![button(
+            tr("panel_buttons.login_path_button", &[]),
+            format!("set_panel_login_path:{code}"),
+        )]);
+    }
     rows.push(vec![glass_inline_button(
         &tr("panel_buttons.help_button", &[]),
         format!("panel_settings_help:{code}"),

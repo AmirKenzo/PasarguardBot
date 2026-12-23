@@ -305,6 +305,7 @@ CREATE TABLE `panels` (
   `renewal_settings` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`renewal_settings`)),
   `feature_settings` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`feature_settings`)),
   `auth_type` varchar(20) NOT NULL,
+  `panel_type` varchar(20) NOT NULL DEFAULT 'pasarguard',
   PRIMARY KEY (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

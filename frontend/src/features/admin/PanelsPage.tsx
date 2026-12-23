@@ -20,7 +20,9 @@ export default function AdminPanelsPage() {
 
   const query = usePanelQuery(["panels"], (auth) => panelPanelsApi.listPanels(auth));
   const panels = query.data?.panels || [];
+  const panelTypes = query.data?.panel_types || [];
   const activePanel = panels.find((p) => p.code === (infoCode ?? settingsCode));
+  const activeType = panelTypes.find((type) => type.value === activePanel?.panel_type);
 
   return (
     <>
@@ -52,6 +54,7 @@ export default function AdminPanelsPage() {
                 <PanelCard
                   key={panel.code}
                   panel={panel}
+                  typeLabel={panelTypes.find((type) => type.value === panel.panel_type)?.label}
                   trialEnabled={panel.test_enabled}
                   onView={() => setInfoCode(panel.code)}
                   onEdit={() =>
@@ -60,6 +63,7 @@ export default function AdminPanelsPage() {
                       name: panel.name,
                       base_url: panel.base_url,
                       tunnel_url: panel.tunnel_url || "",
+                      panel_type: panel.panel_type,
                       auth_type: panel.auth_type,
                       username: panel.username || "",
                       secret: "",
@@ -77,9 +81,19 @@ export default function AdminPanelsPage() {
         </SectionCard>
       )}
 
-      <PanelQuickEditModal draft={draft} onClose={() => setDraft(null)} onChange={setDraft} />
-      <PanelInfoModal code={infoCode} name={activePanel?.name} onClose={() => setInfoCode(null)} />
-      <PanelSettingsModal code={settingsCode} name={activePanel?.name} onClose={() => setSettingsCode(null)} />
+      <PanelQuickEditModal
+        draft={draft}
+        panelTypes={panelTypes}
+        onClose={() => setDraft(null)}
+        onChange={setDraft}
+      />
+      <PanelInfoModal code={infoCode} name={activePanel?.name} panelType={activeType} onClose={() => setInfoCode(null)} />
+      <PanelSettingsModal
+        code={settingsCode}
+        name={activePanel?.name}
+        panelType={activeType}
+        onClose={() => setSettingsCode(null)}
+      />
     </>
   );
 }

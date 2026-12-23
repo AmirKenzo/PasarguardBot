@@ -7,7 +7,7 @@ use pgb_domain::models::Panels;
 use pgb_domain::pyfmt::py_round_ndigits;
 use pgb_panel::PanelClient;
 use pgb_panel::PanelDateTime;
-use pgb_panel::client::{SimpleListParams, UsageParams};
+use pgb_panel::client::UsageParams;
 use pgb_panel::models::{Period, UserUsageStatsList};
 
 use super::locations::format_node_name_for_display;
@@ -42,12 +42,11 @@ fn tehran_date(stamp: &PanelDateTime) -> NaiveDate {
 }
 
 async fn node_name_map(client: &PanelClient) -> HashMap<String, String> {
-    match client.get_nodes_simple(&SimpleListParams::all()).await {
-        Ok(response) => response
-            .nodes
+    match client.list_nodes().await {
+        Ok(nodes) => nodes
             .into_iter()
-            .filter(|node| !node.name.is_empty())
-            .map(|node| (node.id.to_string(), node.name))
+            .filter(|(_, name)| !name.is_empty())
+            .map(|(id, name)| (id.to_string(), name))
             .collect(),
         Err(err) => {
             tracing::warn!("Could not fetch node names for usage chart: {err}");

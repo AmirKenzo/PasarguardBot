@@ -37,7 +37,7 @@ fn panel_reseller_sale_enabled(panel: &Panels) -> bool {
         .get("sales")
         .cloned()
         .unwrap_or(Value::Null);
-    panel_flag(panel, &sales, "reseller_enabled", true)
+    panel.kind().supports_resellers() && panel_flag(panel, &sales, "reseller_enabled", true)
 }
 
 fn panel_test_enabled(panel: &Panels) -> bool {

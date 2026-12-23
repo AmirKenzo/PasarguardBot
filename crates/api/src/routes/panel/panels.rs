@@ -6,9 +6,11 @@ use axum::extract::State;
 use pgb_domain::crypto::encrypt_data;
 use pgb_domain::models::Panels;
 use pgb_domain::repo::{keyboards, panels as panel_repo, secrets};
-use pgb_panel::auth::{verify_panel_api_key, verify_panel_password};
+use pgb_panel::PanelType;
+use pgb_panel::auth::{TokenError, verify_panel_password, verify_panel_token};
 use pgb_services::panels::Panel;
-use pgb_services::panels::auth::{authenticator, refresh_panel_cookie};
+use pgb_services::panels::auth::{authenticator, missing_permissions_text, refresh_panel_cookie};
+use pgb_services::panels::groups::AUTH_API_KEY;
 use serde_json::{Map, Value, json};
 
 use crate::Json;
@@ -93,28 +95,30 @@ where
 
 async fn verify(
     state: &ApiState,
+    kind: PanelType,
     base_url: &str,
     auth_type: &str,
     username: &str,
     secret: &str,
-) -> Option<String> {
+) -> Result<String, String> {
     let http = authenticator(state).http().clone();
-    let result = if auth_type == "api_key" {
-        verify_panel_api_key(http, base_url, secret)
+    let result = if auth_type == AUTH_API_KEY {
+        verify_panel_token(http, kind, base_url, secret)
             .await
             .map(|_| secret.trim().to_string())
     } else {
         verify_panel_password(http, base_url, username, secret)
             .await
             .map(|(_, token)| token.expose().to_string())
+            .map_err(TokenError::from)
     };
-    match result {
-        Ok(cookie) => Some(cookie),
-        Err(err) => {
+    result.map_err(|err| match err {
+        TokenError::Panel(err) => {
             tracing::warn!("panel credentials rejected by {base_url}: {err}");
-            None
+            fa("api_panels.connect_failed").to_string()
         }
-    }
+        TokenError::MissingPermissions(missing) => missing_permissions_text(kind, &missing),
+    })
 }
 
 async fn list_panels(
@@ -133,6 +137,7 @@ async fn list_panels(
                 base_url: panel.base_url.clone(),
                 tunnel_url: panel.tunnel_url.clone(),
                 username: Some(panel.username.clone()),
+                panel_type: panel.kind().as_str().to_string(),
                 auth_type: panel.auth_type.clone(),
                 enable: panel.enable.unwrap_or(false),
                 test_enabled: settings::panel_test_flag(panel),
@@ -199,7 +204,20 @@ async fn save_panel(
 ) -> ApiResult<Json<ActionResponse>> {
     let state = &state;
     let result = panel::run(state, &caller, &payload.auth, |actor| async move {
-        let auth_type = if AUTH_TYPES.contains(&payload.auth_type.as_str()) {
+        let existing = match payload.code {
+            Some(code) => match queries::get_panel(state, code).await? {
+                Some(panel) => Some(panel),
+                None => return Ok(ActionResponse::failure(fa("api_common.panel_code_not_found"))),
+            },
+            None => None,
+        };
+        let kind = match &existing {
+            Some(panel) => panel.kind(),
+            None => PanelType::parse(&payload.panel_type).unwrap_or_default(),
+        };
+        let auth_type = if !kind.supports_password_login() {
+            AUTH_API_KEY
+        } else if AUTH_TYPES.contains(&payload.auth_type.as_str()) {
             payload.auth_type.as_str()
         } else {
             "password"
@@ -214,12 +232,13 @@ async fn save_panel(
         }
         let crypto_key = || secrets::get_crypto_key().map_err(anyhow::Error::from);
 
-        let Some(code) = payload.code else {
+        let Some(panel) = existing else {
             if secret.is_empty() {
                 return Ok(ActionResponse::failure(fa("api_panels.password_or_key_required")));
             }
-            let Some(cookie) = verify(state, &base_url, auth_type, username, secret).await else {
-                return Ok(ActionResponse::failure(fa("api_panels.connect_failed")));
+            let cookie = match verify(state, kind, &base_url, auth_type, username, secret).await {
+                Ok(cookie) => cookie,
+                Err(message) => return Ok(ActionResponse::failure(message)),
             };
             let panels = queries::list_panels(state).await?;
             let new_code = panels.iter().map(|panel| panel.code).max().unwrap_or(0) + 1;
@@ -244,6 +263,7 @@ async fn save_panel(
                 None,
                 None,
                 auth_type,
+                kind,
             )
             .await?;
             panel_repo::update_panel(
@@ -265,6 +285,7 @@ async fn save_panel(
                 detail(vec![
                     ("name", json!(name)),
                     ("base_url", json!(base_url)),
+                    ("panel_type", json!(kind.as_str())),
                     ("auth_type", json!(auth_type)),
                 ]),
             )
@@ -275,9 +296,7 @@ async fn save_panel(
             });
         };
 
-        let Some(panel) = queries::get_panel(state, code).await? else {
-            return Ok(ActionResponse::failure(fa("api_common.panel_code_not_found")));
-        };
+        let code = panel.code;
         let stored_username = clipped(
             if !username.is_empty() {
                 username
@@ -300,8 +319,9 @@ async fn save_panel(
             ("test_duration_days", json!(payload.test_duration_days)),
         ];
         if !secret.is_empty() {
-            let Some(cookie) = verify(state, &base_url, auth_type, &stored_username, secret).await else {
-                return Ok(ActionResponse::failure(fa("api_panels.connect_failed")));
+            let cookie = match verify(state, kind, &base_url, auth_type, &stored_username, secret).await {
+                Ok(cookie) => cookie,
+                Err(message) => return Ok(ActionResponse::failure(message)),
             };
             values.push(("password", json!(encrypt_data(secret, &crypto_key()?))));
             values.push(("cookie", json!(cookie)));
@@ -645,6 +665,7 @@ async fn get_panel_status(
             enable: row.enable.unwrap_or(false),
             shop_enabled: settings::panel_shop_sale_flag(&row),
             reseller_enabled: settings::panel_reseller_sale_flag(&row),
+            panel_type: row.kind().as_str().to_string(),
             auth_type: row.auth_type.clone(),
             base_url: row.base_url.clone(),
             tunnel_url: row.tunnel_url.clone(),

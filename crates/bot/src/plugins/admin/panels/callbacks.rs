@@ -3,7 +3,7 @@ use pgb_core::i18n::tr;
 use pgb_domain::models::Panels;
 use pgb_domain::pyfmt::fmt_int_commas;
 use pgb_domain::repo::{keyboards as keyboards_repo, panels as panels_repo, settings as settings_repo};
-use pgb_panel::PanelError;
+use pgb_panel::{PanelError, PanelType};
 use pgb_services::Ctx;
 use pgb_services::billing::panel_tools::{
     panel_renew_time_add_mode, panel_renew_volume_remaining_mode, panel_webhook_notifications_enabled,
@@ -11,6 +11,7 @@ use pgb_services::billing::panel_tools::{
 use pgb_services::lifecycle::{
     MAX_EXPIRED_GRACE_DAYS, MIN_EXPIRED_GRACE_DAYS, panel_expired_auto_delete_enabled,
 };
+use pgb_services::panels::auth::missing_permissions_text;
 use pgb_services::panels::custom_buy::panel_custom_buy_settings;
 use pgb_services::panels::feature_settings::{
     LOCATIONS_MODE_MANUAL, LOCATIONS_MODES, NODE_PREFIX_MAX_LENGTH, PlanUpdate,
@@ -23,8 +24,8 @@ use pgb_services::panels::feature_settings::{
 use pgb_services::panels::groups::{
     CreatePanelError, GroupList, build_add_panel_group_message, build_change_panel_group_message,
     cache_panel_groups, clear_cached_panel_groups, create_panel_with_group, fetch_panel_groups,
-    get_add_panel_groups_from_redis, get_cached_panel_groups, serialize_group_ids, step_data_to_group_ids,
-    summarize_selected_groups,
+    get_add_panel_groups_from_redis, get_add_panel_type, get_cached_panel_groups, serialize_group_ids,
+    step_data_to_group_ids, summarize_selected_groups,
 };
 use pgb_services::reseller::plan_rules::panel_reseller_sale_flag;
 use pgb_services::subscriptions::links::resolve_subscription_link_mode;
@@ -39,10 +40,11 @@ use super::locations_view::{
 };
 use super::service::{
     build_group_selection_buttons, build_panel_expired_delete_content, build_panel_summary_block,
-    build_panel_test_settings_content, display_panels, ignore_not_modified, legacy_info_string, load_panel,
-    mutate_panel_feature_settings, py_bool, resolve_panel_server_status, show_panel_custom_buy_menu,
-    show_panel_ms_buttons_menu, show_panel_reseller_capacity_menu, show_panel_time_plans_menu,
-    show_panel_volume_plans_menu, update_panel, update_panel_buttons, value_text,
+    build_panel_test_settings_content, change_url_prompt, display_panels, ignore_not_modified,
+    legacy_info_string, load_panel, mutate_panel_feature_settings, py_bool, resolve_panel_server_status,
+    show_panel_custom_buy_menu, show_panel_ms_buttons_menu, show_panel_reseller_capacity_menu,
+    show_panel_time_plans_menu, show_panel_volume_plans_menu, token_prompt, update_panel,
+    update_panel_buttons, url_prompt, value_text,
 };
 use super::states::{LOCATIONS_PANEL_KEY, PANEL_ADMIN_EXACT, PANEL_ADMIN_PREFIXES, STEP_WAITING_LOCATIONS};
 use crate::framework::{CallbackEvent, CallbackFilter, EventCommon, HandlerResult};
@@ -341,6 +343,19 @@ async fn panel_admin_callback_handler(event: CallbackEvent) -> HandlerResult {
                 .buttons(panel_xui_buttons())
                 .await?;
         }
+        "panel_add_type" => {
+            if state::get_step(ctx, user_id).await.as_deref() != Some("AddPanel_type") {
+                return alert(ev, tr("admin_panels.add_not_active", &[])).await;
+            }
+            let Some(kind) = parts.get(1).and_then(|value| PanelType::parse(value)) else {
+                return alert(ev, tr("admin_panels.invalid_panel", &[])).await;
+            };
+            set_data(ev, "panel_type", kind.as_str()).await;
+            ev.edit(url_prompt(kind))
+                .buttons(row(tr("common.cancel", &[]), "panel_add_group_cancel"))
+                .await?;
+            set_step(ev, "AddPanel_url").await;
+        }
         "panel_add_auth" => {
             let auth_mode = parts.get(1).copied().unwrap_or_default();
             if state::get_step(ctx, user_id).await.as_deref() != Some("AddPanel_auth_type") {
@@ -364,6 +379,28 @@ async fn panel_admin_callback_handler(event: CallbackEvent) -> HandlerResult {
             else {
                 return Ok(());
             };
+            if !panel.kind().supports_password_login() {
+                ev.edit(tr(
+                    "panel_types.token_login_settings",
+                    &[("name", &panel.name), ("url", &panel.base_url)],
+                ))
+                .buttons(vec![
+                    vec![InlineButton::inline(
+                        tr("admin_panels.change_url_button", &[]),
+                        format!("change_panel_url:{code}"),
+                    )],
+                    vec![InlineButton::inline(
+                        tr("panel_types.change_token_button", &[]),
+                        format!("panel_auth_set:api_key:{code}"),
+                    )],
+                    vec![InlineButton::inline(
+                        tr("common.back", &[]),
+                        format!("panel_info:{code}"),
+                    )],
+                ])
+                .await?;
+                return Ok(());
+            }
             ev.edit(tr(
                 "admin_panels.login_settings",
                 &[("name", &panel.name), ("url", &panel.base_url)],
@@ -395,7 +432,7 @@ async fn panel_admin_callback_handler(event: CallbackEvent) -> HandlerResult {
             else {
                 return Ok(());
             };
-            ev.edit(tr("admin_panels.change_url_prompt", &[("url", &panel.base_url)]))
+            ev.edit(change_url_prompt(&panel))
                 .buttons(row(tr("common.cancel", &[]), format!("panel_auth_type:{code}")))
                 .await?;
             set_step(ev, "ChangePanelUrl").await;
@@ -404,21 +441,22 @@ async fn panel_admin_callback_handler(event: CallbackEvent) -> HandlerResult {
         "panel_auth_set" => {
             let [_, auth_mode, code_raw] = exact::<3>(&parts)?;
             let code: i64 = code_raw.parse()?;
-            if panel_or_alert(ev, code, &tr("admin_panels.panel_not_found_plain", &[]))
-                .await?
-                .is_none()
-            {
+            let Some(panel) =
+                panel_or_alert(ev, code, &tr("admin_panels.panel_not_found_plain", &[])).await?
+            else {
                 return Ok(());
-            }
+            };
+            let kind = panel.kind();
             let (prompt, step) = match auth_mode {
-                "password" => (
+                "password" if kind.supports_password_login() => (
                     tr("admin_panels.new_username_prompt", &[]),
                     "ChangePanelAuth_username",
                 ),
-                "api_key" => (
+                "api_key" if kind.required_permissions().is_empty() => (
                     tr("admin_panels.new_api_key_prompt", &[]),
                     "ChangePanelAuth_api_key",
                 ),
+                "api_key" => (token_prompt(kind), "ChangePanelAuth_api_key"),
                 _ => return alert(ev, tr("admin_panels.invalid_login_method", &[])).await,
             };
             ev.edit(prompt)
@@ -1685,6 +1723,16 @@ async fn confirm_add_panel(event: &CallbackEvent, selected_ids: Option<&[i64]>) 
                 .buttons(panel_xui_buttons())
                 .await?;
             tracing::info!("HTTP error occurred: {err}");
+            return Ok(());
+        }
+        Err(CreatePanelError::MissingPermissions(missing)) => {
+            let kind = get_add_panel_type(ctx, user_id).await;
+            state::clear_user(ctx, user_id).await;
+            state::set_step(ctx, user_id, "panel").await;
+            event
+                .edit(missing_permissions_text(kind, &missing))
+                .buttons(panel_xui_buttons())
+                .await?;
             return Ok(());
         }
         Err(CreatePanelError::Invalid(message)) => return alert(event, message).await,

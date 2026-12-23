@@ -4,6 +4,7 @@ mod dotenv;
 pub mod encoding;
 pub mod i18n;
 pub mod logfile;
+pub mod panel_type;
 pub mod redis;
 pub mod send_queue;
 pub mod telemetry;

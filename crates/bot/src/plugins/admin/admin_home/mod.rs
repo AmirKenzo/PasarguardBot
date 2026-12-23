@@ -15,8 +15,9 @@ use crate::plugins::PluginContext;
 use crate::shared::url_presets;
 use crate::state;
 
-pub const ADD_PANEL_STEPS: [&str; 10] = [
+pub const ADD_PANEL_STEPS: [&str; 11] = [
     "addPanel_name",
+    "AddPanel_type",
     "AddPanel_url",
     "AddPanel_auth_type",
     "AddPanel_username",

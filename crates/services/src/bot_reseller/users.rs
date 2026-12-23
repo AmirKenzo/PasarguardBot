@@ -150,6 +150,7 @@ pub async fn load_context(
 async fn panel_for(ctx: &Ctx, code: i64) -> ResellerResult<Panel> {
     load_panel(ctx, code)
         .await?
+        .filter(|panel| panel.row.kind().supports_resellers())
         .ok_or_else(|| ResellerError::refused(fa("bot_reseller_users.panel_unavailable")))
 }
 
@@ -351,9 +352,11 @@ pub async fn create_user(
         ..UserCreate::new(username.clone())
     };
     let payload = &payload;
-    let created = match with_auth_retry(ctx, &mut panel, |client| async move {
-        client.create_user(payload).await
-    })
+    let created = match with_auth_retry(
+        ctx,
+        &mut panel,
+        |client| async move { client.add_user(payload).await },
+    )
     .await
     {
         Ok(created) => created,

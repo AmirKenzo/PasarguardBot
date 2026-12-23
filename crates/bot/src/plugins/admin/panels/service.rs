@@ -4,11 +4,14 @@ use pgb_domain::format::traffic::PyNum;
 use pgb_domain::models::Panels;
 use pgb_domain::pyfmt::{float_repr, fmt_int_commas, py_round_ndigits};
 use pgb_domain::repo::{panels as panels_repo, settings as settings_repo};
-use pgb_panel::PanelError;
+use pgb_panel::auth::TokenError;
 use pgb_panel::models::SystemStats;
+use pgb_panel::{PanelError, PanelType};
 use pgb_services::Ctx;
 use pgb_services::lifecycle::{panel_expired_auto_delete_enabled, panel_expired_grace_days};
-use pgb_services::panels::auth::{Panel, authenticator, refresh_panel_cookie};
+use pgb_services::panels::auth::{
+    Panel, authenticator, missing_permissions_text, permission_labels, refresh_panel_cookie,
+};
 use pgb_services::panels::custom_buy::{format_gb_value, panel_custom_buy_settings};
 use pgb_services::panels::feature_settings::{compact_feature_settings, feature_settings};
 use pgb_services::panels::free_trial::trial_panels;
@@ -133,6 +136,7 @@ pub fn build_panel_summary_block(panel: &Panels) -> String {
         &[
             ("name", &panel.name),
             ("code", &panel.code),
+            ("type", &panel.kind().label()),
             ("status", &active_label(panel.enable.unwrap_or(false))),
             (
                 "service_sale",
@@ -554,6 +558,55 @@ pub fn build_group_selection_buttons(
         InlineButton::inline(tr("common.cancel", &[]), cancel_data),
     ]);
     buttons
+}
+
+pub fn url_prompt(kind: PanelType) -> String {
+    match kind {
+        PanelType::PasarGuard => tr("admin_panels.url_prompt", &[]),
+        PanelType::Nx => tr("panel_types.nx_url_prompt", &[]),
+    }
+}
+
+pub fn change_url_prompt(panel: &Panels) -> String {
+    let key = match panel.kind() {
+        PanelType::PasarGuard => "admin_panels.change_url_prompt",
+        PanelType::Nx => "panel_types.nx_change_url_prompt",
+    };
+    tr(key, &[("url", &panel.base_url)])
+}
+
+fn permission_lines(kind: PanelType, permissions: &[&str], mark: &str) -> String {
+    let lines: Vec<String> = permission_labels(kind, permissions)
+        .iter()
+        .map(|label| format!("{mark} `{label}`"))
+        .collect();
+    lines.join("\n")
+}
+
+pub fn token_prompt(kind: PanelType) -> String {
+    match kind {
+        PanelType::PasarGuard => tr("admin_panels.api_key_prompt", &[]),
+        PanelType::Nx => tr(
+            "panel_types.nx_token_prompt",
+            &[
+                (
+                    "required",
+                    &permission_lines(kind, kind.required_permissions(), "✅"),
+                ),
+                (
+                    "optional",
+                    &permission_lines(kind, kind.optional_permissions(), "➕"),
+                ),
+            ],
+        ),
+    }
+}
+
+pub fn token_error_text(kind: PanelType, err: &TokenError) -> String {
+    match err {
+        TokenError::Panel(err) => panel_api_error_text(err),
+        TokenError::MissingPermissions(missing) => missing_permissions_text(kind, missing),
+    }
 }
 
 pub fn panel_api_error_text(err: &PanelError) -> String {

@@ -5,8 +5,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use async_trait::async_trait;
 use pasarguard_api::reqwest;
 use pgb_core::Secret;
+use pgb_core::panel_type::PanelType;
 
-use crate::client::{GetGroupsParams, PanelClient, SimpleListParams};
+use crate::backends::PanelClient;
 use crate::credential::{AuthType, Credential, credential_for_panel, panel_uses_api_key};
 use crate::encoding::py_strip;
 use crate::error::{PanelError, PanelResult};
@@ -20,11 +21,12 @@ pub struct PanelAuth {
     pub password: Secret,
     pub cookie: Secret,
     pub auth_type: AuthType,
+    pub panel_type: PanelType,
 }
 
 impl PanelAuth {
     pub fn uses_api_key(&self) -> bool {
-        panel_uses_api_key(self.auth_type, self.cookie.expose())
+        !self.panel_type.supports_password_login() || panel_uses_api_key(self.auth_type, self.cookie.expose())
     }
 
     pub fn needs_cookie_refresh(&self) -> bool {
@@ -91,7 +93,12 @@ impl PanelAuthenticator {
     }
 
     pub fn client(&self, panel: &PanelAuth) -> PanelClient {
-        PanelClient::with_http(self.http.clone(), &panel.base_url, panel.credential())
+        PanelClient::new(
+            panel.panel_type,
+            self.http.clone(),
+            &panel.base_url,
+            panel.credential(),
+        )
     }
 
     pub async fn refresh_cookie(&self, panel: &mut PanelAuth) -> PanelResult<Secret> {
@@ -118,8 +125,16 @@ impl PanelAuthenticator {
             .passwords
             .panel_password(panel)
             .map_err(|err| PanelError::Auth(err.into()))?;
-        let anonymous = PanelClient::with_http(self.http.clone(), &panel.base_url, Credential::Anonymous);
-        let token = anonymous.get_token(&panel.username, password.expose()).await?;
+        let anonymous = PanelClient::new(
+            PanelType::PasarGuard,
+            self.http.clone(),
+            &panel.base_url,
+            Credential::Anonymous,
+        );
+        let token = anonymous
+            .pasarguard()?
+            .get_token(&panel.username, password.expose())
+            .await?;
         panel.cookie = Secret::new(token.access_token);
         if let Err(err) = self.store.save_cookie(panel.code, panel.cookie.expose()).await {
             // A failed save does not fail the refresh; the new token is still used.
@@ -136,7 +151,8 @@ impl PanelAuthenticator {
         match operation(self.client(panel)).await {
             Err(err) if err.is_unauthorized() && !panel.uses_api_key() => {
                 let token = self.refresh_cookie(panel).await?;
-                let client = PanelClient::with_http(
+                let client = PanelClient::new(
+                    PanelType::PasarGuard,
                     self.http.clone(),
                     &panel.base_url,
                     Credential::from_token(token.expose()),
@@ -148,42 +164,36 @@ impl PanelAuthenticator {
     }
 
     pub async fn fetch_groups(&self, panel: &mut PanelAuth) -> PanelResult<Vec<(i64, String)>> {
-        self.with_auth_retry(panel, |client| async move { list_groups(&client).await })
+        self.with_auth_retry(panel, |client| async move { client.list_groups().await })
             .await
     }
 }
 
-/// Limited admins may only read the simple list; older panels only have the full one.
-pub async fn list_groups(client: &PanelClient) -> PanelResult<Vec<(i64, String)>> {
-    match client.get_groups_simple(&SimpleListParams::all()).await {
-        Ok(resp) => Ok(resp
-            .groups
-            .into_iter()
-            .map(|group| (group.id, group.name))
-            .collect()),
-        Err(err) if matches!(err.status(), Some(403 | 404 | 405 | 422)) => Ok(client
-            .get_all_groups(&GetGroupsParams::default())
-            .await?
-            .groups
-            .into_iter()
-            .map(|group| (group.id, group.name))
-            .collect()),
-        Err(err) => Err(err),
+#[derive(Debug)]
+pub enum TokenError {
+    Panel(PanelError),
+    MissingPermissions(Vec<&'static str>),
+}
+
+impl From<PanelError> for TokenError {
+    fn from(err: PanelError) -> Self {
+        Self::Panel(err)
     }
 }
 
-pub async fn verify_panel_api_key(
+pub async fn verify_panel_token(
     http: reqwest::Client,
+    kind: PanelType,
     base_url: &str,
-    api_key: &str,
-) -> PanelResult<PanelClient> {
-    let key = py_strip(api_key);
-    let client = PanelClient::with_http(
-        http,
-        base_url,
-        Credential::ApiKey(pasarguard_api::Secret::new(key)),
-    );
-    list_groups(&client).await?;
+    token: &str,
+) -> Result<PanelClient, TokenError> {
+    let credential = Credential::ApiKey(pasarguard_api::Secret::new(py_strip(token)));
+    let client = PanelClient::new(kind, http, base_url, credential);
+    let missing = client.missing_permissions().await?;
+    if !missing.is_empty() {
+        return Err(TokenError::MissingPermissions(missing));
+    }
+    client.list_groups().await?;
     Ok(client)
 }
 
@@ -193,11 +203,22 @@ pub async fn verify_panel_password(
     username: &str,
     password: &str,
 ) -> PanelResult<(PanelClient, Secret)> {
-    let anonymous = PanelClient::with_http(http, base_url, Credential::Anonymous);
+    let anonymous = PanelClient::new(
+        PanelType::PasarGuard,
+        http.clone(),
+        base_url,
+        Credential::Anonymous,
+    );
     let token = anonymous
+        .pasarguard()?
         .get_token(py_strip(username), py_strip(password))
         .await?;
-    let client = anonymous.with_credential(Credential::from_token(token.access_token.clone()));
-    list_groups(&client).await?;
+    let client = PanelClient::new(
+        PanelType::PasarGuard,
+        http,
+        base_url,
+        Credential::from_token(token.access_token.clone()),
+    );
+    client.list_groups().await?;
     Ok((client, Secret::new(token.access_token)))
 }

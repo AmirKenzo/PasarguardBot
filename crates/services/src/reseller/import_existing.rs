@@ -131,7 +131,10 @@ pub async fn import_existing_reseller_admin(
     if username.is_empty() {
         return Ok(ImportOutcome::failed(fa("reseller_import.bad_username")));
     }
-    let Some(panel_row) = panels_repo::get_panel_by_code(db, panel_code).await? else {
+    let panel_row = panels_repo::get_panel_by_code(db, panel_code)
+        .await?
+        .filter(|panel| panel.kind().supports_resellers());
+    let Some(panel_row) = panel_row else {
         return Ok(ImportOutcome::failed(fa("manage_user.panel_not_found")));
     };
     let Some(plan) = reseller_plans::get_plan(db, plan_id).await else {

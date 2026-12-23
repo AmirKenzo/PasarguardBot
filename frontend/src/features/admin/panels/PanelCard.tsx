@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Activity, Eye, Gift, Globe, KeyRound, Lock, Pencil, Settings, Trash2 } from "lucide-react";
+import { Activity, Eye, Gift, Globe, KeyRound, Lock, Pencil, Server, Settings, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card } from "../../../components/ui";
 import { ConfirmButton } from "../components";
@@ -26,13 +26,14 @@ const iconButtonClass =
 
 export interface PanelCardProps {
   panel: PanelRow;
+  typeLabel?: string;
   trialEnabled?: boolean;
   onView: () => void;
   onEdit: () => void;
   onSettings: () => void;
 }
 
-export function PanelCard({ panel, trialEnabled, onView, onEdit, onSettings }: PanelCardProps) {
+export function PanelCard({ panel, typeLabel, trialEnabled, onView, onEdit, onSettings }: PanelCardProps) {
   const { t } = useTranslation();
   const [pingMs, setPingMs] = useState<number | null>(null);
   const accent = accentFor(panel.code);
@@ -88,6 +89,12 @@ export function PanelCard({ panel, trialEnabled, onView, onEdit, onSettings }: P
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
+        {typeLabel && (
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-2xs text-muted">
+            <Server size={11} />
+            {typeLabel}
+          </span>
+        )}
         <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-2xs text-muted">
           {panel.auth_type === "api_key" ? <KeyRound size={11} /> : <Lock size={11} />}
           {panel.auth_type === "api_key" ? t("panel.common.apiKey") : t("panel.panels.usernamePassword")}

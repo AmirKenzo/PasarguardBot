@@ -299,7 +299,10 @@ async fn panel_groups(
     let state = &state;
     panel::run(state, &caller, &payload.auth, |_| async move {
         let ctx: &Ctx = state;
-        let Some(mut panel) = load_panel(ctx, payload.panel_code).await? else {
+        let panel = load_panel(ctx, payload.panel_code)
+            .await?
+            .filter(|panel| panel.row.kind().supports_resellers());
+        let Some(mut panel) = panel else {
             return Ok(BotServiceGroupsResponse::failure(fa(
                 "api_bot_resellers.panel_not_found",
             )));
@@ -437,6 +440,9 @@ async fn save_service(
         let db = &state.app.db;
         if payload.group_ids.is_empty() {
             return Ok(ActionResponse::failure(fa("api_bot_resellers.group_required")));
+        }
+        if !queries::panel_names(db).await?.contains_key(&payload.panel_code) {
+            return Ok(ActionResponse::failure(fa("api_bot_resellers.panel_not_found")));
         }
         let service_id = payload.id.filter(|id| *id != 0);
         if let Some(id) = service_id {

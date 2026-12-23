@@ -777,6 +777,7 @@ fn panel_from_prefixed(row: &sqlx::any::AnyRow) -> DbResult<Panels> {
         password: get_string(row, "p_password")?,
         cookie: get_string(row, "p_cookie")?,
         auth_type: get_string(row, "p_auth_type")?,
+        panel_type: get_string(row, "p_panel_type")?,
         button_settings: get_json(row, "p_button_settings")?,
         subscription_settings: get_json(row, "p_subscription_settings")?,
         test_settings: get_json(row, "p_test_settings")?,

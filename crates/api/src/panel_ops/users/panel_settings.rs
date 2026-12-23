@@ -141,7 +141,7 @@ pub fn panel_shop_sale_flag(panel: &Panels) -> bool {
 }
 
 pub fn panel_reseller_sale_flag(panel: &Panels) -> bool {
-    truthy_or(&panel_sales_settings(panel), "reseller_enabled", true)
+    panel.kind().supports_resellers() && truthy_or(&panel_sales_settings(panel), "reseller_enabled", true)
 }
 
 fn reseller_buttons_from_feature(feature: &Map<String, Value>) -> Map<String, Value> {

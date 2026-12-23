@@ -7,8 +7,8 @@ use pgb_domain::crypto::encrypt_data;
 use pgb_domain::models::Panels;
 use pgb_domain::pyfmt::json_dumps_unicode;
 use pgb_domain::repo::{panels as panels_repo, secrets};
-use pgb_panel::PanelError;
-use pgb_panel::auth::{list_groups, verify_panel_api_key, verify_panel_password};
+use pgb_panel::auth::{TokenError, verify_panel_password, verify_panel_token};
+use pgb_panel::{PanelError, PanelType};
 use rand::Rng;
 use serde_json::{Value, json};
 
@@ -178,6 +178,7 @@ pub async fn panel_group_ids(ctx: &Ctx, panel: &Panels) -> Result<Vec<i64>, Pane
 
 pub enum CreatePanelError {
     Http(PanelError),
+    MissingPermissions(Vec<&'static str>),
     Invalid(String),
     Other(anyhow::Error),
 }
@@ -189,6 +190,19 @@ impl From<PanelError> for CreatePanelError {
             other => Self::Other(other.into()),
         }
     }
+}
+
+impl From<TokenError> for CreatePanelError {
+    fn from(err: TokenError) -> Self {
+        match err {
+            TokenError::Panel(err) => err.into(),
+            TokenError::MissingPermissions(missing) => Self::MissingPermissions(missing),
+        }
+    }
+}
+
+pub async fn get_add_panel_type(ctx: &Ctx, user_id: i64) -> PanelType {
+    PanelType::parse(&state_text(&get_data(ctx, user_id, "panel_type").await)).unwrap_or_default()
 }
 
 fn state_text(value: &Value) -> String {
@@ -206,6 +220,7 @@ pub async fn create_panel_with_group(
 ) -> Result<(Panels, Option<String>), CreatePanelError> {
     let panel_name = state_text(&get_data(ctx, user_id, "name").await);
     let panel_url = state_text(&get_data(ctx, user_id, "url").await);
+    let kind = get_add_panel_type(ctx, user_id).await;
     let auth_type = match state_text(&get_data(ctx, user_id, "auth_type").await) {
         text if text.is_empty() => AUTH_PASSWORD.to_string(),
         text => text,
@@ -217,7 +232,7 @@ pub async fn create_panel_with_group(
         .to_string();
     let http = authenticator(ctx).http().clone();
 
-    let (panel_url, cookie, stored_password) = if auth_type == AUTH_API_KEY {
+    let (panel_url, cookie, stored_password, client) = if auth_type == AUTH_API_KEY {
         if panel_name.is_empty() || panel_url.is_empty() || api_key.is_empty() {
             return Err(CreatePanelError::Invalid(tr(
                 "panel_groups.panel_incomplete",
@@ -225,9 +240,9 @@ pub async fn create_panel_with_group(
             )));
         }
         let panel_url = panel_url.trim().to_string();
-        verify_panel_api_key(http.clone(), &panel_url, &api_key).await?;
+        let client = verify_panel_token(http, kind, &panel_url, &api_key).await?;
         panel_username = PANEL_AUTH_PLACEHOLDER_USERNAME.to_string();
-        (panel_url, api_key.clone(), String::new())
+        (panel_url, api_key.clone(), String::new(), client)
     } else {
         if panel_name.is_empty()
             || panel_url.is_empty()
@@ -242,20 +257,18 @@ pub async fn create_panel_with_group(
         let panel_url = panel_url.trim().to_string();
         panel_username = panel_username.trim().to_string();
         let password = panel_password.trim().to_string();
-        let (_, token) = verify_panel_password(http.clone(), &panel_url, &panel_username, &password).await?;
+        let (client, token) = verify_panel_password(http, &panel_url, &panel_username, &password).await?;
         let key = secrets::get_crypto_key().map_err(|err| CreatePanelError::Other(err.into()))?;
         (
             panel_url,
             token.expose().to_string(),
             encrypt_data(&password, &key),
+            client,
         )
     };
 
     if let Some(ids) = default_group_ids.filter(|ids| !ids.is_empty()) {
-        let credential =
-            pgb_panel::credential_for_panel(pgb_panel::AuthType::from_db(Some(&auth_type)), cookie.clone());
-        let client = pgb_panel::PanelClient::with_http(http, &panel_url, credential);
-        let groups = list_groups(&client).await?;
+        let groups = client.list_groups().await?;
         let missing = ids.iter().any(|gid| !groups.iter().any(|(id, _)| id == gid));
         if missing {
             return Err(CreatePanelError::Invalid(tr("panel_groups.groups_missing", &[])));
@@ -292,6 +305,7 @@ pub async fn create_panel_with_group(
         groups_value.as_ref(),
         None,
         &auth_type,
+        kind,
     )
     .await
     .map_err(|err| CreatePanelError::Other(err.into()))?;

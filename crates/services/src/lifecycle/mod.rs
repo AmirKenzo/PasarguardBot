@@ -34,7 +34,7 @@ fn renewal_flag(panel: Option<&Panels>, key: &str, default: bool) -> bool {
 }
 
 pub fn panel_webhook_notifications_enabled(panel: &Panels) -> bool {
-    renewal_flag(Some(panel), "webhook_notifications_enabled", false)
+    panel.kind().supports_webhooks() && renewal_flag(Some(panel), "webhook_notifications_enabled", false)
 }
 
 pub fn panel_expired_auto_delete_enabled(panel: &Panels) -> bool {
@@ -66,7 +66,8 @@ pub fn panel_expired_grace_days(panel: Option<&Panels>) -> i64 {
 }
 
 pub(crate) fn panel_api(panel: &Panels) -> PanelResult<PanelClient> {
-    Ok(PanelClient::with_http(
+    Ok(PanelClient::new(
+        panel.kind(),
         shared_http_client()?,
         &panel.base_url,
         Credential::from_token(panel.cookie.clone()),

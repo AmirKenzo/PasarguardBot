@@ -318,10 +318,7 @@ pub struct PanelGroup {
 }
 
 pub async fn panel_groups(ctx: &Ctx, panel: &mut Panel) -> anyhow::Result<Vec<PanelGroup>> {
-    let groups = with_auth_retry(ctx, panel, |client| async move {
-        pgb_panel::auth::list_groups(&client).await
-    })
-    .await?;
+    let groups = with_auth_retry(ctx, panel, |client| async move { client.list_groups().await }).await?;
     Ok(groups
         .into_iter()
         .map(|(id, name)| PanelGroup { id, name })

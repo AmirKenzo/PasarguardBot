@@ -11,7 +11,7 @@ use pgb_domain::repo::{panels as panels_repo, secrets, services as services_repo
 use pgb_panel::auth::verify_panel_password;
 use pgb_panel::client::GetUsersParams;
 use pgb_panel::models::UsersResponse;
-use pgb_panel::{Credential, PanelClient, PanelResult};
+use pgb_panel::{Credential, PanelClient, PanelResult, PanelType};
 
 use super::base::{ParsedMigration, ParsedPanel, ParsedService};
 use crate::Ctx;
@@ -261,7 +261,8 @@ async fn resolve_panel(
                     rp.status = PanelStatus::Ok;
                     let token = token.expose().to_string();
                     rp.token = Some(token.clone());
-                    LookupPanel::Ephemeral(PanelClient::with_http(
+                    LookupPanel::Ephemeral(PanelClient::new(
+                        PanelType::PasarGuard,
                         http,
                         &source_panel.base_url,
                         Credential::from_token(token),
@@ -484,6 +485,7 @@ async fn commit_panel(
         None,
         None,
         "password",
+        PanelType::PasarGuard,
     )
     .await?;
     result.panels_created += 1;

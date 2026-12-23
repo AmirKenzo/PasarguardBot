@@ -1,3 +1,5 @@
+use pgb_core::panel_type::PanelType;
+use pgb_services::panels::auth::permission_labels;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -14,11 +16,38 @@ pub struct PanelRow {
     pub base_url: String,
     pub tunnel_url: Option<String>,
     pub username: Option<String>,
+    pub panel_type: String,
     pub auth_type: String,
     pub enable: bool,
     pub test_enabled: bool,
     pub test_volume_gb: f64,
     pub test_duration_days: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PanelTypeOption {
+    pub value: String,
+    pub label: String,
+    pub password_login: bool,
+    pub resellers: bool,
+    pub webhooks: bool,
+    pub required_permissions: Vec<String>,
+    pub optional_permissions: Vec<String>,
+}
+
+fn panel_types() -> Vec<PanelTypeOption> {
+    PanelType::ALL
+        .into_iter()
+        .map(|kind| PanelTypeOption {
+            value: kind.as_str().to_string(),
+            label: kind.label().to_string(),
+            password_login: kind.supports_password_login(),
+            resellers: kind.supports_resellers(),
+            webhooks: kind.supports_webhooks(),
+            required_permissions: permission_labels(kind, kind.required_permissions()),
+            optional_permissions: permission_labels(kind, kind.optional_permissions()),
+        })
+        .collect()
 }
 
 fn auth_types() -> Vec<String> {
@@ -33,6 +62,8 @@ pub struct PanelListResponse {
     pub panels: Vec<PanelRow>,
     #[model(default = auth_types())]
     pub auth_types: Vec<String>,
+    #[model(default = panel_types())]
+    pub panel_types: Vec<PanelTypeOption>,
 }
 
 #[derive(Debug, Clone, Validate)]
@@ -46,6 +77,8 @@ pub struct PanelSaveRequest {
     pub base_url: String,
     #[field(default = "", max_length = 255)]
     pub tunnel_url: String,
+    #[field(default = "pasarguard", choices("pasarguard", "nx"))]
+    pub panel_type: String,
     #[field(default = "password")]
     pub auth_type: String,
     #[field(default = "", max_length = 50)]
@@ -355,6 +388,7 @@ pub struct PanelStatusResponse {
     #[model(default = true)]
     pub reseller_enabled: bool,
     #[model(default = "password")]
+    pub panel_type: String,
     pub auth_type: String,
     pub base_url: String,
     pub tunnel_url: Option<String>,

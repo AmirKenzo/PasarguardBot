@@ -9,7 +9,7 @@ use crate::revision::Revision;
 use crate::statement::parse_file;
 use crate::{LegacySecrets, lock, run, upgrade, version};
 
-const HEAD: &str = "c7e1a4b90d52";
+const HEAD: &str = "e4b7c1d9a2f5";
 const HEAD_SCHEMA: &str = include_str!("../tests/head_schema.sql");
 const OLD_ROWS: &str = include_str!("../tests/old_rows.sql");
 

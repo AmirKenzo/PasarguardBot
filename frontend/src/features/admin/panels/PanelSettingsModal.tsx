@@ -32,6 +32,7 @@ import type {
   PanelDetailSettingsSaveRequest,
   PanelSubscriptionSettings,
   PanelTimeUpgradePlan,
+  PanelTypeOption,
   PanelVolumeUpgradePlan,
 } from "../../../types/panel";
 import { usePanelAction, usePanelQuery } from "../../../queries/usePanelApi";
@@ -209,12 +210,15 @@ function PlanListEditor({
 export interface PanelSettingsModalProps {
   code: number | null;
   name?: string;
+  panelType?: PanelTypeOption;
   onClose: () => void;
 }
 
-export function PanelSettingsModal({ code, name, onClose }: PanelSettingsModalProps) {
+export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSettingsModalProps) {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<TabKey>("style");
+  const hasResellers = panelType?.resellers !== false;
+  const hasWebhooks = panelType?.webhooks !== false;
   const [draft, setDraft] = useState<PanelDetailSettingsResponse | null>(null);
   const [styleDraft, setStyleDraft] = useState<PanelButtonStyleResponse | null>(null);
   const [originalIconId, setOriginalIconId] = useState<string | null | undefined>(null);
@@ -336,6 +340,7 @@ export function PanelSettingsModal({ code, name, onClose }: PanelSettingsModalPr
     { key: "features", label: t("panel.panels.tab.features"), icon: Sparkles },
     { key: "reseller", label: t("panel.panels.tab.reseller"), icon: Building2 },
   ];
+  const visibleTabs = TABS.filter((tab) => tab.key !== "reseller" || hasResellers);
 
   return (
     <FormModal
@@ -357,7 +362,7 @@ export function PanelSettingsModal({ code, name, onClose }: PanelSettingsModalPr
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-1.5 rounded-md bg-surface-2 p-1.5">
-            {TABS.map((tab) => {
+            {visibleTabs.map((tab) => {
               const Icon = tab.icon;
               const active = tab.key === activeTab;
               return (
@@ -556,12 +561,14 @@ export function PanelSettingsModal({ code, name, onClose }: PanelSettingsModalPr
                   <Hint>{t("panel.panels.singleIndexesHint")}</Hint>
                 </div>
 
-                <Input
-                  label={t("panel.panels.adminLoginPath")}
-                  ltr
-                  value={draft.subscription.admin_login_path}
-                  onChange={(e) => setDraft({ ...draft, subscription: { ...draft.subscription, admin_login_path: e.target.value } })}
-                />
+                {hasResellers && (
+                  <Input
+                    label={t("panel.panels.adminLoginPath")}
+                    ltr
+                    value={draft.subscription.admin_login_path}
+                    onChange={(e) => setDraft({ ...draft, subscription: { ...draft.subscription, admin_login_path: e.target.value } })}
+                  />
+                )}
 
                 <div className="h-px bg-border/60" />
 
@@ -699,18 +706,22 @@ export function PanelSettingsModal({ code, name, onClose }: PanelSettingsModalPr
             {activeTab === "renewal" && (
               <div className="space-y-4">
                 <p className="text-xs leading-relaxed text-muted">{t("panel.panels.renewalTabHint")}</p>
-                <Toggle
-                  checked={draft.renewal.webhook_notifications_enabled}
-                  onChange={(checked) =>
-                    setDraft({ ...draft, renewal: { ...draft.renewal, webhook_notifications_enabled: checked } })
-                  }
-                  label={t("panel.panels.webhookMethod")}
-                  hint={t("panel.panels.webhookMethodHint")}
-                />
-                <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 p-3">
-                  <AlertTriangle size={15} className="mt-0.5 shrink-0 text-danger" />
-                  <p className="text-xs font-semibold leading-relaxed text-danger">{t("panel.panels.webhookWarning")}</p>
-                </div>
+                {hasWebhooks && (
+                  <>
+                    <Toggle
+                      checked={draft.renewal.webhook_notifications_enabled}
+                      onChange={(checked) =>
+                        setDraft({ ...draft, renewal: { ...draft.renewal, webhook_notifications_enabled: checked } })
+                      }
+                      label={t("panel.panels.webhookMethod")}
+                      hint={t("panel.panels.webhookMethodHint")}
+                    />
+                    <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 p-3">
+                      <AlertTriangle size={15} className="mt-0.5 shrink-0 text-danger" />
+                      <p className="text-xs font-semibold leading-relaxed text-danger">{t("panel.panels.webhookWarning")}</p>
+                    </div>
+                  </>
+                )}
                 <div>
                   <FieldLabel>{t("panel.panels.volumeRenewMode")}</FieldLabel>
                   <SegmentedControl
