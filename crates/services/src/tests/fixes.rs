@@ -15,6 +15,7 @@ use crate::billing::renewal::{PanelUsage, execute_paid_service_renewal};
 use crate::billing::upgrade::{Upgrade, add_volume, extend_time};
 use crate::billing::vpn_purchase::{VpnPurchase, create_vpn_purchase_for_user};
 use crate::lifecycle::expiration::{cleanup_expired_paid_services, cleanup_expired_test_services};
+use crate::lifecycle::low_volume::check_low_volume;
 use crate::panels::bulk_increase::run_bulk_increase;
 use crate::panels::load_panel;
 use crate::payments::ir_gateways::check_payments;
@@ -113,6 +114,23 @@ fn cleanup_deletes_only_what_really_expired() {
             assert!(on_panel(w, panel_id).is_some());
         }
         w.sql("DELETE FROM services").await;
+    });
+}
+
+#[test]
+fn used_up_trial_stays_until_the_panel_removes_it() {
+    run(|w| async move {
+        w.sql("DELETE FROM services").await;
+        let user = w.user(0).await;
+        let (code, panel_id) = delivered(w, user, 0, 0, GB).await;
+        w.sql("UPDATE services SET is_test = 1").await;
+        w.panel.fail("DELETE /api/user/", Fault::Status(500));
+        check_low_volume(&w.ctx).await.unwrap();
+        assert!(service(w, code).await.is_some());
+        w.panel.reset_faults();
+        check_low_volume(&w.ctx).await.unwrap();
+        assert!(service(w, code).await.is_none());
+        assert!(on_panel(w, panel_id).is_none());
     });
 }
 

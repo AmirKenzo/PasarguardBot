@@ -22,8 +22,10 @@ pub enum TestEnd {
 
 async fn remove_from_panel(service: &Service, panel: &Panels) -> anyhow::Result<()> {
     let panel_userid = require_panel_userid(service)?;
-    panel_client(panel).remove_user_by_id(panel_userid).await?;
-    Ok(())
+    match panel_client(panel).remove_user_by_id(panel_userid).await {
+        Err(err) if !err.is_not_found() => Err(err.into()),
+        _ => Ok(()),
+    }
 }
 
 pub async fn remove_test_service(
@@ -44,6 +46,7 @@ pub async fn remove_test_service(
                 service.username
             ),
         }
+        return Ok(());
     }
     delete_service(ctx, service.code).await;
     let (notice, log) = match end {

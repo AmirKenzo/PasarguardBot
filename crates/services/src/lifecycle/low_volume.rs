@@ -202,11 +202,14 @@ impl PanelRun<'_> {
         let ctx = self.ctx;
         if let Some(panel_userid) = service.panel_userid.filter(|id| *id != 0)
             && let Err(err) = self.api.remove_user_by_id(panel_userid).await
+            && !err.is_not_found()
         {
             tracing::warn!(
-                "[JOB] check_low_volume: remove test user {} from panel: {err}",
+                "[JOB] check_low_volume: test service {} kept, could not remove {} from panel: {err}",
+                service.code,
                 service.username
             );
+            return;
         }
         if !services::delete_service(&ctx.app.db, service.code).await.0 {
             return;
