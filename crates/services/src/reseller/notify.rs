@@ -1,5 +1,5 @@
 use pgb_core::send_queue::Button;
-use pgb_telegram::{ParseMode, TextMessage};
+use pgb_telegram::{ParseMode, TextMessage, TgError};
 
 use crate::Ctx;
 
@@ -22,7 +22,10 @@ pub async fn notify_user(ctx: &Ctx, telegram_id: i64, text: &str, context: &str)
         Ok(()) => true,
         Err(err) => {
             tracing::warn!("{context} notify failed user={telegram_id}: {err}");
-            false
+            matches!(
+                err.downcast_ref::<TgError>(),
+                Some(TgError::UserIsBlocked | TgError::InputUserDeactivated)
+            )
         }
     }
 }

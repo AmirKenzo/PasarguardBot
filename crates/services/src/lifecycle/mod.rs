@@ -74,7 +74,7 @@ pub(crate) fn panel_api(panel: &Panels) -> PanelResult<PanelClient> {
     ))
 }
 
-// The caller sets its notified flag only on `true`, so a failed notice is tried again on the next run.
+// `false` is tried again on the next run; a user who can no longer be reached counts as notified.
 pub(crate) async fn notify_user(
     ctx: &Ctx,
     job: &str,
@@ -102,7 +102,7 @@ pub(crate) async fn notify_user(
     if let Err(err) = set_user_status(&ctx.app.db, user_id, status, None, None).await {
         tracing::error!("cannot set status {status} for user {user_id}: {err}");
     }
-    false
+    true
 }
 
 pub(crate) fn persian_expiry(timestamp: i64) -> anyhow::Result<String> {
