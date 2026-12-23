@@ -75,7 +75,7 @@ USDT_BEP20_CONTRACT = "0x55d398326f99059fF775485246999027B3197955"
 # Invoice currency -> (wallet type, reply when that wallet is missing).
 CRYPTO_INVOICE_WALLETS = {
     "trx": ("TRX", texts.WALLET_NOT_FOUND_TRX),
-    "usdt": ("USDT", texts.WALLET_NOT_FOUND_USDT),
+    "usdt": ("USDT-TRC20", texts.WALLET_NOT_FOUND_USDT),
     USDT_TON.lower(): (USDT_TON, texts.WALLET_NOT_FOUND_USDT_TON),
     USDT_BEP20.lower(): (USDT_BEP20, texts.WALLET_NOT_FOUND_USDT_BEP20),
     "ton": ("TON", texts.WALLET_NOT_FOUND_TON),
@@ -721,7 +721,7 @@ async def create_crypto_invoice(event, *, arz: str, amount_irt: int) -> None:
         saved = await add_order_with_unique_amount(
             order_id=order,
             user_id=event.sender_id,
-            arz=arz_lower,
+            arz=wallet_type,
             amount_irt=amount,
             createtime=Time_Date()["stamp"],
             pick_amount=pick_amount,

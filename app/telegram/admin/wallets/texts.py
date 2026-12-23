@@ -16,7 +16,7 @@ WALLET_INFO_ERROR = "❌ خطا در دریافت اطلاعات. لطفاً د�
 # automatic on-chain confirmation actually needs it (vs. being optional).
 WALLET_API_KEY_SOURCES: dict[str, tuple[str, str]] = {
     "TRX": ("TronScan", "https://tronscan.org/#/myaccount/apiKeys"),
-    "USDT": ("TronScan", "https://tronscan.org/#/myaccount/apiKeys"),
+    "USDT-TRC20": ("TronScan", "https://tronscan.org/#/myaccount/apiKeys"),
     "TON": ("TonConsole (TonAPI)", "https://tonconsole.com/"),
     "USDT-TON": ("TonConsole (TonAPI)", "https://tonconsole.com/"),
     "USDT-BEP20": ("MegaNode / NodeReal", "https://nodereal.io/meganode"),
@@ -36,7 +36,7 @@ WALLET_DELETE_FAILED = "❌ خطا در حذف کیف پول. لطفاً دوب�
 WALLET_NOT_FOUND = "❌ کیف پول یافت نشد."
 WALLET_LIST_EMPTY = "هیچ کیف پولی ثبت نشده است."
 WALLET_LIST_HEADER = "📋 **لیست کیف پول‌ها**\n\n"
-WALLET_ALL_TYPES_EXIST = "❌ همه نوع کیف پول‌ها (TRX, USDT, USDT-TON, USDT-BEP20, TON, POL) قبلاً اضافه شده‌اند."
+WALLET_ALL_TYPES_EXIST = "❌ همه نوع کیف پول‌ها (TRX, USDT-TRC20, USDT-TON, USDT-BEP20, TON, POL) قبلاً اضافه شده‌اند."
 WALLET_TYPE_SELECT_PROMPT = "نوع کیف پول را انتخاب کنید:"
 WALLET_EDIT_SELECT_PROMPT = "کیف پول مورد نظر را برای ویرایش انتخاب کنید:"
 WALLET_DELETE_SELECT_PROMPT = "کیف پول مورد نظر را برای حذف انتخاب کنید:"

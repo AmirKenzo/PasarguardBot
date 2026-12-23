@@ -87,7 +87,7 @@ async def crypto_payments_callback(event: events.CallbackQuery.Event):
         await event.answer(texts.PAYMENT_DISABLED_ALERT, alert=True)
         raise events.StopPropagation
     trx_wallet = await WalletCRUD().get_wallet_by_type("TRX")
-    usdt_wallet = await WalletCRUD().get_wallet_by_type("USDT")
+    usdt_wallet = await WalletCRUD().get_wallet_by_type("USDT-TRC20")
     usdt_ton_wallet = await WalletCRUD().get_wallet_by_type("USDT-TON")
     usdt_bep20_wallet = await WalletCRUD().get_wallet_by_type("USDT-BEP20")
     ton_wallet = await WalletCRUD().get_wallet_by_type("TON")

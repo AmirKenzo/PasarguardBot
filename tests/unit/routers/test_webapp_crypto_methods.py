@@ -24,7 +24,7 @@ def _settings(**overrides: Any) -> Settings:
 
 @pytest.fixture
 def env(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
-    state = SimpleNamespace(settings=_settings(), wallets={"USDT"})
+    state = SimpleNamespace(settings=_settings(), wallets={"USDT-TRC20"})
 
     async def authenticate_user(**kwargs: Any) -> int:
         return 5
@@ -62,7 +62,7 @@ def test_only_coins_with_a_wallet_are_offered(env: SimpleNamespace) -> None:
 
 
 def test_coins_follow_the_bot_menu_order(env: SimpleNamespace) -> None:
-    env.wallets = {"POL", "TON", "USDT-BEP20", "USDT-TON", "USDT", "TRX"}
+    env.wallets = {"POL", "TON", "USDT-BEP20", "USDT-TON", "USDT-TRC20", "TRX"}
 
     assert _methods().crypto_currencies == ["trx", "usdt", "usdt-ton", "usdt-bep20", "ton", "pol"]
 

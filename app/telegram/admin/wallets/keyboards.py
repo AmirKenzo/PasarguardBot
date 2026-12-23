@@ -32,8 +32,8 @@ def wallet_type_buttons(existing_types: set[str]):
     buttons = []
     if "TRX" not in upper:
         buttons.append([Button.inline("🟢 TRX (Tron)", data="select_wallet_type:TRX")])
-    if "USDT" not in upper:
-        buttons.append([Button.inline("💵 USDT (Tether - TRC20)", data="select_wallet_type:USDT")])
+    if "USDT-TRC20" not in upper:
+        buttons.append([Button.inline("💵 USDT-TRC20", data="select_wallet_type:USDT-TRC20")])
     if "USDT-TON" not in upper:
         buttons.append([Button.inline("💵 USDT-TON", data="select_wallet_type:USDT-TON")])
     if "USDT-BEP20" not in upper:
@@ -53,8 +53,8 @@ def edit_wallet_type_buttons(wallet_id: int, existing_types: set[str], current_t
     )
     if "TRX" not in upper and current_type != "TRX":
         buttons.append([Button.inline("🟢 TRX (Tron)", data=f"edit_select_wallet_type:{wallet_id}:TRX")])
-    if "USDT" not in upper and current_type != "USDT":
-        buttons.append([Button.inline("💵 USDT (Tether - TRC20)", data=f"edit_select_wallet_type:{wallet_id}:USDT")])
+    if "USDT-TRC20" not in upper and current_type != "USDT-TRC20":
+        buttons.append([Button.inline("💵 USDT-TRC20", data=f"edit_select_wallet_type:{wallet_id}:USDT-TRC20")])
     if "USDT-TON" not in upper and current_type != "USDT-TON":
         buttons.append([Button.inline("💵 USDT-TON", data=f"edit_select_wallet_type:{wallet_id}:USDT-TON")])
     if "USDT-BEP20" not in upper and current_type != "USDT-BEP20":

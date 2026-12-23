@@ -115,7 +115,7 @@ def _usdt_bep20_response(tx_hash: str, ts: int) -> dict:
 
 NETWORKS = {
     "TRX": Network("TRX", "12.5", lambda: trx.TRXProcessor().check_payments(), _trx_response),
-    "USDT": Network("USDT", "12.5", lambda: usdt.USDTProcessor().check_payments(), _usdt_trc20_response),
+    "USDT": Network("USDT-TRC20", "12.5", lambda: usdt.USDTProcessor().check_payments(), _usdt_trc20_response),
     "TON": Network("TON", "12.5", lambda: ton.TONProcessor().check_payments(), _ton_response),
     "POL": Network("POL", "12.5", lambda: pol.POLProcessor().check_payments(), _pol_response),
     "USDT-TON": Network(

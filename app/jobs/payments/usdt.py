@@ -195,7 +195,7 @@ class USDTProcessor(BasePaymentProcessor):
         settings = await SettingsManager().get_settings()
 
         # Get wallet from database
-        wallet = await WalletCRUD().get_wallet_by_type("USDT")
+        wallet = await WalletCRUD().get_wallet_by_type("USDT-TRC20")
         if not wallet:
             logger.debug("USDT wallet not configured — skipping payment check")
             return
@@ -208,7 +208,7 @@ class USDTProcessor(BasePaymentProcessor):
         async with httpx.AsyncClient(timeout=30.0) as client:
             headers = {"TRON-PRO-API-KEY": api_key} if api_key else {}
             crud = CryptoPaymentsCRUD()
-            valid_payments = await crud.get_pending_by_arz("USDT")
+            valid_payments = await crud.get_pending_by_arz("USDT-TRC20")
             if not valid_payments:
                 return
 

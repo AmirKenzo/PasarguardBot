@@ -50,7 +50,7 @@ from app.services.payments.tonpays_config import (
     gateway_mode as tonpays_mode,
     is_ready as tonpays_ready,
 )
-from app.services.pricing.crypto_amounts import crypto_amount_picker
+from app.services.pricing.crypto_amounts import crypto_amount_picker, crypto_wallet_type
 from app.services.send_queue import enqueue
 from app.telegram.admin.settings_payment.texts import is_auto_card_visible, is_manual_card_visible
 from app.telegram.state import set_step
@@ -94,7 +94,9 @@ async def _enabled_crypto_currencies(settings) -> list[str]:
     if not settings.arz_mode:
         return []
     wallets = WalletCRUD()
-    return [currency for currency in CRYPTO_CURRENCIES if await wallets.get_wallet_by_type(currency.upper())]
+    return [
+        currency for currency in CRYPTO_CURRENCIES if await wallets.get_wallet_by_type(crypto_wallet_type(currency))
+    ]
 
 
 @router.post("/webapp/balance/methods", response_model=BalanceMethodsResponse)
@@ -517,7 +519,7 @@ async def deposit_crypto(request: BalanceDepositCryptoRequest) -> BalanceDeposit
         order_id = await allocate_order_id()
         if order_id is None:
             return BalanceDepositCryptoResponse(ok=False, error="ساخت فاکتور انجام نشد. لطفاً دوباره تلاش کنید.")
-        wallet = await WalletCRUD().get_wallet_by_type(currency.upper())
+        wallet = await WalletCRUD().get_wallet_by_type(crypto_wallet_type(currency))
         if not wallet:
             return BalanceDepositCryptoResponse(
                 ok=False,
@@ -526,7 +528,7 @@ async def deposit_crypto(request: BalanceDepositCryptoRequest) -> BalanceDeposit
         saved = await add_order_with_unique_amount(
             order_id=order_id,
             user_id=user_id,
-            arz=currency,
+            arz=crypto_wallet_type(currency),
             amount_irt=amount,
             createtime=Time_Date()["stamp"],
             pick_amount=crypto_amount_picker(currency, settings, amount),

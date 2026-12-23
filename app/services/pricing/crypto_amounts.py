@@ -65,6 +65,11 @@ _PRICE_SETTING = {
 }
 
 
+def crypto_wallet_type(currency: str) -> str:
+    """Name of an invoice currency in the wallets and cryptopayments tables."""
+    return "USDT-TRC20" if currency.lower() == "usdt" else currency.upper()
+
+
 def crypto_amount_picker(currency: str, settings: Any, amount_in_toman: int) -> Callable[[set[str]], Awaitable[float]]:
     """Amount picker for ``add_order_with_unique_amount``: avoids the reserved amounts it is given."""
     attr = _PRICE_SETTING.get((currency or "").lower())
