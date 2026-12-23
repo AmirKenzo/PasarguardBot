@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::time::Duration;
 
 use pgb_core::i18n::{DEFAULT_LANGUAGE, I18n, fa, fa_with};
@@ -24,6 +25,7 @@ const UNVERIFIED_EXPIRY_SECONDS: f64 = 24.0 * 60.0 * 60.0;
 pub struct GatewayError {
     pub message: String,
     pub code: Option<i64>,
+    unreachable: bool,
 }
 
 impl GatewayError {
@@ -31,6 +33,14 @@ impl GatewayError {
         Self {
             message: message.into(),
             code: None,
+            unreachable: false,
+        }
+    }
+
+    fn unreachable(message: impl Into<String>) -> Self {
+        Self {
+            unreachable: true,
+            ..Self::new(message)
         }
     }
 }
@@ -130,7 +140,7 @@ impl Provider {
             .await;
         let failed = |err: reqwest::Error| {
             tracing::error!("{} request {path} failed: {err}", self.key());
-            GatewayError::new(fa_with("ir_gateway.unreachable", &[("title", &self.title())]))
+            GatewayError::unreachable(fa_with("ir_gateway.unreachable", &[("title", &self.title())]))
         };
         let response = response.map_err(failed)?;
         let status = response.status().as_u16();
@@ -180,7 +190,10 @@ impl Provider {
             let snippet: String = text.chars().take(500).collect();
             tracing::warn!("Zarinpal {path} -> HTTP {status} | body={snippet}");
             let message = fa_with("ir_gateway.zarinpal_bad_answer", &[("status", &status)]);
-            return Err(GatewayError::new(message));
+            return Err(GatewayError {
+                unreachable: status >= 500,
+                ..GatewayError::new(message)
+            });
         };
         Ok((code, payload))
     }
@@ -208,7 +221,10 @@ impl Provider {
             let snippet: String = text.chars().take(500).collect();
             tracing::warn!("Zibal {path} -> HTTP {status} | body={snippet}");
             let message = fa_with("ir_gateway.zibal_bad_answer", &[("status", &status)]);
-            return Err(GatewayError::new(message));
+            return Err(GatewayError {
+                unreachable: status >= 500,
+                ..GatewayError::new(message)
+            });
         };
         if code != 100 && code != 201 {
             tracing::warn!(
@@ -394,6 +410,15 @@ pub async fn verify_payment(
     payment: IrGatewayPayment,
     buyer_canceled: bool,
 ) -> anyhow::Result<IrGatewayPayment> {
+    verify_unless_down(ctx, payment, buyer_canceled, &mut HashSet::new()).await
+}
+
+async fn verify_unless_down(
+    ctx: &Ctx,
+    payment: IrGatewayPayment,
+    buyer_canceled: bool,
+    down: &mut HashSet<(Provider, bool)>,
+) -> anyhow::Result<IrGatewayPayment> {
     let Some(authority) = payment.authority.clone().filter(|a| !a.is_empty()) else {
         return Ok(payment);
     };
@@ -414,15 +439,20 @@ pub async fn verify_payment(
         .ok_or_else(|| anyhow::anyhow!("settings row is missing"))?;
     let age = pgb_core::time::now_f64() - payment.created_at as f64;
     let expired = age > ir_gateway_payments::LOCAL_EXPIRY_SECONDS as f64;
-    let result = provider
-        .verify(
-            &merchant_for(&settings, provider, payment.sandbox),
-            payment.sandbox,
-            &authority,
-            payment.amount * 10,
-            &payment.order_id,
-        )
-        .await;
+    let target = (provider, payment.sandbox);
+    let result = if down.contains(&target) {
+        Err(GatewayError::unreachable("skipped, no answer in this run"))
+    } else {
+        provider
+            .verify(
+                &merchant_for(&settings, provider, payment.sandbox),
+                payment.sandbox,
+                &authority,
+                payment.amount * 10,
+                &payment.order_id,
+            )
+            .await
+    };
     let result = match result {
         Ok(result) => result,
         Err(err) => {
@@ -432,6 +462,9 @@ pub async fn verify_payment(
                 payment.order_id,
                 err.message
             );
+            if err.unreachable {
+                down.insert(target);
+            }
             if age > UNVERIFIED_EXPIRY_SECONDS {
                 return close_payment(ctx, payment, "expired").await;
             }
@@ -609,10 +642,11 @@ async fn close_payment(
 }
 
 pub async fn check_payments(ctx: &Ctx) -> anyhow::Result<()> {
+    let mut down = HashSet::new();
     for payment in ir_gateway_payments::list_open(&ctx.app.db, POLL_BATCH).await? {
         let gateway = payment.gateway.clone();
         let order_id = payment.order_id.clone();
-        if let Err(err) = verify_payment(ctx, payment, false).await {
+        if let Err(err) = verify_unless_down(ctx, payment, false, &mut down).await {
             tracing::error!("{gateway} verify failed for {order_id}: {err:#}");
         }
     }
@@ -857,6 +891,7 @@ impl Provider {
             return Err(GatewayError {
                 message: self.request_error(code),
                 code: Some(code),
+                unreachable: false,
             });
         }
         Ok(authority)
