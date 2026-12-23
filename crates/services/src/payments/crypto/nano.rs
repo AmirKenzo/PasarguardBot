@@ -151,9 +151,15 @@ pub fn history_cut_short(history: &Value, oldest_invoice: Option<i64>) -> bool {
     let Some(oldest_invoice) = oldest_invoice else {
         return false;
     };
-    rows.last()
-        .and_then(|row| tx_seconds(get(row, "local_timestamp")))
-        .is_some_and(|time| time >= oldest_invoice - CRYPTO_TX_TIME_TOLERANCE_SECONDS)
+    let Some(last) = rows.last() else {
+        return false;
+    };
+    let stamp = get(last, "local_timestamp");
+    // Only an explicit 0 means "no time recorded"; a missing or malformed value proves nothing.
+    if text(stamp).as_deref() == Some("0") {
+        return false;
+    }
+    tx_seconds(stamp).is_none_or(|time| time >= oldest_invoice - CRYPTO_TX_TIME_TOLERANCE_SECONDS)
 }
 
 async fn fetch_nano_transfers(
@@ -413,8 +419,14 @@ mod tests {
         assert!(history_cut_short(&page("1700000100"), invoice));
         // The page already reaches back past the invoice (with the time tolerance).
         assert!(!history_cut_short(&page("1699990000"), invoice));
-        // A block with no known time is old.
+        // A block with no recorded time (explicit 0) is old.
         assert!(!history_cut_short(&page("0"), invoice));
+        // A missing or malformed time proves nothing: incomplete.
+        assert!(history_cut_short(&page("soon"), invoice));
+        let rows: Vec<Value> = (0..HISTORY_COUNT)
+            .map(|_| json!({"type": "state", "subtype": "send"}))
+            .collect();
+        assert!(history_cut_short(&json!({ "history": rows }), invoice));
         // No open invoice, or a short page: nothing is missing.
         assert!(!history_cut_short(&page("1700000100"), None));
         let short = json!({"history": [{"type": "state", "local_timestamp": "1700000100"}]});
