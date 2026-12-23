@@ -8,7 +8,7 @@
 set -euo pipefail
 
 # ── Paths & constants ──────────────────────────────────────────────────────────
-readonly SCRIPT_VERSION="1.5.0"
+readonly SCRIPT_VERSION="1.5.1"
 readonly CONFIG_DIR="/opt/pasarguardbot"
 readonly COMPOSE_FILE="${CONFIG_DIR}/docker-compose.yml"
 readonly ENV_FILE="${CONFIG_DIR}/.env"
@@ -2915,6 +2915,7 @@ action_restart() {
 
 action_status() {
     local unit
+    local -a names=()
     draw_banner
     is_installed || die "Install the bot first (option 1)."
 
@@ -2937,9 +2938,10 @@ action_status() {
     docker_compose ps
     echo
     info "Resource usage:"
-    docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}" \
-        pasarguardbot pasarguardbot-mariadb pasarguardbot-redis pasarguardbot-phpmyadmin 2>/dev/null \
-        || true
+    mapfile -t names < <(docker ps --filter name=pasarguardbot --format '{{.Names}}')
+    if (( ${#names[@]} > 0 )); then
+        docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}" "${names[@]}" || true
+    fi
     show_service_urls
     pause
 }
