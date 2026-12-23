@@ -8,9 +8,17 @@ updates:
       interval: "daily"
     open-pull-requests-limit: 10
     groups:
-      backend:
+      panel-sdks:
         patterns:
-          - "*"
+          - "pasarguard-api"
+          - "nx-panel-api"
+      backend:
+        update-types:
+          - "patch"
+      backend-breaking:
+        update-types:
+          - "minor"
+          - "major"
 
   - package-ecosystem: "bun"
     directory: "/docs"
