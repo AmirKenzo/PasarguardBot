@@ -168,6 +168,7 @@
     "in.rs.delete": "🗑 Delete reseller panel",
     "in.rs.buy_random_username": "🎲 Random name",
     "in.rs.delete_confirm": "✅ Yes, delete it completely",
+    "in.rs.delete_final": "🗑 Delete permanently (cannot be undone)",
     "in.rs.chpwd_confirm": "✅ Yes, change the password",
     "in.brs.entry": "🤖 Bot reseller",
     "in.brs.my_entry": "🤖 Bot reseller",

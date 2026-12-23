@@ -168,6 +168,7 @@
     "in.rs.delete": "🗑 حذف نمایندگی",
     "in.rs.buy_random_username": "🎲 نام تصادفی",
     "in.rs.delete_confirm": "✅ بله، کامل حذف شود",
+    "in.rs.delete_final": "🗑 حذف نهایی و غیرقابل بازگشت",
     "in.rs.chpwd_confirm": "✅ بله، رمز عوض شود",
     "in.brs.entry": "🤖 نمایندگی ربات",
     "in.brs.my_entry": "🤖 نمایندگی ربات",

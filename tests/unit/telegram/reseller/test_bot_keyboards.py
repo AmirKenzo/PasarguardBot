@@ -112,6 +112,10 @@ def test_new_reseller_buttons_are_registered():
     assert "یوزر اضافه" in KEYBOARD_BUTTON_DEFAULTS["in.rs.buy_user_capacity"]
 
 
+def test_every_titled_button_has_a_default_label():
+    assert sorted(set(KEYBOARD_BUTTON_TITLES) - set(KEYBOARD_BUTTON_DEFAULTS)) == []
+
+
 def test_panel_toggles_include_the_new_addons():
     toggles = dict(PANEL_MS_RESELLER_BUTTON_TOGGLES)
     assert "روز اضافه" in toggles["extra_days"]
