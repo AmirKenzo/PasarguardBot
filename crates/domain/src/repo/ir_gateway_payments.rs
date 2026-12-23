@@ -175,10 +175,11 @@ pub async fn delete(db: &Db, local_id: i64) -> DbResult<()> {
 
 pub async fn count_open_for_user(db: &Db, user_id: i64) -> DbResult<i64> {
     let sql = format!(
-        "SELECT COUNT(*) FROM ir_gateway_payments WHERE user_id = ? AND status IN ({})",
+        "SELECT COUNT(*) FROM ir_gateway_payments WHERE user_id = ? AND created_at >= ? AND status IN ({})",
         placeholders(OPEN_STATUSES.len())
     );
-    let mut binds = vec![SqlValue::from(user_id)];
+    let since = now_secs() - LOCAL_EXPIRY_SECONDS;
+    let mut binds = vec![SqlValue::from(user_id), since.into()];
     binds.extend(status_binds(&OPEN_STATUSES));
     let mut conn = db.pool().acquire().await?;
     Ok(db::fetch_int(db, &mut conn, &sql, binds).await?.unwrap_or(0))

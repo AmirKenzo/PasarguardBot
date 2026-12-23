@@ -3,6 +3,7 @@ use std::future::Future;
 use std::time::Duration;
 
 use pgb_core::Db;
+use pgb_core::time::now_secs;
 use rand::Rng;
 
 use crate::db::{
@@ -522,13 +523,14 @@ where
 }
 
 pub async fn count_pending_orders(db: &Db, user_id: i64) -> i64 {
+    let since = now_secs() - CRYPTO_INVOICE_TTL_SECONDS - CRYPTO_EXPIRY_GRACE_SECONDS;
     let result = async {
         let mut conn = db.pool().acquire().await?;
         db::fetch_int(
             db,
             &mut conn,
-            "SELECT COUNT(*) FROM cryptopayments WHERE user_id = ? AND status = ?",
-            vec![user_id.into(), "Pending".into()],
+            "SELECT COUNT(*) FROM cryptopayments WHERE user_id = ? AND status = ? AND createtime >= ?",
+            vec![user_id.into(), "Pending".into(), since.into()],
         )
         .await
     };

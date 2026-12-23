@@ -216,10 +216,14 @@ async fn gateway_payment_is_credited_once_under_its_own_name() {
     let payment = ir_gateway_payments::create(db, "zarinpal", "ZP", USER, 500, false, "bot")
         .await
         .unwrap();
-    execute(db, "UPDATE ir_gateway_payments SET created_at = 1").await;
     assert_eq!(
         ir_gateway_payments::count_open_for_user(db, USER).await.unwrap(),
         1
+    );
+    execute(db, "UPDATE ir_gateway_payments SET created_at = 1").await;
+    assert_eq!(
+        ir_gateway_payments::count_open_for_user(db, USER).await.unwrap(),
+        0
     );
     let approve = || ir_gateway_payments::approve_and_credit(db, payment.id, 550, Some("ref"), None);
     let (a, b) = tokio::join!(approve(), approve());
@@ -244,9 +248,12 @@ async fn crypto_invoice_is_credited_once() {
     add_user_with(db, USER, 0).await;
     let pick = |_: HashSet<String>| async { Ok(1.25) };
     let coin = "USDT-TRC20";
-    let amount = cryptopayments::create_pending_crypto_invoice(db, 111111, USER, coin, 900, 1, pick, None);
+    let now = pgb_core::time::now_secs();
+    let amount = cryptopayments::create_pending_crypto_invoice(db, 111111, USER, coin, 900, now, pick, None);
     assert_eq!(amount.await.unwrap(), Some(1.25));
     assert_eq!(cryptopayments::count_pending_orders(db, USER).await, 1);
+    execute(db, "UPDATE cryptopayments SET createtime = 1").await;
+    assert_eq!(cryptopayments::count_pending_orders(db, USER).await, 0);
     assert_eq!(cryptopayments::get_pending_by_arz(db, coin).await.len(), 1);
     let approve = || cryptopayments::approve_and_credit(db, 111111, 900, Some(50), Some("hash"));
     let (a, b) = tokio::join!(approve(), approve());
