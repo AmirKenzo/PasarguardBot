@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use pgb_core::i18n::{DEFAULT_LANGUAGE, I18n, Placeholder};
 use pgb_core::send_queue::{Button, Outgoing, Target};
+use pgb_domain::format::conversions::ascii_digit;
 use pgb_domain::language::log_languages;
 use pgb_domain::repo::settings as settings_repo;
 use pgb_domain::repo::user::read_user;
@@ -63,20 +64,21 @@ impl LogText {
         }
     }
 
-    fn mentions_user(&self, user_id: i64) -> bool {
-        [&self.fa, &self.en]
-            .into_iter()
-            .any(|text| find_user_id(text, user_id).is_some())
+    fn text_in(&self, lang: &str) -> &str {
+        match lang {
+            DEFAULT_LANGUAGE => &self.fa,
+            _ => &self.en,
+        }
+    }
+
+    fn mentions_user(&self, user_id: i64, langs: &[&str]) -> bool {
+        langs
+            .iter()
+            .any(|lang| find_user_id(self.text_in(lang), user_id).is_some())
     }
 
     fn render(&self, langs: &[&'static str], limit: usize) -> String {
-        let texts = langs
-            .iter()
-            .map(|lang| match *lang {
-                DEFAULT_LANGUAGE => self.fa.clone(),
-                _ => self.en.clone(),
-            })
-            .collect();
+        let texts = langs.iter().map(|lang| self.text_in(lang).to_string()).collect();
         join_languages(texts, limit).unwrap_or_else(|| self.fa.clone())
     }
 }
@@ -104,7 +106,11 @@ fn contact_label(username: Option<&str>, phone: Option<&str>) -> Option<String> 
     if let Some(username) = username.filter(|name| !name.is_empty()) {
         return Some(format!("@{username}"));
     }
-    let digits: String = phone?.chars().filter(char::is_ascii_digit).collect();
+    let digits: String = phone?
+        .chars()
+        .map(ascii_digit)
+        .filter(char::is_ascii_digit)
+        .collect();
     (!digits.is_empty()).then(|| format!("+{digits}"))
 }
 
@@ -141,12 +147,14 @@ impl Ctx {
     }
 
     pub async fn render_log_text(&self, mut text: LogText) -> String {
-        if let Some(user_id) = text.user_id.filter(|id| text.mentions_user(*id))
+        let langs = self.log_translation().await;
+        let sent = langs.as_deref().unwrap_or(&[DEFAULT_LANGUAGE]);
+        if let Some(user_id) = text.user_id.filter(|id| text.mentions_user(*id, sent))
             && let Some(contact) = self.user_contact(user_id).await
         {
             text.name_user(user_id, &contact);
         }
-        match self.log_translation().await {
+        match langs {
             Some(langs) => text.render(&langs, TEXT_LIMIT),
             None => text.fa,
         }
@@ -197,6 +205,10 @@ mod tests {
             contact_label(Some(""), Some("+98 912 000 0000")).as_deref(),
             Some("+989120000000")
         );
+        assert_eq!(
+            contact_label(None, Some("+۹۸۹۱۲۰۰۰۰۰۰۰")).as_deref(),
+            Some("+989120000000")
+        );
         assert_eq!(contact_label(None, Some("-")), None);
         assert_eq!(contact_label(None, None), None);
     }
@@ -218,6 +230,13 @@ mod tests {
         assert_eq!(named, "User: @sara_k (`42`)\nCode: `42`");
         assert_eq!(name_user("User 42 won", 42, "@sara_k"), "User 42 won");
         assert_eq!(name_user("User: `421`", 42, "@sara_k"), "User: `421`");
+    }
+
+    #[test]
+    fn only_the_languages_sent_are_searched() {
+        let log = LogText::new("no id here", "User: `42`");
+        assert!(!log.mentions_user(42, &[DEFAULT_LANGUAGE]));
+        assert!(log.mentions_user(42, &[DEFAULT_LANGUAGE, "en"]));
     }
 
     #[test]
