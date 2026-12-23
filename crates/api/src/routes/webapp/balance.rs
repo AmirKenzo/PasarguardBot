@@ -524,7 +524,10 @@ async fn deposit_crypto(
         };
         let rate = int_setting(&settings, coin.rate_key);
         if coin.code == "nano" && rate <= 0 {
-            return Err(Fail::refused(fa("api_balance.bad_coin")));
+            return Err(Fail::Refused(fa_with(
+                "api_balance.rate_missing",
+                &[("arz", &coin.wallet_type)],
+            )));
         }
         let arz = coin.wallet_type;
         let Some(wallet) = wallets::get_wallet_by_type(db, arz).await else {

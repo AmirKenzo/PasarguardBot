@@ -10,10 +10,10 @@ use crate::payments::support::{get, py_str, truthy};
 
 // A public, keyless Nano node RPC (https://docs.nano.org/commands/rpc-protocol/).
 const NANO_RPC: &str = "https://node.somenano.com/proxy";
-const HISTORY_COUNT: usize = 100;
-const RECEIVABLE_COUNT: usize = 100;
-// At most this many receivable pages are read (offset paging); a longer list fails the check.
-const RECEIVABLE_PAGES: usize = 10;
+// One request each, no paging: an offset page can skip a send when another one is pocketed
+// between two requests. A list that fills the request fails the check instead.
+const HISTORY_COUNT: usize = 1000;
+const RECEIVABLE_COUNT: usize = 1000;
 // Send-block times are asked for in chunks of this many hashes.
 const BLOCKS_INFO_CHUNK: usize = 100;
 // 1 XNO = 10^30 raw; invoices carry 6 decimals, so amounts are compared in micro-XNO (10^24 raw).
@@ -138,7 +138,9 @@ async fn rpc(http: &reqwest::Client, body: Value) -> anyhow::Result<Value> {
 }
 
 /// True when the history page may hold more receives that matter: it is full and its oldest
-/// block is not older than the oldest open invoice (a block with no known time counts as old).
+/// block is not older than the oldest open invoice. A block with no known time (`local_timestamp`
+/// 0) counts as old: nodes record a time for every block they process, and only blocks from
+/// before they kept one, i.e. older than any invoice here, have none. Blocks are newest first.
 pub fn history_cut_short(history: &Value, oldest_invoice: Option<i64>) -> bool {
     let Value::Array(rows) = get(history, "history") else {
         return false;
@@ -161,27 +163,16 @@ async fn fetch_nano_transfers(
 ) -> anyhow::Result<Vec<NanoTransfer>> {
     // Receivable first, then history: a send pocketed between the two reads is then in history,
     // never in neither.
-    let mut waiting = Vec::new();
-    let mut complete = false;
-    for page in 0..RECEIVABLE_PAGES {
-        let receivable = rpc(
-            http,
-            json!({"action": "receivable", "account": address, "count": RECEIVABLE_COUNT.to_string(),
-                   "offset": (page * RECEIVABLE_COUNT).to_string(), "source": "true"}),
-        )
-        .await?;
-        let batch = parse_receivable(&receivable);
-        let full = batch.len() >= RECEIVABLE_COUNT;
-        waiting.extend(batch);
-        if !full {
-            complete = true;
-            break;
-        }
-    }
+    let receivable = rpc(
+        http,
+        json!({"action": "receivable", "account": address,
+               "count": RECEIVABLE_COUNT.to_string(), "source": "true"}),
+    )
+    .await?;
+    let waiting = parse_receivable(&receivable);
     anyhow::ensure!(
-        complete,
-        "Nano receivable list longer than {} entries, check incomplete",
-        RECEIVABLE_PAGES * RECEIVABLE_COUNT
+        waiting.len() < RECEIVABLE_COUNT,
+        "Nano receivable list has {RECEIVABLE_COUNT}+ entries, check incomplete"
     );
 
     let history = rpc(
