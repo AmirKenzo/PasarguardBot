@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/transactions.py */
+/** Mirrors crates/api/src/models/webapp/transactions.rs */
 import type { WebAppAuthRequest } from "./common";
 
 export interface WebAppTransactionItem {

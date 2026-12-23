@@ -1,0 +1,101 @@
+{
+ "happandroid": {
+  "repo_owner": "Happ-proxy",
+  "repo_name": "happ-android",
+  "categories": {
+   "📱 **اندروید مناسب تمام معماری ها**": [
+    "Happ.apk"
+   ],
+   "📱 **اندروید**": [
+    "Happ.apk",
+    "Happ_Beta.apk"
+   ]
+  },
+  "display_name": "Happ",
+  "default_file": "Happ.apk",
+  "start_param": "downloadhappandroid"
+ },
+ "v2rayng": {
+  "repo_owner": "2dust",
+  "repo_name": "v2rayNG",
+  "categories": {
+   "📱 **اندروید مناسب تمام معماری ها**": [
+    "universal.apk"
+   ],
+   "📱 **اندروید**": [
+    "armeabi-v7a.apk",
+    "arm64-v8a.apk",
+    "_x86.apk",
+    "_x86_64.apk"
+   ]
+  },
+  "display_name": "V2rayNG",
+  "default_file": "universal.apk",
+  "start_param": "downloadv2rayngandroid"
+ },
+ "hiddifyapp": {
+  "repo_owner": "hiddify",
+  "repo_name": "hiddify-app",
+  "categories": {
+   "📱 **اندروید**": [
+    "Android-universal.apk",
+    "Android-arm7.apk",
+    "Android-arm64.apk"
+   ],
+   "💻 **ویندوز**": [
+    "Hiddify-Windows-Setup-x64.exe",
+    "Hiddify-Windows-Setup-x64.Msix"
+   ],
+   "🍎 **مک**": [
+    "Hiddify-MacOS.dmg",
+    "Hiddify-MacOS-Installer.pkg"
+   ],
+   "🐧 **لینوکس**": [
+    "Hiddify-Linux-x64.AppImage",
+    "Hiddify-Debian-x64.deb"
+   ]
+  },
+  "display_name": "hiddify-app",
+  "default_file": "Android-universal.apk",
+  "start_param": "downloadhiddifyandroid"
+ },
+ "v2rayn": {
+  "repo_owner": "2dust",
+  "repo_name": "v2rayN",
+  "categories": {
+   "💻 **ویندوز**": [
+    "v2rayN-windows-64-SelfContained.zip",
+    "v2rayN-windows-64.zip",
+    "v2rayN-windows-64-desktop.zip",
+    "v2rayN-windows-arm64-desktop.zip"
+   ],
+   "🐧 **لینوکس**": [
+    "v2rayN-linux-arm64.zip",
+    "v2rayN-linux-64.zip"
+   ]
+  },
+  "display_name": "v2rayN",
+  "default_file": "v2rayN-windows-64-desktop.zip",
+  "start_param": "downloadv2raynpc"
+ },
+ "Throne": {
+  "repo_owner": "throneproj",
+  "repo_name": "Throne",
+  "categories": {
+   "💻 **ویندوز**": [
+    "windows64.zip"
+   ],
+   "🐧 **لینوکس**": [
+    "debian-x64.deb",
+    "linux64.zip"
+   ],
+   "🍎 **مک**": [
+    "macos-amd64.zip",
+    "macos-arm64.zip"
+   ]
+  },
+  "display_name": "Throne",
+  "default_file": "windows64.zip",
+  "start_param": "downloadnekoraywindows"
+ }
+}

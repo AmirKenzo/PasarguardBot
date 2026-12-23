@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/common.py */
+/** Mirrors crates/api/src/models/panel/common.rs */
 
 export interface PanelAuthRequest {
   session_token?: string | null;

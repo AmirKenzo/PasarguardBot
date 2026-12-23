@@ -1,0 +1,16 @@
+CREATE INDEX ix_services_id ON services (id);
+CREATE INDEX ix_services_panel_expiry ON services (in_panel, expiration_time);
+CREATE INDEX ix_services_panel_username ON services (in_panel, username);
+CREATE INDEX ix_tx_auto_approve_at ON transactions (auto_approve_at);
+CREATE INDEX ix_tx_status_created ON transactions (status, created_at);
+CREATE INDEX ix_tx_user_method_status ON transactions (user_id, method, status);
+CREATE INDEX ix_user_number ON `user` (number);
+CREATE INDEX ix_user_ref ON `user` (ref);
+CREATE INDEX ix_user_status ON `user` (status);
+CREATE INDEX ix_user_time_s ON `user` (time_s);
+CREATE INDEX ix_crypto_status_arz ON cryptopayments (status, arz);
+CREATE INDEX ix_crypto_user ON cryptopayments (user_id);
+CREATE INDEX ix_reseller_tgid ON reseller_accounts (telegram_id);
+CREATE INDEX ix_reseller_status_expiry ON reseller_accounts (status, expiration_time);
+CREATE INDEX ix_reseller_panel_username ON reseller_accounts (panel_code, username);
+CREATE INDEX ix_receipt_tx ON receipt_hashes (transaction_id);

@@ -1,0 +1,37 @@
+[package]
+name = "pgb-bot"
+description = "Telegram bot handlers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+name = "pgb_bot"
+
+[dependencies]
+pgb-core.workspace = true
+pgb-domain.workspace = true
+pgb-panel.workspace = true
+pgb-telegram.workspace = true
+pgb-services.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+redis.workspace = true
+rand.workspace = true
+grammers-client = { version = "0.11.0", default-features = false }
+grammers-tl-types = "0.11.0"
+regex = "1"
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+chrono-tz = "0.10.4"
+reqwest.workspace = true
+
+[lints]
+workspace = true

@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/users.py */
+/** Mirrors crates/api/src/models/panel/users.rs */
 import type { ActionResponse, PagedRequest, PageMeta, PanelAuthRequest, PanelEnvelope } from "./common";
 
 /** "active": normal. "banned": an admin blocked them (reversible by an

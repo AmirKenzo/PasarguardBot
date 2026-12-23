@@ -23,7 +23,7 @@ body:
       label: Install mode
       options:
         - Docker
-        - Native (script / uv)
+        - Native (script)
         - Other
     validations:
       required: true

@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/auth.py */
+/** Mirrors crates/api/src/models/webapp/auth.rs */
 import type { ServiceStatus, UserProfile } from "./common";
 
 export interface PhoneLoginStartRequest {

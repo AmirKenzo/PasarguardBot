@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/balance.py */
+/** Mirrors crates/api/src/models/webapp/balance.rs */
 import type { WebAppAuthRequest } from "./common";
 
 export type WebAppBalanceMethodsRequest = WebAppAuthRequest;

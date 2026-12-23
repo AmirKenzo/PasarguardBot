@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/resellers.py */
+/** Mirrors crates/api/src/models/panel/resellers.rs */
 import type { PagedRequest, PageMeta, PanelAuthRequest, PanelEnvelope, PanelOption } from "./common";
 
 export const RESELLER_STATUSES = ["active", "paused", "suspended", "usage_capped", "admin_paused", "expired"] as const;
@@ -149,7 +149,7 @@ export interface PanelResellerPlanBrief {
   max_users: number;
 }
 
-/** Mirrors app/services/reseller/plan_rules.plan_features. */
+/** Mirrors plan_features in crates/services/src/reseller/plan_rules.rs. */
 export interface PanelResellerPlanFeatures {
   mode: string;
   renewable: boolean;

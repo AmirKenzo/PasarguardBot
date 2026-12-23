@@ -1,0 +1,41 @@
+name: Release bundle
+description: Packs the static Linux binary and web app out of a built image.
+
+inputs:
+  image:
+    description: "Image reference to take the files from"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Pack
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        NAME: pasarguardbot-linux-x86_64
+      run: |
+        mkdir -p bundle/root/frontend
+        container="$(docker create "$IMAGE")"
+        docker cp "$container:/app/pasarguardbot" bundle/root/pasarguardbot
+        docker cp "$container:/app/frontend/dist" bundle/root/frontend/dist
+        docker rm "$container" > /dev/null
+        cp LICENSE .env.example bundle/root/
+
+        expected="$(bash scripts/workspace-version.sh)"
+        actual="$(bundle/root/pasarguardbot --version)"
+        if [ "${actual##* }" != "$expected" ]; then
+          echo "::error title=Wrong version::The binary reports '$actual', Cargo.toml says $expected."
+          exit 1
+        fi
+        if ! file bundle/root/pasarguardbot | grep -qE 'static(ally|-pie) linked'; then
+          echo "::error title=Not static::$(file bundle/root/pasarguardbot)"
+          exit 1
+        fi
+
+        tar --sort=name --owner=0 --group=0 --numeric-owner \
+          --mtime="@$(git log -1 --format=%ct)" \
+          -czf "bundle/$NAME.tar.gz" -C bundle/root .
+        rm -r bundle/root
+        cd bundle
+        sha256sum "$NAME.tar.gz" | tee "$NAME.tar.gz.sha256"

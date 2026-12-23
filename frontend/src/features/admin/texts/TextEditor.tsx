@@ -28,7 +28,7 @@ import type { PanelTextEntry } from "../../../types/panel";
 export const MAX_MESSAGE_LENGTH = 4096;
 const VARIABLES_COLLAPSED = 6;
 
-/** Markers of the bot's markdown dialect (telethon markdown plus the custom delimiters in app/__init__.py). */
+/** Markers of the bot's markdown dialect (crates/telegram/src/format). */
 const FORMATS: ({ key: string; icon: LucideIcon; before: string; after: string } | null)[] = [
   { key: "bold", icon: Bold, before: "**", after: "**" },
   { key: "italic", icon: Italic, before: "__", after: "__" },

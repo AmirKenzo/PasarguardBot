@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/webapp_theme.py */
+/** Mirrors crates/api/src/models/panel/webapp_theme.rs */
 import type { WebappTheme } from "../../design/webappThemes";
 import type { PanelAuthRequest, PanelEnvelope } from "./common";
 

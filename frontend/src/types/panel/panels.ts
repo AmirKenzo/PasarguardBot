@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/panels.py */
+/** Mirrors crates/api/src/models/panel/panels.rs */
 import type { PanelAuthRequest, PanelEnvelope } from "./common";
 
 export interface PanelRow {

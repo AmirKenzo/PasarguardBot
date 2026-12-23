@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/usage_chart.py */
+/** Mirrors crates/api/src/models/webapp/usage_chart.rs */
 import type { WebAppAuthRequest } from "./common";
 
 export interface WebAppUsageChartDayItem {

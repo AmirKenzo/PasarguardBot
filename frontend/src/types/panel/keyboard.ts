@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/keyboard.py */
+/** Mirrors crates/api/src/models/panel/keyboard.rs */
 import type { PanelAuthRequest, PanelEnvelope } from "./common";
 
 /** "none" clears the built-in default colour; an empty value keeps it. */

@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/theme_pack.py and the pack layout in app/services/theme_pack.py */
+/** Mirrors crates/api/src/models/panel/theme_pack.rs and the pack layout in crates/domain/src/models/theme_pack.rs */
 import type { PanelAuthRequest, PanelEnvelope } from "./common";
 
 export const THEME_PACK_FORMAT = "kenzo-theme-pack";

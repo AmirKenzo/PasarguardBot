@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/texts.py */
+/** Mirrors crates/api/src/models/panel/texts.rs */
 import type { PanelAuthRequest, PanelEnvelope } from "./common";
 
 /** One editable key: its definition plus the stored override, if any. */

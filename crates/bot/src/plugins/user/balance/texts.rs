@@ -1,0 +1,57 @@
+pub const PAYMENT_DISABLED_ALERT: &str = "balance.method_disabled";
+pub const AUTO_CARD_SAFE_DISABLED_ALERT: &str = "balance.auto_card_locked";
+pub const NO_CRYPTO_WALLET_ALERT: &str = "balance.no_crypto_wallet";
+pub const CRYPTO_SELECT_PROMPT: &str = "balance.pick_currency";
+pub const CRYPTO_TRX_CURRENCY: &str = "balance.currency_trx";
+pub const CRYPTO_USDT_TRC20_CURRENCY: &str = "balance.currency_usdt_trc20";
+pub const CRYPTO_USDT_TON_CURRENCY: &str = "balance.currency_usdt_ton";
+pub const CRYPTO_USDT_BEP20_CURRENCY: &str = "balance.currency_usdt_bep20";
+pub const CRYPTO_TON_CURRENCY: &str = "balance.currency_ton";
+pub const CRYPTO_POL_CURRENCY: &str = "balance.currency_pol";
+pub const CRYPTO_AMOUNT_PROMPT_TEMPLATE: &str = "balance.crypto_amount";
+pub const STARS_AMOUNT_PROMPT_TEMPLATE: &str = "balance.stars_amount";
+pub const AUTO_CARD_AMOUNT_PROMPT_TEMPLATE: &str = "balance.auto_card_amount";
+pub const ENTER_AMOUNT_FIRST_ALERT: &str = "balance.amount_first";
+pub const FLOW_NOT_CANCELLABLE_ALERT: &str = "balance.not_cancellable";
+pub const RETURN_HOME_TEXT: &str = "balance.back_home";
+pub const NO_CARD_REGISTERED: &str = "balance.no_card";
+pub const CRYPTO_INVOICE_CREATE_FAILED: &str = "balance.invoice_failed";
+pub const PENDING_ORDERS_LIMIT: &str = "balance.pending_limit";
+pub const WALLET_NOT_FOUND_TRX: &str = "balance.wallet_missing_trx";
+pub const WALLET_NOT_FOUND_USDT_TRC20: &str = "balance.wallet_missing_usdt_trc20";
+pub const WALLET_NOT_FOUND_USDT_TON: &str = "balance.wallet_missing_usdt_ton";
+pub const WALLET_NOT_FOUND_USDT_BEP20: &str = "balance.wallet_missing_usdt_bep20";
+pub const WALLET_NOT_FOUND_TON: &str = "balance.wallet_missing_ton";
+pub const WALLET_NOT_FOUND_POL: &str = "balance.wallet_missing_pol";
+
+pub const PHONE_VERIFY_PROMPT: &str = "balance.phone_prompt";
+
+pub const COPY_AMOUNT_LABEL: &str = "balance.copy_amount";
+pub const COPY_WALLET_LABEL: &str = "balance.copy_wallet";
+pub const OPEN_TONKEEPER_LABEL: &str = "balance.open_tonkeeper";
+
+pub const AUTO_CARD_INVOICE_TEMPLATE: &str = "balance.auto_card_invoice";
+pub const AUTO_CARD_INVOICE_CREATE_FAILED: &str = CRYPTO_INVOICE_CREATE_FAILED;
+pub const PHONE_VERIFY_WRONG_USER: &str = "trial.phone_not_yours";
+pub const PHONE_VERIFY_SUCCESS: &str = "trial.phone_saved";
+pub const PHONE_VERIFY_UPDATE_ERROR: &str = "trial.phone_failed";
+pub const PHONE_VERIFY_INVALID_PREFIX: &str = "trial.phone_not_iranian";
+pub const DEFAULT_USERNAME: &str = "trial.no_username";
+
+pub const TONPAYS_AMOUNT_PROMPT_TEMPLATE: &str = "balance.tonpays_amount";
+pub const IR_GATEWAY_AMOUNT_PROMPT_TEMPLATE: &str = "balance.gateway_amount";
+pub const IR_GATEWAY_AMOUNT_NUMERIC_ERROR: &str = "balance.numbers_only";
+pub const IR_GATEWAY_PAYMENT_NOT_FOUND_ALERT: &str = "api_gateways.payment_not_found";
+pub const IR_GATEWAY_PAID_ALERT: &str = "balance.payment_confirmed";
+pub const IR_GATEWAY_PENDING_ALERT: &str = "balance.payment_pending";
+pub const IR_GATEWAY_STATUS_ALERT_PREFIX: &str = "balance.payment_status";
+pub const TONPAYS_AMOUNT_NUMERIC_ERROR: &str = "balance.numbers_only";
+pub const TONPAYS_INVOICE_NOT_FOUND_ALERT: &str = "api_tonpays.invoice_not_found";
+pub const TONPAYS_INVOICE_NOT_FOUND: &str = "balance.invoice_not_found";
+pub const TONPAYS_PAID_ALERT: &str = "balance.payment_confirmed";
+pub const TONPAYS_STATUS_ALERT_PREFIX: &str = "balance.invoice_status";
+pub const TONPAYS_CARD_CHANGED: &str = "balance.card_changed";
+pub const TONPAYS_CARD_EXHAUSTED: &str = "api_tonpays.no_other_card";
+pub const TONPAYS_RECEIPT_PROMPT: &str = "balance.ask_receipt";
+pub const TONPAYS_RECEIPT_PHOTO_ERROR: &str = "balance.receipt_photo_only";
+pub const TONPAYS_RECEIPT_SENT: &str = "balance.receipt_sent";

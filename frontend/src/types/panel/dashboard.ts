@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/dashboard.py */
+/** Mirrors crates/api/src/models/panel/dashboard.rs */
 import type { PanelEnvelope } from "./common";
 
 export interface PanelStats {

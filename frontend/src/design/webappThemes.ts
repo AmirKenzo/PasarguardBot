@@ -1,6 +1,6 @@
 /**
  * Web app color themes: the palette shape shared with the backend
- * (app/services/webapp_theme.py), color math, the built-in presets, and the
+ * (crates/domain/src/models/webapp_theme.rs), color math, the built-in presets, and the
  * CSS variables a theme turns into. A theme maps onto the same tokens as
  * design/theme.css, so every component picks it up without changes.
  */

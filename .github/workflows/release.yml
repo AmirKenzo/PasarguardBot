@@ -2,10 +2,12 @@ name: Release
 
 # Pushing a version tag on main ships the image CI already built and checked on
 # dev for that exact commit: no rebuild, the same digest just gains the release
-# tags. Then the GitHub release is published with notes generated from commits.
+# tags. Then the GitHub release is published with notes generated from commits and
+# the Linux bundle, which is packed from that same image.
 #
+# The tag must match the version in Cargo.toml (v4.0.0 for version = "4.0.0").
 # Tag a commit that has been pushed to dev (main fast-forwards from dev, so the
-# tip of main always qualifies). A tag on any other commit stops at "verify".
+# tip of main always qualifies). A commit without an image stops at "verify".
 on:
   push:
     tags:
@@ -31,6 +33,17 @@ jobs:
     outputs:
       digest: ${{ steps.promote.outputs.digest }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check the tag against Cargo.toml
+        run: |
+          version="$(bash scripts/workspace-version.sh)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error title=Wrong tag::The tag is ${GITHUB_REF_NAME}, Cargo.toml says ${version}."
+            exit 1
+          fi
+
       - name: Log in to GHCR
         uses: docker/login-action@v4.8.0
         with:
@@ -50,6 +63,19 @@ jobs:
             exit 1
           fi
           echo "ref=$source" >> "$GITHUB_OUTPUT"
+
+      - name: Pack the Linux bundle
+        uses: ./.github/actions/bundle
+        with:
+          image: ${{ steps.source.outputs.ref }}
+
+      - name: Keep the bundle for the release
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-bundle
+          path: bundle/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Release tags
         id: meta
@@ -96,6 +122,12 @@ jobs:
           # git-cliff needs full history and tags to find the previous release.
           fetch-depth: 0
 
+      - name: Download the Linux bundle
+        uses: actions/download-artifact@v8
+        with:
+          name: linux-bundle
+          path: bundle
+
       - name: Generate release notes
         uses: orhun/git-cliff-action@v4
         with:
@@ -122,3 +154,5 @@ jobs:
         with:
           name: ${{ github.ref_name }}
           body_path: RELEASE_NOTES.md
+          fail_on_unmatched_files: true
+          files: bundle/*

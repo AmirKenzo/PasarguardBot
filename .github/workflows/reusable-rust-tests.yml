@@ -1,0 +1,52 @@
+name: Rust tests
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Rust · tests
+    runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        image: mariadb:12
+        env:
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: pasarguardbot_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: mysql://root:test@127.0.0.1:3306/pasarguardbot_test
+      TEST_REDIS_URL: redis://127.0.0.1:6379/0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Use the collation of docker-compose.yml
+        run: |
+          docker exec ${{ job.services.mariadb.id }} mariadb -uroot -ptest -e "
+            SET GLOBAL collation_server = utf8mb4_unicode_ci;
+            ALTER DATABASE pasarguardbot_test COLLATE utf8mb4_unicode_ci;"
+
+      - name: Run tests
+        run: cargo test --workspace --locked

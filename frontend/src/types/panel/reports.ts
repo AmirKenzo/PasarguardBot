@@ -1,4 +1,4 @@
-/** Mirrors app/models/panel/reports.py */
+/** Mirrors crates/api/src/models/panel/reports.rs */
 import type { PagedRequest, PageMeta, PanelAuthRequest, PanelEnvelope } from "./common";
 
 export interface PanelRankRow {

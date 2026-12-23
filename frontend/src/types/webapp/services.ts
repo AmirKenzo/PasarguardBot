@@ -1,4 +1,4 @@
-/** Mirrors app/models/webapp/services.py */
+/** Mirrors crates/api/src/models/webapp/services.rs */
 import type { WebAppAuthRequest, ServiceButtons, ServiceStatus } from "./common";
 
 export interface WebAppChangeLinkRequest {
