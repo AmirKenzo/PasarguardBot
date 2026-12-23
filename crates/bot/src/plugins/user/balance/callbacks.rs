@@ -216,6 +216,14 @@ async fn crypto_currency_callback(
     if !require_balance_payment_step(&ctx, &event).await? {
         return Ok(());
     }
+    // The menu hides Nano without its rate, but an older menu can still carry the button.
+    if currency == "nano" {
+        let settings = settings_or_default(&ctx).await;
+        if settings_value(settings.as_deref(), "arz_nano") <= 0 {
+            alert(&event, static_text(texts::NO_CRYPTO_WALLET_ALERT)).await?;
+            return stop_propagation();
+        }
+    }
     if let Some(prefill) = direct_pay_flow::get_direct_pay_prefill_amount(&ctx, event.sender_id()).await {
         let Some(settings) = settings_or_default(&ctx).await else {
             return stop_propagation();

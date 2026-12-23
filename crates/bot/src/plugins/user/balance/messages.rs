@@ -403,6 +403,10 @@ async fn build_crypto_invoice(
         "nano" => settings_value(settings, "arz_nano"),
         _ => arz_usd,
     };
+    // The Nano rate can be cleared after the amount prompt opened: refuse instead of pricing at 0.
+    if currency == "nano" && arz_rate <= 0 {
+        return Ok(None);
+    }
     let arz_name = match currency {
         "usdt-trc20" => USDT_TRC20,
         "usdt-ton" => USDT_TON,

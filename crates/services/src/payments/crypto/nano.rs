@@ -29,6 +29,9 @@ pub struct NanoTransfer {
     pub from: String,
     pub amount_raw: String,
     pub timestamp: Option<i64>,
+    /// When this node saw the receive block that pocketed the payment (history only). The send
+    /// came before it, so a receive older than every open invoice cannot pay one.
+    pub received_at: Option<i64>,
     pub height: Option<String>,
 }
 
@@ -81,10 +84,20 @@ pub fn parse_history(data: &Value) -> Vec<NanoTransfer> {
                 // The receive block's own time is not the payment time; the send block's time
                 // comes from `blocks_info` (apply_send_times).
                 timestamp: None,
+                received_at: received_time(get(row, "local_timestamp")),
                 height: text(get(row, "height")),
             })
         })
         .collect()
+}
+
+/// A receive block's time. An explicit 0 is a block from before the node kept times, older than
+/// any invoice here (see `history_cut_short`), so it reads as time 0 rather than unknown.
+fn received_time(stamp: &Value) -> Option<i64> {
+    if text(stamp).as_deref() == Some("0") {
+        return Some(0);
+    }
+    tx_seconds(stamp)
 }
 
 /// Sends still waiting to be pocketed, from `receivable` with `source: true`. The node answers
@@ -106,6 +119,7 @@ pub fn parse_receivable(data: &Value) -> Vec<NanoTransfer> {
                 from: from.unwrap_or_else(|| "N/A".to_string()),
                 amount_raw,
                 timestamp: None,
+                received_at: None,
                 height: None,
             })
         })
@@ -160,6 +174,30 @@ pub fn history_cut_short(history: &Value, oldest_invoice: Option<i64>) -> bool {
         return false;
     }
     tx_seconds(stamp).is_none_or(|time| time >= oldest_invoice - CRYPTO_TX_TIME_TOLERANCE_SECONDS)
+}
+
+/// Send hashes of transfers that could pay an open invoice but still have no send time after
+/// `blocks_info`. Strict time matching would skip them and let a paid invoice expire, so any
+/// left over makes the check incomplete. A transfer whose receive block is older than the
+/// oldest open invoice (with the time tolerance) is left out: its send came earlier still.
+pub fn untimed_candidates(
+    found: &[NanoTransfer],
+    wanted: &HashSet<String>,
+    oldest_invoice: Option<i64>,
+) -> Vec<String> {
+    let Some(oldest_invoice) = oldest_invoice else {
+        return Vec::new();
+    };
+    found
+        .iter()
+        .filter(|transfer| wanted.contains(&transfer.send_hash) && transfer.timestamp.is_none())
+        .filter(|transfer| {
+            transfer
+                .received_at
+                .is_none_or(|time| time >= oldest_invoice - CRYPTO_TX_TIME_TOLERANCE_SECONDS)
+        })
+        .map(|transfer| transfer.send_hash.clone())
+        .collect()
 }
 
 async fn fetch_nano_transfers(
@@ -222,6 +260,13 @@ async fn fetch_nano_transfers(
         .await?;
         apply_send_times(&mut found, &info);
     }
+    let wanted_set: HashSet<String> = wanted.iter().cloned().collect();
+    let untimed = untimed_candidates(&found, &wanted_set, oldest_invoice);
+    anyhow::ensure!(
+        untimed.is_empty(),
+        "Nano node gave no send time for {} matching payment(s), check incomplete",
+        untimed.len()
+    );
     tracing::info!(
         "Nano via {NANO_RPC}: {} transfers, {} timed for open invoices",
         found.len(),
@@ -333,6 +378,7 @@ mod tests {
             from: "nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3".to_string(),
             amount_raw: raw.to_string(),
             timestamp: Some(1_700_000_000),
+            received_at: None,
             height: Some("12".to_string()),
         }
     }
@@ -379,6 +425,7 @@ mod tests {
         assert_eq!(found[0].from, "nano_sender");
         // The receive block's time is not the payment time; it comes from blocks_info.
         assert_eq!(found[0].timestamp, None);
+        assert_eq!(found[0].received_at, Some(1_700_000_000));
         assert_eq!(found[0].height.as_deref(), Some("7"));
         assert_eq!(found[1].send_hash, "AB".repeat(32));
         assert_eq!(found[1].timestamp, None);
@@ -431,6 +478,33 @@ mod tests {
         assert!(!history_cut_short(&page("1700000100"), None));
         let short = json!({"history": [{"type": "state", "local_timestamp": "1700000100"}]});
         assert!(!history_cut_short(&short, invoice));
+    }
+
+    #[test]
+    fn a_matching_payment_with_no_send_time_makes_the_check_incomplete() {
+        let invoice = Some(1_700_000_000);
+        let wanted: HashSet<String> = [SEND.to_string()].into();
+        let mut untimed = transfer("1");
+        untimed.timestamp = None;
+        // blocks_info gave no time and the payment is still receivable (no receive block yet).
+        assert_eq!(
+            untimed_candidates(&[untimed.clone()], &wanted, invoice),
+            vec![SEND.to_string()]
+        );
+        // Pocketed after the invoice was opened: it may have paid it.
+        untimed.received_at = Some(1_700_000_050);
+        assert_eq!(untimed_candidates(&[untimed.clone()], &wanted, invoice).len(), 1);
+        // Pocketed before the oldest open invoice: its send is older still, it cannot pay one.
+        untimed.received_at = Some(1_699_990_000);
+        assert!(untimed_candidates(&[untimed.clone()], &wanted, invoice).is_empty());
+        assert_eq!(received_time(&json!("0")), Some(0));
+        assert_eq!(received_time(&json!("1699990000")), Some(1_699_990_000));
+        assert_eq!(received_time(&json!("soon")), None);
+        // A timed transfer, a transfer whose amount pays nothing, or no open invoice: nothing missing.
+        assert!(untimed_candidates(&[transfer("1")], &wanted, invoice).is_empty());
+        untimed.received_at = None;
+        assert!(untimed_candidates(&[untimed.clone()], &HashSet::new(), invoice).is_empty());
+        assert!(untimed_candidates(&[untimed], &wanted, None).is_empty());
     }
 
     #[test]
