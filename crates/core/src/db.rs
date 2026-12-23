@@ -90,6 +90,8 @@ pub async fn connect_mysql(config: &Config) -> anyhow::Result<MySqlPool> {
         .context("cannot connect to the database")
 }
 
+const PING_AFTER_IDLE: Duration = Duration::from_secs(5);
+
 #[derive(Clone, Debug)]
 pub struct Db {
     pool: AnyPool,
@@ -106,7 +108,15 @@ impl Db {
             .acquire_timeout(Duration::from_secs(config.sqlalchemy_pool_timeout.max(1)))
             .max_lifetime(Duration::from_secs(300))
             .idle_timeout(Duration::from_secs(120))
-            .test_before_acquire(true)
+            .test_before_acquire(false)
+            .before_acquire(|conn, meta| {
+                Box::pin(async move {
+                    if meta.idle_for >= PING_AFTER_IDLE {
+                        sqlx::Connection::ping(conn).await?;
+                    }
+                    Ok(true)
+                })
+            })
             .connect(&url)
             .await
             .context("cannot connect to the database")?;
