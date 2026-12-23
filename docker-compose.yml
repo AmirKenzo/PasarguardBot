@@ -47,7 +47,8 @@ services:
   phpmyadmin:
     image: phpmyadmin:5-apache
     container_name: pasarguardbot-phpmyadmin
-    restart: unless-stopped
+    profiles: ["phpmyadmin"]
+    restart: "no"
     depends_on:
       mariadb:
         condition: service_healthy

@@ -126,7 +126,7 @@ icon: ListChecks
 ### وب‌هوک پنل پاسارگارد (برای هشدار حجم و زمان)
 
 1. روی سرور ربات `pasarguardbot urls` (یا گزینهٔ `9` منو) را بزنید تا آدرس وب‌هوک را ببینید: `http://IP:6160/api/webhook`
-2. مقدار Secret را از phpMyAdmin بردارید: جدول `secrets`، ردیف `webhook_secret`.
+2. phpMyAdmin را با `pasarguardbot phpmyadmin` روشن کنید و مقدار Secret را بردارید: جدول `secrets`، ردیف `webhook_secret`.
 3. در پنل پاسارگارد: **Settings → Webhook**، آدرس را وارد کنید و هدر `x-webhook-secret` را با همان Secret بگذارید.
 4. در ربات، دکمهٔ **📡 اطلاع‌رسانی** همان پنل را روی **🔔** بگذارید.
 

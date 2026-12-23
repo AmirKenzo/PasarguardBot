@@ -11,14 +11,14 @@ pasarguardbot
 ```
 
 <CliPanel title="PasarguardBot — manager">
-{`PasarguardBot — manager v1.3.2
+{`PasarguardBot — manager v1.5.0
 
-  Manager script:  v1.3.2
+  Manager script:  v1.5.0
   Host OS:         Ubuntu 24.04 LTS
   Install mode:    docker
   Branch:          main
   Bot version:     …
-  Bot runtime:     running (4/4 services running)
+  Bot runtime:     running (3/3 services running)
   API port:        6160
   Config:          /opt/pasarguardbot
 
@@ -37,6 +37,7 @@ pasarguardbot
   │  10) Update manager script                  │
   │  11) Fix Docker network                     │
   │  12) Get SSL certificate (AutoSSL)          │
+  │  13) Turn phpMyAdmin on (now: off)          │
   │   0) Exit                                   │
   └─────────────────────────────────────────────┘
 
@@ -257,14 +258,14 @@ pasarguardbot urls
   Note:   crypto_key / webhook_secret are stored in DB (not .env)
 
 [*] phpMyAdmin:
-  URL:  http://SERVER_IP:6163
+  Off — turn it on with: pasarguardbot phpmyadmin
 
 [!] Replace the IP with your domain if you use one.`}
 </CliPanel>
 
 - آی‌پی عمومی سرور خودکار تشخیص داده می‌شود و پورت از `FASTAPI_PORT` خوانده می‌شود.
 - آدرس‌ها **همیشه با `http://`** چاپ می‌شوند. اگر SSL دارید، `https://` و دامنه را خودتان جایگزین کنید.
-- خود مقدار Secret چاپ **نمی‌شود**. در phpMyAdmin وارد دیتابیس `pasarguardbot` شوید، جدول `secrets` را باز کنید و مقدار `value` ردیف `webhook_secret` را کپی کنید (یوزر و رمز ورود phpMyAdmin در `.env`: `MARIADB_USER` / `MARIADB_PASSWORD`).
+- خود مقدار Secret چاپ **نمی‌شود**. در phpMyAdmin (روشن کردن: [گزینهٔ ۱۳](#phpmyadmin)) وارد دیتابیس `pasarguardbot` شوید، جدول `secrets` را باز کنید و مقدار `value` ردیف `webhook_secret` را کپی کنید (یوزر و رمز ورود phpMyAdmin در `.env`: `MARIADB_USER` / `MARIADB_PASSWORD`).
 
 راهنمای ست کردن در پنل: [اطلاع‌رسانی حجم و زمان](/docs/admin/panels/notifications).
 
@@ -324,6 +325,20 @@ pasarguardbot ssl
 
 ---
 
+## ۱۳) phpMyAdmin — روشن و خاموش کردن [#phpmyadmin]
+
+```bash
+pasarguardbot phpmyadmin
+```
+
+phpMyAdmin به‌صورت پیش‌فرض خاموش است و در نصب هم دانلود نمی‌شود. این گزینه اگر خاموش باشد روشنش می‌کند و آدرس را نشان می‌دهد، و اگر روشن باشد خاموشش می‌کند. بار اول چند لحظه برای دانلود زمان می‌برد.
+
+- ربات و دیتابیس ری‌استارت نمی‌شوند.
+- تا وقتی روشن است پورت `6163` از اینترنت باز است؛ بعد از کار خاموشش کنید.
+- آپدیت ربات، ری‌استارت کامل و ریبوت سرور هم خاموشش می‌کنند.
+
+---
+
 ## ۰) Exit [#exit]
 
 با `0` یا `q` از منو خارج می‌شوید.
@@ -349,6 +364,7 @@ pasarguardbot ssl
 | `pasarguardbot urls` | ۹) وب‌هوک و آدرس‌ها |
 | `pasarguardbot update-script` | ۱۰) آپدیت اسکریپت |
 | `pasarguardbot ssl` | ۱۲) گرفتن SSL |
+| `pasarguardbot phpmyadmin` | ۱۳) روشن یا خاموش کردن phpMyAdmin |
 
 <Callout type="error" title="purge هیچ تأییدی نمی‌خواهد">
 `pasarguardbot purge` بلافاصله همهٔ کانتینرها، کل پوشهٔ `/opt/pasarguardbot` (شامل **دیتابیس** و `.env`) و خود دستور `pasarguardbot` را پاک می‌کند و هر پروسه‌ای را که روی پورت‌های `6160` تا `6163` باشد می‌بندد. هیچ سؤالی نمی‌پرسد و قابل برگشت نیست. فقط وقتی استفاده کنید که از بکاپ مطمئن هستید.
