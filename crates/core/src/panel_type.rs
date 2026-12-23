@@ -62,10 +62,17 @@ impl PanelType {
         }
     }
 
+    pub fn supports_node_prefixes(self) -> bool {
+        match self {
+            Self::PasarGuard | Self::Nx => true,
+            Self::Xui => false,
+        }
+    }
+
     pub fn supports_config_import(self) -> bool {
         match self {
-            Self::PasarGuard => false,
-            Self::Nx | Self::Xui => true,
+            Self::Nx => true,
+            Self::PasarGuard | Self::Xui => false,
         }
     }
 

@@ -173,8 +173,10 @@ async fn sell_and_manage(w: &World, panel: &Panels, client: &PanelClient, user: 
     let revoked = client.revoke_user_subscription_by_id(id).await.unwrap();
     assert_ne!(revoked.subscription_url, grown.subscription_url);
     client.reset_user_data_usage_by_id(id).await.unwrap();
-    let owner = client.get_contact(id).await.unwrap().telegram_id;
-    assert_eq!(owner, Some(user.to_string()));
+    if panel.kind().supports_config_import() {
+        let owner = client.get_contact(id).await.unwrap().telegram_id;
+        assert_eq!(owner, Some(user.to_string()));
+    }
 
     for expire in [now_secs() + DAY / 2, now_secs() - DAY] {
         let modify = UserModify {
@@ -271,14 +273,7 @@ fn check_services(kind: PanelType) {
     });
 }
 
-async fn set_telegram_id(client: &PanelClient, kind: PanelType, user_id: i64, telegram_id: &str) {
-    if kind == PanelType::Xui {
-        client
-            .set_owner(user_id, telegram_id.parse().unwrap_or(0))
-            .await
-            .unwrap();
-        return;
-    }
+async fn set_telegram_id(kind: PanelType, user_id: i64, telegram_id: &str) {
     let (url, token) = access(kind).unwrap();
     let answer = pgb_panel::shared_http_client()
         .unwrap()
@@ -329,7 +324,7 @@ async fn check_config_import(w: &World, client: &PanelClient, kind: PanelType, m
         made.push(id);
         ids.push(id);
         if !telegram_id.is_empty() {
-            set_telegram_id(client, kind, id, telegram_id).await;
+            set_telegram_id(kind, id, telegram_id).await;
         }
     }
     let name = |index: usize| format!("bot-import-{run}-{index}");
@@ -392,7 +387,7 @@ async fn check_config_import(w: &World, client: &PanelClient, kind: PanelType, m
         (Some(GB), Some(run + 9 * DAY))
     );
 
-    set_telegram_id(client, kind, ids[2], &ali.to_string()).await;
+    set_telegram_id(kind, ids[2], &ali.to_string()).await;
     w.sql("UPDATE pending_configs SET approved = 1").await;
     config_import::import_approved_configs(&w.ctx).await.unwrap();
     assert!(names(w, sara).await.is_empty());
@@ -405,7 +400,7 @@ async fn check_config_import(w: &World, client: &PanelClient, kind: PanelType, m
     config_import::import_approved_configs(&w.ctx).await.unwrap();
     assert_eq!(names(w, later).await, [name(3)]);
 
-    set_telegram_id(client, kind, ids[0], &sara.to_string()).await;
+    set_telegram_id(kind, ids[0], &sara.to_string()).await;
     config_import::find_new_configs(&w.ctx).await.unwrap();
     let view = config_import::view(&w.ctx, &fresh(w).await, 0, 100)
         .await
@@ -444,11 +439,6 @@ async fn check_config_import(w: &World, client: &PanelClient, kind: PanelType, m
 #[test]
 fn old_configs_only_go_to_their_owner_on_nx() {
     check_old_configs(PanelType::Nx);
-}
-
-#[test]
-fn old_configs_only_go_to_their_owner_on_xui() {
-    check_old_configs(PanelType::Xui);
 }
 
 fn check_old_configs(kind: PanelType) {

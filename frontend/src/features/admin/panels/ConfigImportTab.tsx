@@ -5,7 +5,7 @@ import { Button, ErrorState } from "../../../components/ui";
 import { panelPanelsApi } from "../../../api/panel";
 import { usePanelAction, usePanelQuery } from "../../../queries/usePanelApi";
 
-export function ConfigImportTab({ code, panelType }: { code: number; panelType?: string }) {
+export function ConfigImportTab({ code }: { code: number }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(0);
   const query = usePanelQuery(["panel-config-import", code, page], (auth) =>
@@ -37,7 +37,7 @@ export function ConfigImportTab({ code, panelType }: { code: number; panelType?:
 
   return (
     <div className="space-y-4">
-      <p className="text-xs leading-relaxed text-muted">{t(panelType === "xui" ? "panel.panels.configImport.hintXui" : "panel.panels.configImport.hint")}</p>
+      <p className="text-xs leading-relaxed text-muted">{t("panel.panels.configImport.hint")}</p>
       <p className="text-xs font-semibold">
         {data.enabled ? t("panel.panels.configImport.on") : t("panel.panels.configImport.off")}
       </p>

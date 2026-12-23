@@ -581,65 +581,69 @@ export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSett
 
                 <div className="h-px bg-border/60" />
 
-                <div>
-                  <FieldLabel>{t("panel.panels.nodePrefixes")}</FieldLabel>
-                  <Hint>{t("panel.panels.nodePrefixesHint")}</Hint>
-                  <div className="my-2 flex flex-wrap gap-1.5">
-                    {draft.subscription.node_prefixes.map((prefix) => (
-                      <span
-                        key={prefix}
-                        className="ltr-field flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-2 py-1 text-xs text-primary"
-                      >
-                        {prefix}
-                        <button
-                          onClick={() =>
+                {draft.node_prefixes_supported && (
+                  <>
+                    <div>
+                      <FieldLabel>{t("panel.panels.nodePrefixes")}</FieldLabel>
+                      <Hint>{t("panel.panels.nodePrefixesHint")}</Hint>
+                      <div className="my-2 flex flex-wrap gap-1.5">
+                        {draft.subscription.node_prefixes.map((prefix) => (
+                          <span
+                            key={prefix}
+                            className="ltr-field flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-2 py-1 text-xs text-primary"
+                          >
+                            {prefix}
+                            <button
+                              onClick={() =>
+                                setDraft({
+                                  ...draft,
+                                  subscription: {
+                                    ...draft.subscription,
+                                    node_prefixes: draft.subscription.node_prefixes.filter((p) => p !== prefix),
+                                  },
+                                })
+                              }
+                            >
+                              <XIcon size={11} />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                      <div className="flex gap-2">
+                        <Input
+                          ltr
+                          placeholder={t("panel.panels.nodePrefixPlaceholder")}
+                          value={newPrefixDraft}
+                          onChange={(e) => setNewPrefixDraft(e.target.value)}
+                        />
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            const value = newPrefixDraft.trim();
+                            if (!value || draft.subscription.node_prefixes.includes(value)) return;
                             setDraft({
                               ...draft,
-                              subscription: {
-                                ...draft.subscription,
-                                node_prefixes: draft.subscription.node_prefixes.filter((p) => p !== prefix),
-                              },
-                            })
-                          }
+                              subscription: { ...draft.subscription, node_prefixes: [...draft.subscription.node_prefixes, value] },
+                            });
+                            setNewPrefixDraft("");
+                          }}
                         >
-                          <XIcon size={11} />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <Input
-                      ltr
-                      placeholder={t("panel.panels.nodePrefixPlaceholder")}
-                      value={newPrefixDraft}
-                      onChange={(e) => setNewPrefixDraft(e.target.value)}
-                    />
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        const value = newPrefixDraft.trim();
-                        if (!value || draft.subscription.node_prefixes.includes(value)) return;
-                        setDraft({
-                          ...draft,
-                          subscription: { ...draft.subscription, node_prefixes: [...draft.subscription.node_prefixes, value] },
-                        });
-                        setNewPrefixDraft("");
-                      }}
-                    >
-                      {t("panel.panels.addPrefix")}
-                    </Button>
-                  </div>
-                </div>
+                          {t("panel.panels.addPrefix")}
+                        </Button>
+                      </div>
+                    </div>
 
-                <Toggle
-                  checked={draft.subscription.show_prefixes_in_locations}
-                  onChange={(checked) =>
-                    setDraft({ ...draft, subscription: { ...draft.subscription, show_prefixes_in_locations: checked } })
-                  }
-                  label={t("panel.panels.showPrefixes")}
-                  hint={t("panel.panels.showPrefixesHint")}
-                />
+                    <Toggle
+                      checked={draft.subscription.show_prefixes_in_locations}
+                      onChange={(checked) =>
+                        setDraft({ ...draft, subscription: { ...draft.subscription, show_prefixes_in_locations: checked } })
+                      }
+                      label={t("panel.panels.showPrefixes")}
+                      hint={t("panel.panels.showPrefixesHint")}
+                    />
+                  </>
+                )}
 
                 <div className="h-px bg-border/60" />
 
@@ -808,7 +812,7 @@ export function PanelSettingsModal({ code, name, panelType, onClose }: PanelSett
               </div>
             )}
 
-            {activeTab === "configImport" && code !== null && <ConfigImportTab code={code} panelType={panelType?.value} />}
+            {activeTab === "configImport" && code !== null && <ConfigImportTab code={code} />}
 
             {activeTab === "addons" && (
               <div className="space-y-4">

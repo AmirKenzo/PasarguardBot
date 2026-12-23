@@ -21,7 +21,7 @@ use xui_rs::{
 };
 
 use super::secrets::{new_uuid, random_bytes};
-use super::{PanelBackend, PanelContact, status_error, unsupported};
+use super::{PanelBackend, status_error, unsupported};
 
 const PARALLEL_READS: usize = 8;
 const LINK_BASE_TTL: Duration = Duration::from_secs(300);
@@ -295,13 +295,6 @@ fn inbound_label(inbound: &InboundOption) -> String {
     }
 }
 
-fn contact(found: Found, link_base: Option<&str>) -> PanelContact {
-    PanelContact {
-        telegram_id: positive(found.record.tg_id).map(|id| id.to_string()),
-        user: user_response(found, link_base),
-    }
-}
-
 impl Session {
     async fn link_base(&self) -> PanelResult<Option<String>> {
         if let Some((at, base)) = &*locked(&self.link_base)
@@ -563,24 +556,6 @@ impl PanelBackend for XuiPanel {
             }
             Err(err) => Err(convert_error(err)),
         }
-    }
-
-    async fn list_contacts(&self) -> PanelResult<Vec<PanelContact>> {
-        let session = self.session()?;
-        let base = session.link_base().await?;
-        Ok(session
-            .list()
-            .await?
-            .into_iter()
-            .map(|found| contact(found, base.as_deref()))
-            .collect())
-    }
-
-    async fn get_contact(&self, user_id: i64) -> PanelResult<PanelContact> {
-        let session = self.session()?;
-        let found = session.find(user_id).await?;
-        let base = session.link_base().await?;
-        Ok(contact(found, base.as_deref()))
     }
 
     async fn add_user(&self, user: &UserCreate) -> PanelResult<UserResponse> {

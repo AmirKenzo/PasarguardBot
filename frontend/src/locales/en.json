@@ -1429,7 +1429,6 @@
         "auditStop": "Turn off automatic config adding",
         "tab": "Auto-add",
         "hint": "For people who already have a config on the panel: fill the telegram_id field in the user's Customer tab with the owner's numeric Telegram ID and the config is added to the bot. Nothing is added until you approve the list. It turns itself off when everything is added or after 30 days.",
-        "hintXui": "For people who already have a config on the panel: fill the Telegram user ID field of the user in the panel with the owner's numeric Telegram ID and the config is added to the bot. Nothing is added until you approve the list. It turns itself off when everything is added or after 30 days.",
         "loading": "Checking the panel's users…",
         "on": "Status: on",
         "off": "Status: off",

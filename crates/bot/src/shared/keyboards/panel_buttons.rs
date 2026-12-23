@@ -278,6 +278,20 @@ pub fn build_panel_admin_settings_buttons(panel: &Panels) -> InlineRows {
         );
     }
 
+    let mut locations_row = vec![button(
+        tr("panel_buttons.locations_button", &[]),
+        format!("panel_locations:{code}"),
+    )];
+    if kind.supports_node_prefixes() {
+        locations_row.insert(
+            0,
+            button(
+                tr("panel_buttons.node_prefix_button", &[]),
+                format!("panel_node_prefixes:{code}"),
+            ),
+        );
+    }
+
     let mut rows: InlineRows = vec![
         vec![button(
             tr("panel_buttons.style_button", &[]),
@@ -330,16 +344,7 @@ pub fn build_panel_admin_settings_buttons(panel: &Panels) -> InlineRows {
                 format!("panel_single_config_links:{code}"),
             ),
         ],
-        vec![
-            button(
-                tr("panel_buttons.node_prefix_button", &[]),
-                format!("panel_node_prefixes:{code}"),
-            ),
-            button(
-                tr("panel_buttons.locations_button", &[]),
-                format!("panel_locations:{code}"),
-            ),
-        ],
+        locations_row,
         vec![button(
             tr("panel_buttons.trial_button", &[]),
             format!("panel_test_settings:{code}"),
