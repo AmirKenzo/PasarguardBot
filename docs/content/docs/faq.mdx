@@ -45,7 +45,7 @@ pasarguardbot restart
 برنامه‌ای که پورت را گرفته پیدا کنید:
 
 ```bash
-ss -ltnp | grep -E ':(6160|6161|6162|6163)\s'
+ss -ltnp | grep -E ':(6160|6161|6162)\s'
 ```
 
 آن را متوقف کنید یا پورت ربات را با `FASTAPI_PORT` عوض کنید. جزئیات: [پورت‌ها](/docs/getting-started/ports#busy).
@@ -80,7 +80,7 @@ grep MARIADB_ /opt/pasarguardbot/.env
 - یوزر: مقدار `MARIADB_USER` (معمولاً `pasarguardbot`) با رمز `MARIADB_PASSWORD`
 - یا یوزر `root` با رمز `MARIADB_ROOT_PASSWORD`
 
-آدرس phpMyAdmin: `http://SERVER_IP:6163` (یا `pasarguardbot urls`).
+آدرس phpMyAdmin: `http://SERVER_IP:6163`. phpMyAdmin به‌صورت پیش‌فرض خاموش است؛ اول با `pasarguardbot phpmyadmin` روشنش کنید.
 
 </Accordion>
 <Accordion title="فایل‌های لاگ کجا هستند؟">
@@ -128,7 +128,7 @@ pasarguardbot edit-env
 </Accordion>
 <Accordion title="چطور بکاپ را روی سرور جدید ریستور کنم؟">
 
-ربات را روی سرور جدید نصب کنید، فایل `database.sql` بکاپ را از طریق phpMyAdmin ایمپورت کنید و ربات را آپدیت/ری‌استارت کنید. راهنمای کامل قدم‌به‌قدم (و حالت ربات‌های نسخهٔ 2.1.4 و قدیمی‌تر): [بکاپ و ریستور](/docs/admin/backup-restore).
+ربات را روی سرور جدید نصب کنید، فایل `database.sql` بکاپ را از طریق phpMyAdmin (روشن کردن: `pasarguardbot phpmyadmin`) ایمپورت کنید و ربات را آپدیت/ری‌استارت کنید. راهنمای کامل قدم‌به‌قدم (و حالت ربات‌های نسخهٔ 2.1.4 و قدیمی‌تر): [بکاپ و ریستور](/docs/admin/backup-restore).
 
 </Accordion>
 </Accordions>
@@ -218,7 +218,7 @@ pasarguardbot edit-env
 | `Signature header missing` | هدر `x-webhook-secret` در تنظیمات وب‌هوک پنل اضافه نشده |
 | `Invalid shared secret` | مقدار Secret اشتباه است |
 
-Secret درست در دیتابیس است: phpMyAdmin ← دیتابیس `pasarguardbot` ← جدول `secrets` ← ردیف `webhook_secret` ← ستون `value`. گزینهٔ **`9) Show webhook & URLs`** آدرس و محل آن را نشان می‌دهد. مقدار `WEBHOOK_SECRET` در `.env` (اگر از نسخه‌های قدیمی مانده) **استفاده نمی‌شود**.
+Secret درست در دیتابیس است: phpMyAdmin ← دیتابیس `pasarguardbot` ← جدول `secrets` ← ردیف `webhook_secret` ← ستون `value`. phpMyAdmin به‌صورت پیش‌فرض خاموش است؛ اول با `pasarguardbot phpmyadmin` روشنش کنید. گزینهٔ **`9) Show webhook & URLs`** آدرس و محل آن را نشان می‌دهد. مقدار `WEBHOOK_SECRET` در `.env` (اگر از نسخه‌های قدیمی مانده) **استفاده نمی‌شود**.
 
 </Accordion>
 <Accordion title="پیام‌های هشدار حجم و زمان به کاربران نمی‌رسد">

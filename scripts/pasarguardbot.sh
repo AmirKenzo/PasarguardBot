@@ -8,7 +8,7 @@
 set -euo pipefail
 
 # ── Paths & constants ──────────────────────────────────────────────────────────
-readonly SCRIPT_VERSION="1.4.0"
+readonly SCRIPT_VERSION="1.5.0"
 readonly CONFIG_DIR="/opt/pasarguardbot"
 readonly COMPOSE_FILE="${CONFIG_DIR}/docker-compose.yml"
 readonly ENV_FILE="${CONFIG_DIR}/.env"
@@ -767,7 +767,7 @@ port_in_use() {
 
 check_required_ports() {
     local port
-    local -a ports=("$FASTAPI_PORT_DEFAULT" "$REDIS_PORT" "$MARIADB_PORT" "$PHPMYADMIN_PORT")
+    local -a ports=("$FASTAPI_PORT_DEFAULT" "$REDIS_PORT" "$MARIADB_PORT")
     local busy=0
     local mode="${1:-}"
 
@@ -785,9 +785,8 @@ check_required_ports() {
         if [[ "$mode" == "native" ]] || is_native_mode; then
             if systemctl is-active --quiet pasarguardbot.service 2>/dev/null \
                 || systemctl is-active --quiet pasarguardbot-redis.service 2>/dev/null \
-                || systemctl is-active --quiet pasarguardbot-mariadb.service 2>/dev/null \
-                || systemctl is-active --quiet pasarguardbot-phpmyadmin.service 2>/dev/null; then
-                if ss -ltnp 2>/dev/null | grep -E ":${port}\\s" | grep -qE 'pasarguardbot|mysqld|mariadbd|redis-server|php'; then
+                || systemctl is-active --quiet pasarguardbot-mariadb.service 2>/dev/null; then
+                if ss -ltnp 2>/dev/null | grep -E ":${port}\\s" | grep -qE 'pasarguardbot|mysqld|mariadbd|redis-server'; then
                     continue
                 fi
             fi
@@ -797,7 +796,7 @@ check_required_ports() {
     done
 
     if (( busy )); then
-        warn "Required ports may be occupied (${FASTAPI_PORT_DEFAULT} FastAPI, ${REDIS_PORT} Redis, ${MARIADB_PORT} MariaDB, ${PHPMYADMIN_PORT} phpMyAdmin)."
+        warn "Required ports may be occupied (${FASTAPI_PORT_DEFAULT} FastAPI, ${REDIS_PORT} Redis, ${MARIADB_PORT} MariaDB)."
         read -r -p "Continue anyway? (y/N): " confirm || true
         [[ "${confirm,,}" == "y" ]] || die "Aborted due to occupied ports."
     fi
@@ -988,12 +987,11 @@ detect_server_ip() {
 show_service_urls() {
     [[ -f "$ENV_FILE" ]] || return 0
 
-    local ip fastapi_port webhook_url pma_url
+    local ip fastapi_port webhook_url
     ip="$(detect_server_ip)"
     fastapi_port="$(get_env_value "FASTAPI_PORT")"
     fastapi_port="${fastapi_port:-$FASTAPI_PORT_DEFAULT}"
     webhook_url="http://${ip}:${fastapi_port}/api/webhook"
-    pma_url="http://${ip}:${PHPMYADMIN_PORT}"
 
     echo
     info "Webhook (set in Pasarguard panel):"
@@ -1002,7 +1000,11 @@ show_service_urls() {
     echo -e "  ${C_DIM}Note:${C_RESET}   crypto_key / webhook_secret are stored in DB (not .env)"
     echo
     info "phpMyAdmin:"
-    echo -e "  ${C_DIM}URL:${C_RESET}  ${pma_url}"
+    if phpmyadmin_is_on; then
+        echo -e "  ${C_DIM}URL:${C_RESET}  http://${ip}:${PHPMYADMIN_PORT}"
+    else
+        echo "  Off — turn it on with: pasarguardbot phpmyadmin"
+    fi
     echo
     warn "Replace the IP with your domain if you use one."
 }
@@ -1010,6 +1012,33 @@ show_service_urls() {
 get_container_state() {
     local name="$1"
     docker inspect -f '{{.State.Status}}' "$name" 2>/dev/null || printf '%s' 'missing'
+}
+
+phpmyadmin_is_on() {
+    if is_native_mode; then
+        systemctl is-active --quiet pasarguardbot-phpmyadmin.service 2>/dev/null
+    else
+        [[ "$(get_container_state pasarguardbot-phpmyadmin)" == "running" ]]
+    fi
+}
+
+phpmyadmin_on() {
+    if is_native_mode; then
+        run_pkg_install php-cli php-mysqli php-mbstring php-xml php-curl php-zip
+        install_phpmyadmin_files
+        native_systemctl start pasarguardbot-phpmyadmin.service
+        return
+    fi
+    docker_compose --profile phpmyadmin pull phpmyadmin || true
+    docker_compose --profile phpmyadmin up -d --no-deps phpmyadmin
+}
+
+phpmyadmin_off() {
+    if is_native_mode; then
+        native_systemctl disable --now pasarguardbot-phpmyadmin.service 2>/dev/null || true
+    else
+        docker rm -f pasarguardbot-phpmyadmin &>/dev/null || true
+    fi
 }
 
 get_bot_runtime_summary() {
@@ -1128,6 +1157,11 @@ draw_menu() {
         menu_row "11) Fix Docker network"
     fi
     menu_row "12) Get SSL certificate (AutoSSL)"
+    if phpmyadmin_is_on; then
+        menu_row "13) Turn phpMyAdmin off (now: on)"
+    else
+        menu_row "13) Turn phpMyAdmin on (now: off)"
+    fi
     menu_row " 0) Exit"
     menu_border "└" "┘"
     echo
@@ -1758,12 +1792,6 @@ install_native_packages() {
         mariadb-server \
         mariadb-client \
         redis-server \
-        php-cli \
-        php-mysqli \
-        php-mbstring \
-        php-xml \
-        php-curl \
-        php-zip \
         curl \
         ca-certificates \
         iputils-ping \
@@ -2127,7 +2155,7 @@ start_native_services() {
     fi
     wait_for_native_mariadb
     setup_native_mariadb_user
-    native_systemctl enable --now pasarguardbot-phpmyadmin.service
+    phpmyadmin_off
     native_systemctl enable pasarguardbot.service
     native_systemctl restart pasarguardbot.service
     ok "Native services started."
@@ -2166,6 +2194,7 @@ purge_pasarguardbot_everything() {
     done
 
     # Docker compose stack (if present)
+    docker rm -f pasarguardbot-phpmyadmin &>/dev/null || true
     if [[ -f "$COMPOSE_FILE" ]] && command -v docker &>/dev/null; then
         docker_compose down --remove-orphans 2>/dev/null || true
     fi
@@ -2229,7 +2258,7 @@ show_native_install_summary() {
     echo
     info "Ports:"
     echo -e "  ${C_DIM}FastAPI:${C_RESET}      ${FASTAPI_PORT_DEFAULT} (public)"
-    echo -e "  ${C_DIM}phpMyAdmin:${C_RESET}   ${PHPMYADMIN_PORT} (public)"
+    echo -e "  ${C_DIM}phpMyAdmin:${C_RESET}   ${PHPMYADMIN_PORT} (off by default)"
     echo -e "  ${C_DIM}Redis:${C_RESET}        ${REDIS_PORT} (localhost only)"
     echo -e "  ${C_DIM}MariaDB:${C_RESET}      ${MARIADB_PORT} (localhost only)"
     show_service_urls
@@ -2286,7 +2315,7 @@ action_install_docker() {
     echo
     info "Ports:"
     echo -e "  ${C_DIM}FastAPI:${C_RESET}      ${FASTAPI_PORT_DEFAULT} (public)"
-    echo -e "  ${C_DIM}phpMyAdmin:${C_RESET}   ${PHPMYADMIN_PORT} (public)"
+    echo -e "  ${C_DIM}phpMyAdmin:${C_RESET}   ${PHPMYADMIN_PORT} (off by default)"
     echo -e "  ${C_DIM}Redis:${C_RESET}        ${REDIS_PORT} (localhost only)"
     echo -e "  ${C_DIM}MariaDB:${C_RESET}      ${MARIADB_PORT} (localhost only)"
     show_service_urls
@@ -2321,7 +2350,6 @@ action_install_native() {
     write_native_redis_conf
     write_native_mariadb_conf
     init_native_mariadb_datadir
-    install_phpmyadmin_files
     activate_bundle "${APP_DIR}.new"
     write_native_systemd_units
     install_manager_command
@@ -2345,7 +2373,7 @@ action_install() {
     draw_banner
     echo -e "${C_BOLD}  Install mode${C_RESET}"
     echo
-    echo "  1) Docker (full stack — Redis/MariaDB/phpMyAdmin/bot in containers)"
+    echo "  1) Docker (full stack — Redis/MariaDB/bot in containers)"
     if [[ "$NATIVE_INSTALL_DISABLED" -eq 1 ]]; then
         echo -e "  ${C_DIM}2) Native — temporarily disabled, use Docker for now${C_RESET}"
     else
@@ -2405,6 +2433,7 @@ action_uninstall_docker() {
     case "$choice" in
         1)
             info "Stopping and removing containers..."
+            phpmyadmin_off
             if [[ -f "$COMPOSE_FILE" && -f "$ENV_FILE" ]]; then
                 docker_compose down --remove-orphans 2>/dev/null || true
             else
@@ -2418,6 +2447,7 @@ action_uninstall_docker() {
                 info "Cancelled."
                 return 0
             }
+            phpmyadmin_off
             if [[ -f "$COMPOSE_FILE" && -f "$ENV_FILE" ]]; then
                 docker_compose down --remove-orphans 2>/dev/null || true
             else
@@ -2520,6 +2550,7 @@ action_update_docker() {
     setup_compose "$branch"
     pull_images
 
+    phpmyadmin_off
     info "Recreating containers..."
     if ! docker_compose up -d --force-recreate --remove-orphans; then
         die "Update failed during docker compose up."
@@ -2572,6 +2603,7 @@ action_update_native() {
     [[ -f "$BOT_UNIT" ]] && cp "$BOT_UNIT" "${APP_DIR}.old.service"
     activate_bundle "${APP_DIR}.new"
     write_native_systemd_units
+    phpmyadmin_off
     set_install_branch "$branch"
 
     info "Starting the new version..."
@@ -2735,7 +2767,7 @@ action_logs_live() {
     local svc
 
     while IFS= read -r svc; do
-        [[ -n "$svc" ]] && services+=("$svc")
+        [[ -n "$svc" && "$svc" != "phpmyadmin" ]] && services+=("$svc")
     done < <(compose_running_services)
 
     if [[ ${#services[@]} -eq 0 ]]; then
@@ -2857,10 +2889,10 @@ action_edit_compose() {
 }
 
 action_restart_quiet() {
+    phpmyadmin_off
     if is_native_mode; then
         native_systemctl restart pasarguardbot-redis.service || true
         native_systemctl restart pasarguardbot-mariadb.service || true
-        native_systemctl restart pasarguardbot-phpmyadmin.service || true
         native_systemctl restart pasarguardbot.service
         ok "Full restart completed (native)."
         return 0
@@ -2944,6 +2976,28 @@ action_ssl() {
     pause
 }
 
+action_phpmyadmin() {
+    draw_banner
+    is_installed || die "Install the bot first (option 1)."
+
+    if phpmyadmin_is_on; then
+        phpmyadmin_off
+        ok "phpMyAdmin is off. The bot and its database keep running."
+        pause
+        return 0
+    fi
+
+    info "Starting phpMyAdmin..."
+    if phpmyadmin_on && sleep 2 && phpmyadmin_is_on; then
+        ok "phpMyAdmin is on: http://$(detect_server_ip):${PHPMYADMIN_PORT}"
+        warn "Port ${PHPMYADMIN_PORT} is open to the internet. Turn phpMyAdmin off when you are done."
+    else
+        phpmyadmin_off
+        err "phpMyAdmin did not start. Check that port ${PHPMYADMIN_PORT} is free."
+    fi
+    pause
+}
+
 action_urls() {
     draw_banner
     is_installed || die "Install the bot first (option 1)."
@@ -2969,6 +3023,7 @@ main_menu() {
             10) action_update_script ;;
             11) action_docker_network ;;
             12) action_ssl ;;
+            13) action_phpmyadmin ;;
             0|q|Q) draw_banner; ok "Goodbye!"; exit 0 ;;
             *) warn "Invalid option."; sleep 1 ;;
         esac
@@ -2993,11 +3048,12 @@ case "${1:-}" in
     edit)           action_edit_compose ;;
     edit-env)       action_edit_env ;;
     ssl)            action_ssl ;;
+    phpmyadmin)     action_phpmyadmin ;;
     # Internal: re-exec target after `update` refreshes the manager script.
     __continue-update) draw_banner; run_update_for_branch "${2:-main}" ;;
     ""|menu)        main_menu ;;
     *)
-        echo "Usage: pasarguardbot [install|uninstall|purge|update|update-script|logs|restart|status|urls|edit|edit-env|ssl|menu]"
+        echo "Usage: pasarguardbot [install|uninstall|purge|update|update-script|logs|restart|status|urls|edit|edit-env|ssl|phpmyadmin|menu]"
         exit 1
         ;;
 esac

@@ -7,7 +7,7 @@ icon: DatabaseBackup
 ربات می‌تواند به‌صورت خودکار یا دستی از **دیتابیس** و فایل **`.env`** بکاپ بگیرد و فایل ZIP را در کانال بکاپ شما بفرستد. با همین فایل می‌توانید ربات را روی یک سرور جدید دقیقاً به همان حالت قبلی برگردانید.
 
 <Callout type="info" title="خلاصهٔ ریستور در یک نگاه">
-نصب ربات روی سرور جدید (با همان توکن) ← ورود به phpMyAdmin با یوزر `root` ← Drop کردن همهٔ جدول‌های `pasarguardbot` ← Import فایل `database.sql` ← اجرای `pasarguardbot update` ← بررسی لاگ با `pasarguardbot logs`
+نصب ربات روی سرور جدید (با همان توکن) ← روشن کردن phpMyAdmin با `pasarguardbot phpmyadmin` ← ورود به آن با یوزر `root` ← Drop کردن همهٔ جدول‌های `pasarguardbot` ← Import فایل `database.sql` ← اجرای `pasarguardbot update` ← بررسی لاگ با `pasarguardbot logs`
 </Callout>
 
 ---
@@ -91,6 +91,12 @@ MARIADB_ROOT_PASSWORD=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 <Step>
 
 ### ورود به phpMyAdmin
+
+phpMyAdmin به‌صورت پیش‌فرض خاموش است. روشنش کنید:
+
+```bash
+pasarguardbot phpmyadmin
+```
 
 در مرورگر باز کنید (به‌جای IP، آیپی سرور خودتان یا دامنه را بگذارید):
 
@@ -236,12 +242,12 @@ pasarguardbot logs
 
 1. نصب تازهٔ ربات روی سرور جدید با همان توکن
 2. `pasarguardbot edit-env` و کپی `MARIADB_ROOT_PASSWORD`
-3. ورود به `http://IP:6163` با یوزر `root`
+3. `pasarguardbot phpmyadmin` و ورود به `http://IP:6163` با یوزر `root`
 4. دیتابیس `pasarguardbot` ← Check all ← With selected: Drop ← Yes
 5. تب Import ← انتخاب `database.sql` ← Import
 6. بررسی تعداد کاربران و جدول `secrets`
 7. (فقط بکاپ قدیمی) اضافه کردن `CRYPTO_KEY` و `WEBHOOK_SECRET` به `.env`
-8. `pasarguardbot update`
+8. `pasarguardbot update` (phpMyAdmin را هم دوباره خاموش می‌کند)
 9. `pasarguardbot logs` و تست ربات
 
 ---

@@ -14,7 +14,7 @@ icon: Download
 | معماری | `amd64` یا `arm64` (ایمیج‌ها فقط برای این دو ساخته می‌شوند) |
 | دسترسی | `root` یا کاربری با `sudo` (اسکریپت خودش با sudo دوباره اجرا می‌شود) |
 | فضای دیسک | حداقل **۲ گیگابایت** خالی |
-| پورت‌های آزاد | `6160` تا `6163` — جزئیات در [پورت‌ها](/docs/getting-started/ports) |
+| پورت‌های آزاد | `6160` تا `6162` — جزئیات در [پورت‌ها](/docs/getting-started/ports) |
 | توکن ربات | از [@BotFather](https://t.me/BotFather) |
 | آیدی عددی ادمین | آیدی عددی اکانت تلگرام خودتان (مثلاً با ربات‌های UserInfo) |
 | پنل پاسارگارد | آدرس و یوزر/رمز ادمین (یا API Key) پنل — بعد از نصب از داخل ربات اضافه می‌شود |
@@ -88,13 +88,13 @@ pasarguardbot
 <CliPanel title="Install mode">
 {`Install mode
 
-  1) Docker (full stack — Redis/MariaDB/phpMyAdmin/bot in containers)
+  1) Docker (full stack — Redis/MariaDB/bot in containers)
   2) Native — temporarily disabled, use Docker for now
   0) Cancel
 Choice: `}
 </CliPanel>
 
-گزینهٔ **`1`** (Docker) را بزنید. ربات، دیتابیس MariaDB، Redis و phpMyAdmin هر کدام در یک کانتینر جدا بالا می‌آیند.
+گزینهٔ **`1`** (Docker) را بزنید. ربات، دیتابیس MariaDB و Redis هر کدام در یک کانتینر جدا بالا می‌آیند. phpMyAdmin خاموش است و هر وقت لازم شد از [منو](/docs/getting-started/cli-menu#phpmyadmin) روشنش می‌کنید.
 
 <Callout type="warn" title="نصب Native فعلاً غیرفعال است">
 گزینهٔ `2` در حال حاضر غیرفعال است و با انتخابش فقط پیام «Native install is temporarily disabled — please use Docker (option 1).» نمایش داده می‌شود. از Docker استفاده کنید.
@@ -132,7 +132,7 @@ Choice [1]: `}
 - **نصب قبلی:** اگر ربات قبلاً نصب شده باشد می‌پرسد `Continue (will keep existing .env and data)? (y/N):` — با `y` ادامه می‌دهد و `.env` و دیتای قبلی دست نمی‌خورد.
 - **فضای دیسک:** حداقل ۲۰۴۸ مگابایت.
 - **Docker:** اگر نصب نباشد نصبش می‌کند و تا ۳۰ ثانیه منتظر بالا آمدن سرویس Docker می‌ماند.
-- **پورت‌ها:** `6160`، `6161`، `6162`، `6163`. اگر یکی توسط برنامهٔ دیگری اشغال باشد می‌پرسد `Continue anyway? (y/N):` (پورت‌هایی که کانتینرهای خود ربات گرفته‌اند نادیده گرفته می‌شوند).
+- **پورت‌ها:** `6160`، `6161`، `6162`. اگر یکی توسط برنامهٔ دیگری اشغال باشد می‌پرسد `Continue anyway? (y/N):` (پورت‌هایی که کانتینرهای خود ربات گرفته‌اند نادیده گرفته می‌شوند).
 
 </Step>
 <Step>
@@ -245,12 +245,12 @@ Tailing live logs so you can confirm it came up healthy — press Ctrl+C to stop
   Note:   crypto_key / webhook_secret are stored in DB (not .env)
 
 [*] phpMyAdmin:
-  URL:  http://YOUR_IP:6163
+  Off — turn it on with: pasarguardbot phpmyadmin
 
 [!] Replace the IP with your domain if you use one.`}
 </CliPanel>
 
-- خود مقدار Secret چاپ نمی‌شود؛ آن را از phpMyAdmin بردارید: دیتابیس `pasarguardbot` ← جدول `secrets` ← ردیفی که `name` آن `webhook_secret` است، ستون `value` (یک رشتهٔ ۶۴ کاراکتری).
+- خود مقدار Secret چاپ نمی‌شود؛ آن را از phpMyAdmin (روشن کردن: `pasarguardbot phpmyadmin`) بردارید: دیتابیس `pasarguardbot` ← جدول `secrets` ← ردیفی که `name` آن `webhook_secret` است، ستون `value` (یک رشتهٔ ۶۴ کاراکتری).
 - آدرس و هدر وب‌هوک را در پنل پاسارگارد ست کنید تا اطلاع‌رسانی حجم/زمان دقیق کار کند: [اطلاع‌رسانی حجم و زمان](/docs/admin/panels/notifications)
 - این خروجی همیشه با `http://` چاپ می‌شود؛ اگر SSL دارید خودتان `https://` و دامنه را جایگزین کنید.
 
@@ -287,7 +287,7 @@ Tailing live logs so you can confirm it came up healthy — press Ctrl+C to stop
 | `pasarguardbot` | `ghcr.io/amirkenzo/pasarguardbot` | `6160` (همهٔ اینترفیس‌ها) |
 | `pasarguardbot-mariadb` | `mariadb:12` | `127.0.0.1:6162` |
 | `pasarguardbot-redis` | `redis:8-alpine` | `127.0.0.1:6161` |
-| `pasarguardbot-phpmyadmin` | `phpmyadmin:5-apache` | `6163` (همهٔ اینترفیس‌ها) |
+| `pasarguardbot-phpmyadmin` | `phpmyadmin:5-apache` | `6163` (همهٔ اینترفیس‌ها، پیش‌فرض خاموش) |
 
 ---
 
