@@ -1,6 +1,7 @@
 import time
 from datetime import datetime
 
+import httpx
 from telethon import errors
 
 from app import Kenzo
@@ -17,6 +18,7 @@ from app.services.panels.settings import (
     panel_webhook_notifications_enabled,
 )
 from app.telegram.shared.utils.logging import send_log_message
+from app.utils.formatting.conversions import to_unix_timestamp
 from app.utils.formatting.dates import timestamp_to_persian_expiry
 from app.utils.formatting.traffic import format_size
 
@@ -136,49 +138,69 @@ async def cleanup_expired_paid_services(panel_codes: list[int], current_time: in
     return deletions
 
 
+def _is_missing_on_panel(error: Exception) -> bool:
+    return isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404
+
+
+def _is_panel_unavailable(error: Exception) -> bool:
+    if isinstance(error, httpx.HTTPStatusError):
+        return error.response.status_code in (401, 403)
+    return isinstance(error, httpx.TransportError)
+
+
 async def _cleanup_expired_paid_services_for_grace(panels_by_code: dict, current_time: int, grace_days: int) -> int:
     """Delete paid services of panels sharing the same grace period."""
     panel_codes = list(panels_by_code)
     service_crud = ServiceCRUD()
     batch_size = 500
     deletions = 0
+    last_expiration: int | None = None
+    last_code: int | None = None
+    unavailable_panels: set[int] = set()
     while True:
-        # Always first page while deleting — advancing a cursor can skip failed deletes.
+        # Kept services stay in the result, so page past them; the next run tries them again.
         batch = await service_crud.get_services_expired_grace_period_batch(
             panel_codes,
             current_time,
             limit=batch_size,
+            after_expiration_time=last_expiration,
+            after_code=last_code,
             grace_seconds=grace_days * 86400,
         )
         if not batch:
             break
+        last_expiration, last_code = batch[-1].expiration_time, batch[-1].code
         codes_to_delete: list[int] = []
         notify_items: list[tuple] = []
         for service in batch:
             user_info = None
             panel_info = panels_by_code.get(service.in_panel) if service.in_panel else None
             if service.in_panel and service.panel_userid and panel_info:
+                if panel_info.code in unavailable_panels:
+                    continue
+                api = PasarguardAPI(panel_info.base_url)
+                panel_userid = require_panel_userid(service)
                 try:
-                    api = PasarguardAPI(panel_info.base_url)
-                    try:
-                        user_info = await api.get_user_by_id(
-                            user_id=require_panel_userid(service), token=panel_info.cookie
-                        )
-                    except Exception as e:
-                        logger.warning("Could not get user info for %s from panel: %s", service.username, e)
-                    if user_info and user_info.expire and user_info.expire.timestamp() > current_time:
-                        # Renewed directly on the panel: sync the DB instead of deleting.
+                    user_info = await api.get_user_by_id(user_id=panel_userid, token=panel_info.cookie)
+                    expire = to_unix_timestamp(user_info.expire) or None
+                    if expire is None or expire > current_time:
+                        # Renewed on the panel or without a time limit there: sync the DB instead of deleting.
                         await service_crud.update_service(
                             code=service.code,
-                            expiration_time=int(user_info.expire.timestamp()),
+                            expiration_time=expire,
                             warning=0,
                             warning_time=0,
                             expire_notified=False,
                         )
                         continue
-                    await api.remove_user_by_id(user_id=require_panel_userid(service), token=panel_info.cookie)
+                    await api.remove_user_by_id(user_id=panel_userid, token=panel_info.cookie)
                 except Exception as e:
-                    logger.error("Failed to delete service %s from Marzban panel: %s", service.code, e)
+                    if not _is_missing_on_panel(e):
+                        # Without an answer from the panel the service may be a renewed one: keep it.
+                        logger.warning("Expired service %s kept, its panel did not answer: %s", service.code, e)
+                        if _is_panel_unavailable(e):
+                            unavailable_panels.add(panel_info.code)
+                        continue
             codes_to_delete.append(service.code)
             notify_items.append((service, panel_info, user_info))
 

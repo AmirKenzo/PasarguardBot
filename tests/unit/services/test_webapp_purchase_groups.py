@@ -20,7 +20,9 @@ from app.services.panels import groups as panel_groups
 from app.services.webapp_purchase import WebAppPurchaseService
 
 PANEL = SimpleNamespace(code=1, base_url="https://panel.example", cookie="pg_key_test", json_settings=None)
-PLAN = SimpleNamespace(id=1, price=1000, storage=10, duration=30, plan_type="volume", data_limit_reset_strategy=None)
+PLAN = SimpleNamespace(
+    id=1, price=1000, storage=10, duration=30, plan_type="volume", data_limit_reset_strategy=None, ip_limit=2
+)
 
 
 class _Stop(Exception):
@@ -45,6 +47,7 @@ def test_confirm_purchase_sends_only_groups_on_the_panel(monkeypatch, saved, sen
 
         async def add_user(self, *, user, token):
             seen["group_ids"] = user.group_ids
+            seen["hwid_limit"] = user.hwid_limit
             raise _Stop()
 
     async def fake_groups(panel):
@@ -83,3 +86,4 @@ def test_confirm_purchase_sends_only_groups_on_the_panel(monkeypatch, saved, sen
 
     assert seen.get("panel") is PANEL
     assert seen.get("group_ids") == sent
+    assert seen.get("hwid_limit") == 2

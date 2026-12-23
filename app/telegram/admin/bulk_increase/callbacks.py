@@ -2,7 +2,6 @@
 
 import asyncio
 import time
-from datetime import datetime
 from typing import Any
 
 from pasarguard import BulkUser, PermissionScope, UserModify
@@ -17,7 +16,7 @@ from app.telegram.admin.bulk_increase import keyboards, states, texts
 from app.telegram.keyboards.admin import Panel_Admin_Buttons
 from app.telegram.shared.utils.logging import send_log_message
 from app.telegram.state import delete_data, get_data, set_data, set_step
-from app.utils.formatting.conversions import day_to_timestamp, gigabytes_to_bytes
+from app.utils.formatting.conversions import gigabytes_to_bytes
 from config import ADMIN_ID
 
 logger = get_logger(__name__)
@@ -276,18 +275,18 @@ async def _process_panel_with_bulk(
     finally:
         await api.close()
 
-    now_ts = int(datetime.now().timestamp())
     updates = []
     volume_delta = 0
     for service in valid_services:
         fields = {}
-        if volume_bytes:
-            current_package_size = int(service.package_size or 0)
+        # No limit in the DB means unlimited; the increase must not turn that into a limit.
+        current_package_size = int(service.package_size or 0)
+        if volume_bytes and current_package_size:
             next_package_size = max(0, current_package_size + volume_bytes)
             fields["package_size"] = next_package_size
             volume_delta += next_package_size - current_package_size
-        if expire_seconds:
-            current_expire = texts.timestamp_or_none(service.expiration_time) or now_ts
+        current_expire = texts.timestamp_or_none(service.expiration_time)
+        if expire_seconds and current_expire:
             fields["expiration_time"] = current_expire + expire_seconds
         if fields:
             updates.append((service.code, fields))
@@ -347,11 +346,16 @@ async def _process_panel_manually(
                         f"{panel_label} / {service.username}: expire قابل تبدیل نبود: {current_user.expire}",
                     )
 
-                new_data_limit = max(0, current_data_limit + volume_bytes) if volume_bytes else None
+                # An unlimited volume or time stays unlimited.
+                new_data_limit = (
+                    max(0, current_data_limit + volume_bytes) if volume_bytes and current_data_limit else None
+                )
                 volume_delta = (new_data_limit - current_data_limit) if new_data_limit is not None else 0
-                new_expire = None
-                if time_days:
-                    new_expire = current_expire + (time_days * 86400) if current_expire else day_to_timestamp(time_days)
+                new_expire = current_expire + time_days * 86400 if time_days and current_expire else None
+                if new_data_limit is None and new_expire is None:
+                    state["skipped"] += 1
+                    await _maybe_update_progress(event, state, issues)
+                    continue
 
                 await api.modify_user_by_id(
                     user_id=panel_userid,
@@ -374,7 +378,7 @@ async def _process_panel_manually(
                 state["processed"] += 1
                 if volume_bytes:
                     state["total_volume_added"] += volume_delta
-                if time_days:
+                if new_expire is not None:
                     state["total_time_added"] += time_days
                 if service.id:
                     state["affected_users"].add(service.id)

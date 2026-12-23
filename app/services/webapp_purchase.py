@@ -210,6 +210,7 @@ class WebAppPurchaseService:
             reset_strategy = UserDataLimitResetStrategy(plan.data_limit_reset_strategy)
 
         start_time = time.time()
+        ip_limit = int(getattr(plan, "ip_limit", 0) or 0)
         new_user = UserCreate(
             username=username,
             group_ids=group_ids,
@@ -217,6 +218,7 @@ class WebAppPurchaseService:
             expire=plan_duration_to_expire(plan.duration),
             note=f"{user_id}",
             data_limit_reset_strategy=reset_strategy,
+            hwid_limit=ip_limit if ip_limit > 0 else None,
         )
         try:
             added_user = await api.add_user(user=new_user, token=panel.cookie)

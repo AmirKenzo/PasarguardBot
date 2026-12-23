@@ -18,11 +18,8 @@ from app import Kenzo
 from app.db.crud.auto_card import CRUDAutoCard
 from app.db.crud.settings import SettingsManager
 from app.db.crud.transactions import TransactionCRUD
-from app.db.crud.user import UserCRUD
-from app.db.crud.wallet_ledger import Reason
 from app.db.redis import get_redis
 from app.logger import LogType, get_logger
-from app.services.billing.payment_bonus import calculate_payment_bonus
 from app.services.log_language import lt
 from app.services.payments.auto_card_sms_parser import (
     build_sms_envelope,
@@ -93,14 +90,20 @@ async def process_payment_sms(
             await _log_unparsed_sms(sms_text, is_deposit)
         return
 
-    auto_card_crud = CRUDAutoCard()
-    payment_record = await auto_card_crud.claim_by_amount(amount)
-
-    if not payment_record:
+    settings = await SettingsManager().get_settings()
+    credited = await CRUDAutoCard().credit_by_amount(
+        amount, bonus_enabled=settings.auto_bonus_enabled, bonus_percent=settings.auto_bonus_percent
+    )
+    if credited is None:
         logger.info("SMS ignored: no pending auto-card invoice for amount_rial=%s", amount)
         return
 
-    await _process_payment(payment_record, amount)
+    payment_record, bonus, new_balance = credited
+    try:
+        await _announce_payment(payment_record, amount, settings, bonus, new_balance)
+    except Exception as exc:
+        # The money is credited; an error here must not make the forwarder send the SMS again.
+        logger.error("Auto-card invoice %s is credited but its follow-up failed: %s", payment_record.code, exc)
 
 
 async def _log_unparsed_sms(sms_text: str, is_deposit: bool | None) -> None:
@@ -159,41 +162,18 @@ async def _release_delivery(message_id: str) -> None:
         logger.warning("Releasing SMS delivery marker failed: %s", exc)
 
 
-async def _process_payment(payment_record: Any, amount: int) -> None:
-    """Process the payment and update user balance."""
+async def _announce_payment(payment_record: Any, amount: int, settings: Any, bonus: int, new_balance: int) -> None:
+    """Remove the paid invoice, tell the user and write the admin log."""
 
-    user_crud = UserCRUD()
-    transaction_crud = TransactionCRUD()
-
-    settings = await SettingsManager().get_settings()
-    bonus = await calculate_payment_bonus(
-        amount=payment_record.first_amount,
-        bonus_enabled=settings.auto_bonus_enabled,
-        bonus_percent=settings.auto_bonus_percent,
-    )
-    total_amount = payment_record.first_amount + bonus
-
-    # Add money to user account (with bonus)
-    new_balance = await user_crud.Add_Money(
-        user_id=payment_record.id,
-        Money=total_amount,
-        reason=Reason.TOPUP_CARD,
-        ref_type="sms_payment",
-        ref_id=getattr(payment_record, "code", None),
-    )
-
-    # Create transaction record (store original amount, not with bonus)
-    await transaction_crud.create(
-        user_id=payment_record.id, amount=payment_record.first_amount, method="auto", status="approved"
-    )
-
-    # Get transaction statistics
+    await CRUDAutoCard().delete_by_amount(amount)
     transaction_stats = await _get_user_transaction_stats(payment_record.id)
 
-    # Send notification to user (with bonus info)
-    await _notify_user(
-        payment_record, new_balance, bonus, settings.auto_bonus_percent if settings.auto_bonus_enabled else 0
-    )
+    try:
+        await _notify_user(
+            payment_record, new_balance, bonus, settings.auto_bonus_percent if settings.auto_bonus_enabled else 0
+        )
+    except Exception as exc:
+        logger.warning("Auto-card notice to user %s failed: %s", payment_record.id, exc)
 
     # Send log to channel
     await _log_payment(
@@ -205,9 +185,6 @@ async def _process_payment(payment_record: Any, amount: int) -> None:
         cart_num=getattr(settings, "cart_num", None),
         cart_name=getattr(settings, "cart_name", None),
     )
-
-    # Clean up payment record
-    await CRUDAutoCard().delete_by_amount(amount)
 
 
 def _format_duration(seconds: int) -> str:

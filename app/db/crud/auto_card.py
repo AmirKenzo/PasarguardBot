@@ -1,12 +1,16 @@
 import secrets
+import time
 
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.future import select
 
 from app.db.base import GetDB
+from app.db.crud.wallet_ledger import Reason, credit_and_record
 from app.db.models.auto_card import AutoCard
+from app.db.models.transaction import Transaction
 from app.logger import get_logger
+from app.services.billing.payment_bonus import calculate_payment_bonus
 
 log = get_logger(__name__)
 
@@ -128,8 +132,12 @@ class CRUDAutoCard:
                 return True, auto_card
             return False, "Not Found"
 
-    async def claim_by_amount(self, amount: int):
-        """Atomically mark one pending auto-card invoice as claimed."""
+    async def credit_by_amount(self, amount: int, *, bonus_enabled: bool = False, bonus_percent: int = 0):
+        """Mark the pending invoice of ``amount`` as paid and credit its user in one transaction.
+
+        Returns ``(invoice, bonus, new_balance)``, or None when no pending invoice matches. On an
+        error everything is rolled back, so the invoice stays pending and the SMS can be sent again.
+        """
 
         async with GetDB() as db, db.begin():
             stmt = select(AutoCard).where(AutoCard.amount == amount, AutoCard.status.is_(False))
@@ -143,5 +151,26 @@ class CRUDAutoCard:
                 return None
 
             auto_card.status = True
-            await db.flush()
-            return auto_card
+            bonus = await calculate_payment_bonus(auto_card.first_amount, bonus_enabled, bonus_percent)
+            new_balance = await credit_and_record(
+                db,
+                user_id=auto_card.id,
+                delta=auto_card.first_amount + bonus,
+                reason=Reason.TOPUP_CARD,
+                ref_type="sms_payment",
+                ref_id=auto_card.code,
+            )
+            if new_balance is None:
+                raise LookupError(f"user {auto_card.id} of auto-card invoice {auto_card.code} does not exist")
+            now = int(time.time())
+            db.add(
+                Transaction(
+                    user_id=auto_card.id,
+                    amount=auto_card.first_amount,
+                    method="auto",
+                    status="approved",
+                    created_at=now,
+                    completed_at=now,
+                )
+            )
+            return auto_card, bonus, new_balance

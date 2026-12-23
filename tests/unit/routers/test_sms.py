@@ -167,12 +167,17 @@ def _patch_auto_card(monkeypatch: pytest.MonkeyPatch, claimed: list[int]) -> Asy
     processed = AsyncMock()
 
     class _AutoCard:
-        async def claim_by_amount(self, amount):
+        async def credit_by_amount(self, amount, *, bonus_enabled, bonus_percent):
             claimed.append(amount)
-            return SimpleNamespace(code=321, id=5, first_amount=100_000)
+            return SimpleNamespace(code=321, id=5, first_amount=100_000), 0, 100_000
+
+    class _Settings:
+        async def get_settings(self):
+            return SimpleNamespace(auto_bonus_enabled=False, auto_bonus_percent=0)
 
     monkeypatch.setattr(sms_module, "CRUDAutoCard", _AutoCard)
-    monkeypatch.setattr(sms_module, "_process_payment", processed)
+    monkeypatch.setattr(sms_module, "SettingsManager", _Settings)
+    monkeypatch.setattr(sms_module, "_announce_payment", processed)
     return processed
 
 
@@ -194,6 +199,14 @@ class TestFallbackAmount:
         monkeypatch.setattr(sms_module, "extract_deposit_rial", lambda text: None)
         await sms_module.process_payment_sms("sms", fallback_amount_rial=999, is_deposit=True)
         assert claimed == [999]
+        processed.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_failed_follow_up_does_not_fail_a_credited_payment(self, monkeypatch):
+        processed = _patch_auto_card(monkeypatch, [])
+        processed.side_effect = RuntimeError("log channel down")
+        monkeypatch.setattr(sms_module, "extract_deposit_rial", lambda text: None)
+        await sms_module.process_payment_sms("sms", fallback_amount_rial=999, is_deposit=True)
         processed.assert_awaited_once()
 
     @pytest.mark.asyncio
