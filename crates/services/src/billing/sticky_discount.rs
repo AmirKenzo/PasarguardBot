@@ -138,12 +138,18 @@ pub async fn clear_sticky_discount(ctx: &Ctx, user_id: i64, code: Option<&str>) 
 }
 
 // The last use also takes the code off everyone who had it applied.
-pub async fn claim_discount_use(ctx: &Ctx, code: &str, user_id: i64) -> bool {
+pub async fn claim_discount_use(ctx: &Ctx, code: &str, user_id: i64) -> Result<(), &'static str> {
     let claim = discount_codes::claim_discount_use(&ctx.app.db, code, Some(user_id)).await;
     if claim.exhausted {
         clear_sticky_for_code(ctx, code).await;
     }
-    claim.claimed
+    if claim.claimed {
+        return Ok(());
+    }
+    let refused = discount_codes::validate_discount_code(&ctx.app.db, code, Some(user_id)).await;
+    Err(refused
+        .err()
+        .unwrap_or_else(|| fa("api_services.discount_used_up")))
 }
 
 pub async fn clear_sticky_for_code(ctx: &Ctx, code: &str) -> usize {

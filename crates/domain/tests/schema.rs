@@ -173,6 +173,7 @@ async fn models_match_the_schema() {
             Channel,
             CryptoPayments,
             DiscountCode,
+            DiscountCodeUse,
             HelpButton,
             IrGatewayPayment,
             KeyboardButton,

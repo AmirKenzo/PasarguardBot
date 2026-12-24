@@ -19,7 +19,7 @@ pub async fn give_back(
 ) -> Option<i64> {
     let balance = refund(&ctx.app.db, user_id, amount, charge).await;
     if let Some(code) = discount_code {
-        discount_codes::release_discount_use(&ctx.app.db, code).await;
+        discount_codes::release_discount_use(&ctx.app.db, code, user_id).await;
     }
     balance
 }

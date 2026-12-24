@@ -386,15 +386,15 @@ pub async fn confirm_purchase(ctx: &Ctx, request: &PurchaseRequest<'_>) -> anyho
     let single_links_text = get_selected_single_config_links_text(&panel, Some(panel_userid)).await;
 
     if let Some(discount) = &price.discount_code
-        && !claim_discount_use(ctx, discount, user_id).await
+        && let Err(message) = claim_discount_use(ctx, discount, user_id).await
     {
         remove_panel_user(&client, panel_userid, "discount claim failure").await;
-        return Err(user_error(fa("api_services.discount_used_up")));
+        return Err(user_error(message));
     }
     let debited = user_repo::debit_money_if_sufficient(db, user_id, price.final_price, &change).await;
     let Ok(Some(new_balance)) = debited else {
         if let Some(discount) = &price.discount_code {
-            discount_codes::release_discount_use(db, discount).await;
+            discount_codes::release_discount_use(db, discount, user_id).await;
         }
         remove_panel_user(&client, panel_userid, "insufficient balance").await;
         debited?;

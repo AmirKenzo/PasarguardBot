@@ -188,7 +188,6 @@ pub fn purchase_error_message(error: &str) -> &'static str {
         "panel_not_found" => fa("manage_user.panel_not_found"),
         "username_lookup_failed" => username_lookup_failed_message(),
         "username_exists" => fa("reseller_account.username_taken"),
-        "discount_unavailable" => fa("api_services.discount_used_up"),
         "insufficient_balance" => fa("services.wallet_short"),
         "panel_create_failed" => fa("reseller_account.create_failed"),
         "account_insert_failed" => fa("reseller_account.save_failed"),
