@@ -138,7 +138,10 @@ async fn run(config: Config, shutdown: Shutdown) -> anyhow::Result<()> {
     tracing::info!("[BOOT] shutting down");
     shutdown.cancel();
 
-    let drain = async { while parts.join_next().await.is_some() {} };
+    let drain = async {
+        while parts.join_next().await.is_some() {}
+        ctx.finish_logs().await;
+    };
     if tokio::time::timeout(PARTS_GRACE, drain).await.is_err() {
         tracing::warn!("[BOOT] some tasks did not stop in time");
     }

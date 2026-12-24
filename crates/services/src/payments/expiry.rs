@@ -1,5 +1,5 @@
 use pgb_core::i18n::{fa, fa_with};
-use pgb_core::send_queue::{Outgoing, Target};
+use pgb_core::send_queue::Outgoing;
 use pgb_domain::pyfmt::fmt_int_commas;
 use pgb_domain::repo::{auto_card, stars_transactions};
 use pgb_telegram::ParseMode;
@@ -81,9 +81,8 @@ pub async fn expire_star_transactions(ctx: &Ctx) -> anyhow::Result<()> {
                 "admin_logs.stars_expired",
                 &[("invoice", &tx.invoice_no), ("user_id", &tx.user_id)],
             );
-            let notice = Outgoing::text(ctx.render_log_text(log).await)
-                .with_buttons(inline_row(fa("invoice_expiry.button")));
-            ctx.enqueue(Target::LogType(log_type::STARS.to_string()), notice)
+            let buttons = inline_row(fa("invoice_expiry.button"));
+            ctx.enqueue_log_markdown_with_buttons(log_type::STARS, log, buttons)
                 .await;
             anyhow::Ok(())
         };

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use pgb_core::AppContext;
 use pgb_core::send_queue::{EnqueueError, Outgoing, Target};
 use pgb_telegram::{QueueWorker, TelegramClient};
+use tokio_util::task::TaskTracker;
 
 pub mod backups;
 pub mod billing;
@@ -24,6 +25,7 @@ pub mod support;
 #[cfg(test)]
 mod tests;
 pub mod theme;
+mod user_contact;
 pub mod users;
 pub mod webapp;
 
@@ -34,6 +36,7 @@ pub struct Ctx {
     pub app: AppContext,
     pub tg: TelegramClient,
     queue: Arc<QueueWorker>,
+    log_tasks: TaskTracker,
 }
 
 impl Ctx {
@@ -44,7 +47,12 @@ impl Ctx {
             app.db.clone(),
             app.redis.clone(),
         ));
-        Self { app, tg, queue }
+        Self {
+            app,
+            tg,
+            queue,
+            log_tasks: TaskTracker::new(),
+        }
     }
 
     pub fn queue_worker(&self) -> Arc<QueueWorker> {

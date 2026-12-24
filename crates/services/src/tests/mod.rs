@@ -2,6 +2,7 @@
 
 mod fixes;
 mod live_panels;
+mod logs;
 mod money;
 mod panel;
 mod reseller;
@@ -110,6 +111,7 @@ impl World {
             ("ADMIN_ID", "1"),
             ("SQLALCHEMY_DATABASE_URL", options.to_url_lossy().as_str()),
             ("REDIS_URL", redis),
+            ("SEND_QUEUE_ENABLED", "true"),
             (
                 "REDIS_NAMESPACE_PREFIX",
                 &format!("test:{:016x}", rand::random::<u64>()),

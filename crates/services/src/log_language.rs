@@ -1,18 +1,16 @@
-use std::time::Duration;
-
 use pgb_core::i18n::{DEFAULT_LANGUAGE, I18n, Placeholder};
 use pgb_core::send_queue::{Button, Outgoing, Target};
-use pgb_domain::format::conversions::ascii_digit;
 use pgb_domain::language::log_languages;
+use pgb_domain::repo::log_channels::resolve_send_target;
 use pgb_domain::repo::settings as settings_repo;
-use pgb_domain::repo::user::read_user;
 
 use crate::Ctx;
 
 const DIVIDER: &str = "\n\n➖➖➖➖➖\n\n";
 const TEXT_LIMIT: usize = 4096;
 const CAPTION_LIMIT: usize = 1024;
-const CONTACT_TIMEOUT: Duration = Duration::from_secs(2);
+
+type LogStyle = fn(String) -> Outgoing;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LogText {
@@ -102,18 +100,6 @@ fn name_user(text: &str, user_id: i64, contact: &str) -> String {
     named
 }
 
-fn contact_label(username: Option<&str>, phone: Option<&str>) -> Option<String> {
-    if let Some(username) = username.filter(|name| !name.is_empty()) {
-        return Some(format!("@{username}"));
-    }
-    let digits: String = phone?
-        .chars()
-        .map(ascii_digit)
-        .filter(char::is_ascii_digit)
-        .collect();
-    (!digits.is_empty()).then(|| format!("+{digits}"))
-}
-
 fn join_languages(texts: Vec<String>, limit: usize) -> Option<String> {
     Some(texts.join(DIVIDER))
         .filter(|text| texts.len() == 1 || text.chars().count() <= limit)
@@ -127,18 +113,6 @@ impl Ctx {
         (langs != [DEFAULT_LANGUAGE]).then_some(langs)
     }
 
-    async fn user_contact(&self, user_id: i64) -> Option<String> {
-        let username = match tokio::time::timeout(CONTACT_TIMEOUT, self.tg.get_user(user_id)).await {
-            Ok(Ok(user)) => user.username,
-            _ => None,
-        };
-        if let Some(label) = contact_label(username.as_deref(), None) {
-            return Some(label);
-        }
-        let user = read_user(&self.app.db, user_id).await.ok().flatten()?;
-        contact_label(None, user.number.as_deref())
-    }
-
     pub async fn render_log_caption(&self, caption: LogText) -> String {
         match self.log_translation().await {
             Some(langs) => caption.render(&langs, CAPTION_LIMIT),
@@ -146,10 +120,19 @@ impl Ctx {
         }
     }
 
-    pub async fn render_log_text(&self, mut text: LogText) -> String {
+    async fn has_log_channel(&self, log_type: &str) -> bool {
+        let fallback = self.app.config.log_channel;
+        matches!(
+            resolve_send_target(&self.app.db, log_type, fallback).await,
+            Ok(Some(_))
+        )
+    }
+
+    async fn render_log_text(&self, log_type: &str, mut text: LogText) -> String {
         let langs = self.log_translation().await;
         let sent = langs.as_deref().unwrap_or(&[DEFAULT_LANGUAGE]);
         if let Some(user_id) = text.user_id.filter(|id| text.mentions_user(*id, sent))
+            && self.has_log_channel(log_type).await
             && let Some(contact) = self.user_contact(user_id).await
         {
             text.name_user(user_id, &contact);
@@ -167,15 +150,40 @@ impl Ctx {
         }
     }
 
-    pub async fn enqueue_log_text(&self, log_type: &str, text: LogText) -> bool {
-        let outgoing = Outgoing::html(self.render_log_text(text).await);
+    async fn enqueue_log(
+        &self,
+        log_type: &str,
+        text: LogText,
+        style: LogStyle,
+        rows: Vec<Vec<Button>>,
+    ) -> bool {
+        let outgoing = style(self.render_log_text(log_type, text).await).with_buttons(rows);
         self.enqueue(Target::LogType(log_type.to_string()), outgoing)
             .await
     }
 
+    async fn send_log(&self, log_type: &str, text: LogText, style: LogStyle, rows: Vec<Vec<Button>>) -> bool {
+        if text.user_id.is_none() {
+            return self.enqueue_log(log_type, text, style, rows).await;
+        }
+        let (ctx, log_type) = (self.clone(), log_type.to_string());
+        self.log_tasks.spawn(async move {
+            ctx.enqueue_log(&log_type, text, style, rows).await;
+        });
+        true
+    }
+
+    pub async fn finish_logs(&self) {
+        self.log_tasks.close();
+        self.log_tasks.wait().await;
+    }
+
+    pub async fn enqueue_log_text(&self, log_type: &str, text: LogText) -> bool {
+        self.send_log(log_type, text, Outgoing::html, Vec::new()).await
+    }
+
     pub async fn enqueue_log_markdown(&self, log_type: &str, text: LogText) -> bool {
-        let outgoing = Outgoing::markdown(self.render_log_text(text).await);
-        self.enqueue(Target::LogType(log_type.to_string()), outgoing)
+        self.send_log(log_type, text, Outgoing::markdown, Vec::new())
             .await
     }
 
@@ -185,33 +193,22 @@ impl Ctx {
         text: LogText,
         rows: Vec<Vec<Button>>,
     ) -> bool {
-        let outgoing = Outgoing::html(self.render_log_text(text).await).with_buttons(rows);
-        self.enqueue(Target::LogType(log_type.to_string()), outgoing)
-            .await
+        self.send_log(log_type, text, Outgoing::html, rows).await
+    }
+
+    pub async fn enqueue_log_markdown_with_buttons(
+        &self,
+        log_type: &str,
+        text: LogText,
+        rows: Vec<Vec<Button>>,
+    ) -> bool {
+        self.send_log(log_type, text, Outgoing::markdown, rows).await
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn username_comes_before_phone() {
-        assert_eq!(
-            contact_label(Some("sara_k"), Some("989120000000")).as_deref(),
-            Some("@sara_k")
-        );
-        assert_eq!(
-            contact_label(Some(""), Some("+98 912 000 0000")).as_deref(),
-            Some("+989120000000")
-        );
-        assert_eq!(
-            contact_label(None, Some("+۹۸۹۱۲۰۰۰۰۰۰۰")).as_deref(),
-            Some("+989120000000")
-        );
-        assert_eq!(contact_label(None, Some("-")), None);
-        assert_eq!(contact_label(None, None), None);
-    }
 
     #[test]
     fn contact_goes_before_the_id_in_both_languages() {
