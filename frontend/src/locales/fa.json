@@ -1550,6 +1550,7 @@
       "noExpiry": "بدون انقضا",
       "usedUp": "تمام‌شده",
       "perUserCap": "سقف استفاده هر کاربر",
+      "noUserCap": "بدون سقف",
       "emptyMeansNoUserCap": "خالی = بدون سقف برای هر کاربر",
       "emptyMeansNoExpiry": "خالی = بدون انقضا",
       "percent": "درصد",
