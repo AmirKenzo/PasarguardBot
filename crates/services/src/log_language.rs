@@ -9,6 +9,7 @@ use crate::Ctx;
 const DIVIDER: &str = "\n\n➖➖➖➖➖\n\n";
 const TEXT_LIMIT: usize = 4096;
 const CAPTION_LIMIT: usize = 1024;
+const LEFT_TO_RIGHT_MARK: char = '\u{200E}';
 
 type LogStyle = fn(String) -> Outgoing;
 
@@ -91,7 +92,8 @@ fn name_user(text: &str, user_id: i64, contact: &str) -> String {
     let Some((at, id)) = find_user_id(text, user_id) else {
         return text.to_string();
     };
-    let named = format!("{}{contact} ({id}){}", &text[..at], &text[at + id.len()..]);
+    let (before, after) = (&text[..at], &text[at + id.len()..]);
+    let named = format!("{before}{LEFT_TO_RIGHT_MARK}{contact} ({id}){LEFT_TO_RIGHT_MARK}{after}");
     if named.chars().count() > TEXT_LIMIT {
         return text.to_string();
     }
@@ -214,7 +216,10 @@ mod tests {
         assert_eq!(log.user_id, Some(123_456_789));
         log.name_user(123_456_789, "@sara_k");
         for text in [&log.fa, &log.en] {
-            assert!(text.contains("@sara_k (<code>123456789</code>)"), "{text}");
+            assert!(
+                text.contains("\u{200E}@sara_k (<code>123456789</code>)\u{200E}"),
+                "{text}"
+            );
             assert!(text.contains("tg://user?id=123456789"), "{text}");
         }
     }
@@ -222,7 +227,7 @@ mod tests {
     #[test]
     fn only_the_first_coded_id_is_named() {
         let named = name_user("User: `42`\nCode: `42`", 42, "@sara_k");
-        assert_eq!(named, "User: @sara_k (`42`)\nCode: `42`");
+        assert_eq!(named, "User: \u{200E}@sara_k (`42`)\u{200E}\nCode: `42`");
         assert_eq!(name_user("User 42 won", 42, "@sara_k"), "User 42 won");
         assert_eq!(name_user("User: `421`", 42, "@sara_k"), "User: `421`");
     }

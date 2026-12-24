@@ -57,7 +57,7 @@ fn a_log_names_the_user_only_when_it_has_a_channel() {
         assert_eq!(jobs.len(), 2);
         assert_eq!(
             message("test_named"),
-            format!("User: +98912•••6789 (`{user_id}`)")
+            format!("User: \u{200E}+98912•••6789 (`{user_id}`)\u{200E}")
         );
         assert_eq!(message("test_silent"), line);
     });
