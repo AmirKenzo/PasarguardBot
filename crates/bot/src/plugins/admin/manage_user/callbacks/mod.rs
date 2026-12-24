@@ -259,8 +259,8 @@ async fn bulk_delete_confirm(event: &CallbackEvent, data: &str) -> HandlerResult
         }
         truncate(log, &t("admin_logs.log_shortened", &[]))
     };
-    ctx.enqueue_log_markdown(log_type::OTHER, LogText::new(log_in("fa"), log_in("en")))
-        .await;
+    let log = LogText::new(log_in("fa"), log_in("en")).about(target_user_id);
+    ctx.enqueue_log_markdown(log_type::OTHER, log).await;
     Ok(())
 }
 
