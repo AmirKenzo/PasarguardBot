@@ -12,6 +12,7 @@ use crate::Ctx;
 
 pub mod expiration;
 pub mod low_volume;
+pub mod trial_end;
 
 pub(crate) const LOG_OTHER: &str = "other";
 

@@ -1,91 +1,15 @@
-use pgb_core::i18n::fa_with;
 use pgb_domain::models::{Panels, Service};
+use pgb_services::Ctx;
 use pgb_services::billing::direct_pay::bot_text;
-use pgb_services::billing::panel_tools::{panel_client, require_panel_userid};
+use pgb_services::lifecycle::trial_end::{TrialEnd, notify_trial_ended};
 use pgb_services::lifecycle::{
     panel_expired_auto_delete_enabled, panel_expired_grace_days, panel_webhook_notifications_enabled,
 };
-use pgb_services::payments::support::log_type;
-use pgb_services::{Ctx, LogText};
 
 use super::super::helpers::{
-    Mode, Notified, delete_service, find_service_by_username, notify_webhook_user, service_owner,
-    update_service,
+    Mode, Notified, find_service_by_username, notify_webhook_user, service_owner, update_service,
 };
 use crate::models::router_models::WebhookEvent;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TestEnd {
-    Time,
-    Volume,
-}
-
-async fn remove_from_panel(service: &Service, panel: &Panels) -> anyhow::Result<()> {
-    let panel_userid = require_panel_userid(service)?;
-    match panel_client(panel).remove_user_by_id(panel_userid).await {
-        Err(err) if !err.is_not_found() => Err(err.into()),
-        _ => Ok(()),
-    }
-}
-
-pub async fn remove_test_service(
-    ctx: &Ctx,
-    service: &Service,
-    panel: &Panels,
-    end: TestEnd,
-) -> anyhow::Result<()> {
-    let owner = service_owner(service)?;
-    if let Err(err) = remove_from_panel(service, panel).await {
-        match end {
-            TestEnd::Time => tracing::error!(
-                "Failed to remove expired test service {} from panel: {err}",
-                service.username
-            ),
-            TestEnd::Volume => tracing::error!(
-                "Failed to remove test service (volume exhausted) {} from panel: {err}",
-                service.username
-            ),
-        }
-        return Ok(());
-    }
-    delete_service(ctx, service.code).await;
-    let (notice, log) = match end {
-        TestEnd::Time => {
-            tracing::info!(
-                "Expired test service {} (code {}) removed immediately",
-                service.username,
-                service.code
-            );
-            ("trial.expired_notice", "admin_logs.trial_expired")
-        }
-        TestEnd::Volume => {
-            tracing::info!(
-                "Test service {} (code {}) removed immediately (volume exhausted)",
-                service.username,
-                service.code
-            );
-            ("trial.used_up_notice", "admin_logs.trial_used_up")
-        }
-    };
-    notify_webhook_user(
-        ctx,
-        owner,
-        &fa_with(notice, &[("name", &service.username)]),
-        Mode::Markdown,
-    )
-    .await;
-    let log = LogText::t(
-        log,
-        &[
-            ("code", &service.code),
-            ("user_id", &owner),
-            ("name", &service.username),
-            ("panel", &panel.name),
-        ],
-    );
-    ctx.enqueue_log_text(log_type::OTHER, log).await;
-    Ok(())
-}
 
 pub async fn handle_user_expired(ctx: &Ctx, event: &WebhookEvent) -> anyhow::Result<()> {
     tracing::warn!("⏰ User expired: {}", event.username);
@@ -110,7 +34,9 @@ pub async fn handle_user_expired(ctx: &Ctx, event: &WebhookEvent) -> anyhow::Res
 
 pub async fn notify_expired(ctx: &Ctx, service: &Service, panel: &Panels) -> anyhow::Result<()> {
     if service.is_test == Some(true) {
-        return remove_test_service(ctx, service, panel, TestEnd::Time).await;
+        let owner = (service.code, service.username.as_str(), service.id);
+        notify_trial_ended(ctx, owner, Some(panel), TrialEnd::Time, None).await;
+        return Ok(());
     }
 
     let key = if panel_expired_auto_delete_enabled(panel) {
