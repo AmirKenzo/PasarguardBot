@@ -46,10 +46,10 @@ pub struct PanelDiscountSaveRequest {
     pub code: String,
     #[field(ge = 1, le = 100)]
     pub discount_percentage: i64,
-    #[field(default = 1, ge = 1)]
+    #[field(default = 1, ge = 1, le = 2_147_483_647)]
     pub usage_limit: i64,
     /// 0 removes the limit, leaving it out keeps the saved one.
-    #[field(ge = 0)]
+    #[field(ge = 0, le = 2_147_483_647)]
     pub per_user_limit: Option<i64>,
     #[field(ge = 0)]
     pub expires_days: Option<i64>,

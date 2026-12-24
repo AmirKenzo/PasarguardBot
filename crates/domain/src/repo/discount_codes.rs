@@ -8,6 +8,8 @@ use crate::db::{self, DbResult, SqlValue, fetch_model, fetch_models};
 use crate::models::DiscountCode;
 use crate::repo::cryptopayments::shared::{column_values, is_integrity_error};
 
+pub const MAX_USES: i64 = i32::MAX as i64;
+
 fn local_days_from_now(days: i64) -> i64 {
     let target = Local::now().naive_local() + ChronoDuration::days(days);
     match Local.from_local_datetime(&target).earliest() {
