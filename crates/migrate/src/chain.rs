@@ -210,6 +210,10 @@ pub const CHAIN: &[Revision] = &[
             "b7e2d9c4a1f8_add_discount_per_user_limit"
         ))],
     },
+    Revision {
+        id: "c3f8a1d6e9b2",
+        steps: &[Step::Sql(include_sql!("c3f8a1d6e9b2_add_service_period_start"))],
+    },
 ];
 
 #[cfg(test)]

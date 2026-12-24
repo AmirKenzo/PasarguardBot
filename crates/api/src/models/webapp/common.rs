@@ -35,6 +35,7 @@ pub struct ServiceStatus {
     pub lifetime_used_traffic: Option<i64>,
     pub last_connection: Option<i64>,
     pub last_edit: Option<i64>,
+    pub period_start_timestamp: Option<i64>,
     pub reset_strategy: Option<String>,
     pub total_possible_traffic: Option<i64>,
     pub single_config_links: Vec<String>,

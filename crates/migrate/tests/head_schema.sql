@@ -521,6 +521,7 @@ CREATE TABLE `services` (
   `data_limit_reset_strategy` varchar(20) NOT NULL,
   `ip_limit` int(11) NOT NULL,
   `is_test` tinyint(1) DEFAULT NULL,
+  `period_start` bigint(20) DEFAULT NULL,
   PRIMARY KEY (`code`),
   KEY `ix_services_id` (`id`),
   KEY `ix_services_panel_expiry` (`in_panel`,`expiration_time`),

@@ -447,7 +447,13 @@ fn renewal_keeps_zero_volume_unlimited() {
                 .unwrap();
             let changed = on_panel(w, panel_id).unwrap();
             assert_eq!(changed["data_limit"], after);
-            assert_eq!(service(w, code).await.unwrap().package_size, Some(after));
+            let renewed = service(w, code).await.unwrap();
+            assert_eq!(renewed.package_size, Some(after));
+            assert!(
+                renewed
+                    .period_start
+                    .is_some_and(|start| is_near(start, now_secs()))
+            );
             let was_reset = changed["used_traffic"] == 0;
             assert_eq!(was_reset, before == 0 && storage > 0, "{before} {storage}");
         }

@@ -8,7 +8,7 @@
     "miniapp_launcher_message": "Tap the button below to sign in. This message stays in the chat, so next time a single tap is enough.",
     "my_services_intro": "🔑 Your services:",
     "no_services_message": "You don't have any services.",
-    "service_info_message": "🎛 **Service status:** {status}\n\n**🔐 User and device limit:** {ip_limit}\n**🌍 Plan:** {plan_name}\n#⃣ **Service code (in bot):** `{service_code}`\n**🔷 Config name:** `{config_name}`\n**📥 Used traffic:** {used_volume}\n**📊 Lifetime used traffic:** {lifetime_used_traffic}\n{usage_progress}\n**🎲 Remaining traffic:** {remaining_volume}\n**🗳 Service traffic:** {total_volume}\n{reset_info}**📅 Active until:** {expiry_date}\n{last_connection}{edit_at}**🚀 Static-IP subscription link for access to every location at once**\n\n{BOT_TAG} (Subscription) :\n`{subscription_url}`{tunnel_subscription_url}\n▫️ Choose one of the options below.\n\n❌ To cut off other people's access, change the subscription.\n\n🚥 For tutorials, tap (🚦Help or /help) in the bot menu.",
+    "service_info_message": "🎛 **Service status:** {status}\n\n**🔐 User and device limit:** {ip_limit}\n**🌍 Plan:** {plan_name}\n#⃣ **Service code (in bot):** `{service_code}`\n**🔷 Config name:** `{config_name}`\n**📥 Used traffic:** {used_volume}\n**📊 Lifetime used traffic:** {lifetime_used_traffic}\n{usage_progress}\n**🎲 Remaining traffic:** {remaining_volume}\n**🗳 Service traffic:** {total_volume}\n{reset_info}{start_date}**📅 Active until:** {expiry_date}\n{last_connection}{edit_at}**🚀 Static-IP subscription link for access to every location at once**\n\n{BOT_TAG} (Subscription) :\n`{subscription_url}`{tunnel_subscription_url}\n▫️ Choose one of the options below.\n\n❌ To cut off other people's access, change the subscription.\n\n🚥 For tutorials, tap (🚦Help or /help) in the bot menu.",
     "buy_service_intro": "**🎉 Standard direct service** ^q^Includes direct and CDN configs for simple connections.^q^\n**🌍 Tunnel service:** ^q^On top of the standard services, this includes tunneled services that keep working smoothly even if the IP gets filtered. (A standard service may run into trouble in that situation.)^q^\n\n**💬 Please choose a panel:**",
     "buy_select_panel_volume_message": "✅ You chose the **{panel_name}** panel:\n\n📊 Please choose a plan:",
     "buy_select_duration_message": "⚡️ Pick one of the available plans, from 7 to 90 days:",
@@ -341,6 +341,7 @@
     "page_expired": "⚠️ This page has expired; open it again from the ticket."
   },
   "services": {
+    "start_date": "**📅 Start date:** {date}\n",
     "renewal_volume": "{volume} / {days} days"
   },
   "shop": {

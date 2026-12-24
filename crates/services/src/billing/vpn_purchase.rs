@@ -300,6 +300,7 @@ pub async fn create_vpn_purchase_for_user(ctx: &Ctx, order: VpnPurchase) -> anyh
         ("id", user_id.into()),
         ("package_size", data_limit.into()),
         ("createtime", stamp.stamp.into()),
+        ("period_start", stamp.stamp.into()),
         ("expiration_time", expire.into()),
         (
             "data_limit_reset_strategy",

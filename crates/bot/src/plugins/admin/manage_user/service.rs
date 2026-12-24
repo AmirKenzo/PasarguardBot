@@ -179,6 +179,7 @@ pub async fn finalize_admin_config(event: &AnyEvent, username: &str) -> HandlerR
             ("id", target_user.into()),
             ("package_size", gigabytes_to_bytes(gb_value).into()),
             ("createtime", now.stamp.into()),
+            ("period_start", now.stamp.into()),
             ("expiration_time", day_to_timestamp(time_value).into()),
             ("is_test", false.into()),
         ],

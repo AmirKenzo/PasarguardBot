@@ -18,5 +18,6 @@ model! {
         data_limit_reset_strategy: String = "data_limit_reset_strategy", ColKind::Text;
         ip_limit: i64 = "ip_limit", ColKind::Int;
         is_test: Option<bool> = "is_test", ColKind::Bool;
+        period_start: Option<i64> = "period_start", ColKind::Int;
     }
 }
