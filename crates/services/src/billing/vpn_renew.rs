@@ -71,11 +71,11 @@ pub async fn create_vpn_renew_for_user(ctx: &Ctx, order: VpnRenew) -> anyhow::Re
         return fail("panel_not_found");
     };
 
-    let mut discount_code = order.discount_code.clone();
+    let discount_code = order.discount_code.clone();
     if let Some(code) = &discount_code
         && !claim_discount_use(ctx, code, user_id).await
     {
-        discount_code = None;
+        return fail("discount_unavailable");
     }
 
     let renewed = async {

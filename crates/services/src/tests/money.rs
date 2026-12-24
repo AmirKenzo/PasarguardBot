@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::{Fault, World, entry, run};
 use crate::Ctx;
 use crate::billing::direct_pay::{self, KIND_RENEW, KIND_VPN};
+use crate::billing::sticky_discount::claim_discount_use;
 use crate::billing::vpn_purchase::{VpnPurchase, create_vpn_purchase_for_user};
 use crate::billing::vpn_renew::{VpnRenew, create_vpn_renew_for_user};
 use crate::payments::crypto::usdt::Trc20Chain;
@@ -254,6 +255,30 @@ fn failed_renewal_is_refunded_once() {
             assert_eq!(w.discount_uses(&discount).await, 0);
             assert_eq!(w.services(user).await[0].expiration_time, before);
         }
+    });
+}
+
+#[test]
+fn renewal_with_a_used_up_discount_is_not_charged() {
+    run(|w| async move {
+        let (user, code) = bought(w, "useddiscount", 30).await;
+        w.sql(&format!("UPDATE user SET amount = {PRICE} WHERE id = {user}"))
+            .await;
+        let before = w.services(user).await[0].expiration_time;
+        let discount = w.discount(10, 5).await;
+        w.sql(&format!(
+            "UPDATE discount_codes SET per_user_limit = 1 WHERE code = '{discount}'"
+        ))
+        .await;
+        assert!(claim_discount_use(&w.ctx, &discount, user).await);
+        let mut order = renewal(user, w.plan(PRICE, 5, 60).await, code);
+        order.discount_code = Some(discount.clone());
+        let (ok, error) = create_vpn_renew_for_user(&w.ctx, order).await.unwrap();
+        assert!(!ok);
+        assert_eq!(error, "discount_unavailable");
+        assert_eq!(w.balance(user).await, PRICE);
+        assert_eq!(w.discount_uses(&discount).await, 1);
+        assert_eq!(w.services(user).await[0].expiration_time, before);
     });
 }
 
