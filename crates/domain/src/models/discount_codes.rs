@@ -15,7 +15,6 @@ model! {
     }
 }
 
-// How often one user has used one code, counted with or without a per-user limit.
 model! {
     DiscountCodeUse => "discount_code_uses", pk = ["id"] {
         id: i64 = "id", ColKind::Int;

@@ -132,46 +132,38 @@ pub struct DiscountClaim {
     pub exhausted: bool,
 }
 
-async fn uses_by_user(
+async fn user_limit_reached(
     db: &Db,
     conn: &mut AnyConnection,
-    code_id: i64,
+    code: &DiscountCode,
     user_id: i64,
-) -> DbResult<Option<i64>> {
-    sqlx::query_scalar(&db.sql("SELECT times_used FROM discount_code_uses WHERE code_id = ? AND user_id = ?"))
-        .bind(code_id)
-        .bind(user_id)
-        .fetch_optional(conn)
-        .await
-}
-
-// The caller holds the lock on the code's row, so two claims of one user cannot both read the old count.
-// Uses are counted for codes without a per-user limit too, so a limit set later knows about them.
-async fn count_user_use(
-    db: &Db,
-    conn: &mut AnyConnection,
-    code_id: i64,
-    user_id: i64,
-    per_user_limit: Option<i64>,
 ) -> DbResult<bool> {
-    let used = uses_by_user(db, conn, code_id, user_id).await?;
-    if per_user_limit.is_some_and(|limit| used.unwrap_or(0) >= limit) {
+    let Some(limit) = code.per_user_limit else {
         return Ok(false);
-    }
-    let sql = if used.is_some() {
-        "UPDATE discount_code_uses SET times_used = times_used + 1 WHERE code_id = ? AND user_id = ?"
-    } else {
-        "INSERT INTO discount_code_uses (code_id, user_id, times_used) VALUES (?, ?, 1)"
     };
-    sqlx::query(&db.sql(sql))
-        .bind(code_id)
-        .bind(user_id)
-        .execute(conn)
-        .await?;
-    Ok(true)
+    let used: Option<i64> = sqlx::query_scalar(
+        &db.sql("SELECT times_used FROM discount_code_uses WHERE code_id = ? AND user_id = ?"),
+    )
+    .bind(code.id)
+    .bind(user_id)
+    .fetch_optional(conn)
+    .await?;
+    Ok(used.unwrap_or(0) >= limit)
 }
 
-pub async fn forget_user_uses(db: &Db, conn: &mut AnyConnection, code_id: i64) -> DbResult<()> {
+async fn record_user_use(db: &Db, conn: &mut AnyConnection, code_id: i64, user_id: i64) -> DbResult<()> {
+    sqlx::query(&db.sql(
+        "INSERT INTO discount_code_uses (code_id, user_id, times_used) VALUES (?, ?, 1) \
+         ON DUPLICATE KEY UPDATE times_used = times_used + 1",
+    ))
+    .bind(code_id)
+    .bind(user_id)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+pub async fn clear_user_uses(db: &Db, conn: &mut AnyConnection, code_id: i64) -> DbResult<()> {
     sqlx::query(&db.sql("DELETE FROM discount_code_uses WHERE code_id = ?"))
         .bind(code_id)
         .execute(conn)
@@ -205,11 +197,12 @@ pub async fn claim_discount_use(db: &Db, code: &str, user_id: Option<i64>) -> Di
             return DbResult::Ok(None);
         }
         let row = fetch_model::<DiscountCode>(db, &mut tx, "WHERE code = ?", vec![code.into()]).await?;
-        if let (Some(row), Some(user_id)) = (&row, user_id)
-            && !count_user_use(db, &mut tx, row.id, user_id, row.per_user_limit).await?
-        {
-            tx.rollback().await?;
-            return Ok(None);
+        if let (Some(row), Some(user_id)) = (&row, user_id) {
+            if user_limit_reached(db, &mut tx, row, user_id).await? {
+                tx.rollback().await?;
+                return Ok(None);
+            }
+            record_user_use(db, &mut tx, row.id, user_id).await?;
         }
         let usage = row.map(|row| (row.times_used, row.usage_limit));
         tx.commit().await?;
@@ -273,11 +266,6 @@ pub async fn get_code_whith_user_id(db: &Db, user_id: i64) -> Option<DiscountCod
     }
 }
 
-async fn user_uses(db: &Db, code_id: i64, user_id: i64) -> DbResult<i64> {
-    let mut conn = db.pool().acquire().await?;
-    Ok(uses_by_user(db, &mut conn, code_id, user_id).await?.unwrap_or(0))
-}
-
 pub async fn validate_discount_code(
     db: &Db,
     code: &str,
@@ -308,10 +296,14 @@ pub async fn validate_discount_code(
     if !row.is_public.unwrap_or(false) && row.user_id != user_id {
         return Err(fa("errors.discount_not_for_user"));
     }
-    if let (Some(limit), Some(user_id)) = (row.per_user_limit, user_id) {
-        match user_uses(db, row.id, user_id).await {
-            Ok(used) if used >= limit => return Err(fa("errors.discount_used_by_user")),
-            Ok(_) => {}
+    if let Some(user_id) = user_id {
+        let reached = async {
+            let mut conn = db.pool().acquire().await?;
+            user_limit_reached(db, &mut conn, &row, user_id).await
+        };
+        match reached.await {
+            Ok(true) => return Err(fa("errors.discount_used_by_user")),
+            Ok(false) => {}
             Err(err) => {
                 tracing::warn!("Discount use lookup failed: {err}");
                 return Err(fa("errors.discount_check_failed"));
@@ -339,7 +331,7 @@ pub async fn delete_discount_code(db: &Db, code: &str) -> Result<DiscountCode, S
             return DbResult::Ok(None);
         };
         db::delete::<DiscountCode>(db, &mut tx, "WHERE id = ?", vec![row.id.into()]).await?;
-        forget_user_uses(db, &mut tx, row.id).await?;
+        clear_user_uses(db, &mut tx, row.id).await?;
         tx.commit().await?;
         Ok(Some(row))
     };
@@ -477,7 +469,7 @@ pub async fn reset_times_used(db: &Db, code: &str) -> bool {
             vec![row.id.into()],
         )
         .await?;
-        forget_user_uses(db, &mut tx, row.id).await?;
+        clear_user_uses(db, &mut tx, row.id).await?;
         tx.commit().await?;
         Ok(true)
     };

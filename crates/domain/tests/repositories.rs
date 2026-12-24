@@ -326,7 +326,6 @@ async fn discount_code_stops_at_its_limit_for_each_user() {
     );
     assert!(a ^ b);
     assert!(other);
-    // A refused claim takes nothing from the total.
     assert_eq!(times_used(db, "ONCE").await, Some(2));
     assert!(
         discount_codes::validate_discount_code(db, "ONCE", Some(USER))
@@ -339,14 +338,12 @@ async fn discount_code_stops_at_its_limit_for_each_user() {
             .is_ok()
     );
 
-    // A failed purchase gives the use back to the user who made it, and only once.
     discount_codes::release_discount_use(db, "ONCE", USER).await;
     discount_codes::release_discount_use(db, "ONCE", USER).await;
     assert!(!claim(db, "ONCE", OTHER).await);
     assert!(claim(db, "ONCE", USER).await);
     assert!(!claim(db, "ONCE", USER).await);
 
-    // A new name keeps the counts, a reset clears them.
     discount_codes::rename_discount_code(db, "ONCE", "AGAIN")
         .await
         .unwrap();

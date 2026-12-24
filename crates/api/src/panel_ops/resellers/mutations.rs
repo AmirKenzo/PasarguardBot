@@ -1,7 +1,7 @@
 use pgb_core::Db;
 use pgb_domain::db::{self as dbx, ColKind, DbResult, Model, SqlValue, fetch_model};
 use pgb_domain::models::{DiscountCode, Plan, ResellerPlan};
-use pgb_domain::repo::discount_codes::forget_user_uses;
+use pgb_domain::repo::discount_codes::clear_user_uses;
 use pgb_domain::repo::panels as panels_repo;
 use serde_json::{Map, Value, json};
 
@@ -227,7 +227,7 @@ pub async fn delete_discount(db: &Db, actor: &PanelActor, code_id: i64) -> anyho
     if dbx::delete::<DiscountCode>(db, &mut tx, "WHERE id = ?", vec![code_id.into()]).await? == 0 {
         return Ok(false);
     }
-    forget_user_uses(db, &mut tx, code_id).await?;
+    clear_user_uses(db, &mut tx, code_id).await?;
     tx.commit().await?;
     audit::record(
         db,
