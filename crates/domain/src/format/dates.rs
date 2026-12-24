@@ -98,10 +98,6 @@ fn jalali_date(dt: &impl Datelike) -> String {
     format_date(year, month, day)
 }
 
-pub fn timestamp_to_persian_date(timestamp: i64) -> Option<String> {
-    DateTime::from_timestamp(timestamp, 0).map(|date| jalali_date(&date))
-}
-
 pub fn timestamp_to_persian_expiry(value: DateInput<'_>) -> Result<String, DateError> {
     timestamp_to_persian_expiry_at(value, Utc::now())
 }

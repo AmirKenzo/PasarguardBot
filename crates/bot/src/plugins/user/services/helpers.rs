@@ -4,9 +4,7 @@ use std::sync::Arc;
 
 use grammers_tl_types as tl;
 use pgb_core::i18n::tr;
-use pgb_domain::format::dates::{
-    DateInput, relative_time, timestamp_to_persian_date, timestamp_to_persian_expiry,
-};
+use pgb_domain::format::dates::{DateInput, relative_time, time_date, timestamp_to_persian_expiry};
 use pgb_domain::format::traffic::{PyNum, format_ip_limit, format_size, format_usage_progress_bar};
 use pgb_domain::models::{Panels, Plan, Service, Settings, User};
 use pgb_domain::pyfmt::fmt_int_commas;
@@ -507,8 +505,8 @@ pub async fn build_service_info_message_text(
         .unwrap_or_default();
     let start_date_line = service
         .period_start
-        .and_then(timestamp_to_persian_date)
-        .map(|date| tr("services.start_date", &[("date", &date)]))
+        .and_then(|ts| time_date(Some(DateInput::Timestamp(ts as f64))).ok())
+        .map(|start| tr("services.start_date", &[("date", &start.j)]))
         .unwrap_or_default();
     let last_connection_value = user
         .online_at
