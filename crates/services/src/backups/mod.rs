@@ -183,7 +183,7 @@ fn build_zip(sql_path: &Path, env_path: Option<&Path>, zip_path: &Path) -> anyho
 fn create_backup_zip(database_url: &str, project_root: &Path, work_dir: &Path) -> anyhow::Result<PathBuf> {
     let connection = parse_mysql_url(database_url)?;
     let sql_path = work_dir.join("database.sql");
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let stamp = pgb_core::time::local_now().format("%Y%m%d-%H%M%S");
     let zip_path = work_dir.join(format!("pasarguardbot-backup-{stamp}.zip"));
     dump_database(&connection, &sql_path)?;
     build_zip(&sql_path, env_file(project_root).as_deref(), &zip_path)?;

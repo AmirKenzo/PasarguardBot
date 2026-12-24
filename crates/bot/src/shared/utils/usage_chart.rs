@@ -1,7 +1,8 @@
-use chrono::{FixedOffset, NaiveDate, NaiveTime, TimeDelta, TimeZone, Utc};
-use chrono_tz::Asia::Tehran;
+use chrono::{NaiveDate, TimeDelta};
 use pgb_core::i18n::tr;
-use pgb_domain::format::{DateInput, PyNum, format_size, time_date};
+use pgb_core::time::local_now;
+use pgb_domain::format::dates::jalali_date;
+use pgb_domain::format::{PyNum, format_size};
 use pgb_domain::models::Panels;
 use pgb_domain::pyfmt::{fmt_fixed, py_round};
 use pgb_panel::PanelDateTime;
@@ -13,36 +14,19 @@ use crate::keyboards::markup::{InlineButton, InlineRows};
 
 pub use pgb_services::webapp::usage_chart::{
     CHART_SERIES_COLORS, NodeDaily, PERIOD_OPTIONS, Trend, compute_usage_trend, fetch_day_node_usage,
-    fetch_usage_chart_series,
+    fetch_usage_chart_series, usage_day,
 };
 
 pub const DAYS_PER_PAGE: usize = 7;
 pub const BAR_WIDTH: usize = 12;
 pub const NODE_NAME_WIDTH: usize = 22;
 
-const TEHRAN_LMT_SECONDS: i32 = 3 * 3600 + 25 * 60 + 44;
-
-pub fn tehran_today() -> NaiveDate {
-    Utc::now().with_timezone(&Tehran).date_naive()
-}
-
-fn jalali_of(day: NaiveDate) -> String {
-    let offset = FixedOffset::east_opt(TEHRAN_LMT_SECONDS).expect("valid offset");
-    let midnight = offset
-        .from_local_datetime(&day.and_time(NaiveTime::MIN))
-        .single()
-        .expect("fixed offsets are unambiguous");
-    time_date(Some(DateInput::Aware(midnight)))
-        .map(|date| date.j)
-        .unwrap_or_default()
-}
-
 pub fn day_label(day: NaiveDate, today: NaiveDate) -> String {
     match (today - day).num_days() {
         0 => tr("usage_chart.today", &[]),
         1 => tr("usage_chart.yesterday", &[]),
         delta @ 2..=6 => tr("format.ago_days", &[("count", &delta)]),
-        _ => jalali_of(day),
+        _ => jalali_date(&day),
     }
 }
 
@@ -102,7 +86,7 @@ pub async fn fetch_daily_usage(
     panel_userid: i64,
     days: i64,
 ) -> anyhow::Result<Vec<(NaiveDate, i64)>> {
-    let now = Utc::now();
+    let now = local_now();
     let params = UsageParams {
         period: Some(Period::Day),
         node_id: None,
@@ -116,7 +100,7 @@ pub async fn fetch_daily_usage(
     let mut daily: Vec<(NaiveDate, i64)> = Vec::new();
     for (_, stats) in &usage.stats {
         for stat in stats {
-            let day = stat.period_start.to_utc().with_timezone(&Tehran).date_naive();
+            let day = usage_day(&stat.period_start);
             match daily.iter_mut().find(|(existing, _)| *existing == day) {
                 Some(entry) => entry.1 += stat.total_traffic,
                 None => daily.push((day, stat.total_traffic)),
@@ -154,7 +138,7 @@ pub fn build_usage_chart_message(
     days: i64,
     page: usize,
 ) -> String {
-    let today = tehran_today();
+    let today = local_now().date_naive();
     let page_points = page_slice(daily_points, page);
     let pages = total_pages(daily_points.len());
 
@@ -212,9 +196,9 @@ pub fn build_day_detail_message(
     day: NaiveDate,
     node_points: &[(String, i64)],
 ) -> String {
-    let today = tehran_today();
+    let today = local_now().date_naive();
     let day_title = day_label(day, today);
-    let jalali = jalali_of(day);
+    let jalali = jalali_date(&day);
 
     if node_points.is_empty() {
         return tr(
@@ -319,7 +303,7 @@ pub fn build_usage_chart_buttons(
         }
         let label = format!(
             "📍 {} — {}",
-            day_label(*day, tehran_today()),
+            day_label(*day, local_now().date_naive()),
             format_compact_size(*value)
         );
         rows.push(vec![InlineButton::inline(

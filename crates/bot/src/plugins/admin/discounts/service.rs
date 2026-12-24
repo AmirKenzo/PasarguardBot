@@ -1,5 +1,6 @@
-use chrono::{Local, TimeZone};
+use chrono::Local;
 use pgb_core::i18n::tr;
+use pgb_core::time::{local_now, local_time};
 use pgb_domain::format::dates::{DateInput, time_date};
 use pgb_domain::models::DiscountCode;
 use pgb_domain::pyfmt::{float_repr, py_round, py_round_ndigits};
@@ -91,7 +92,7 @@ pub fn parse_duration_input(text: &str) -> Option<i64> {
 }
 
 pub fn local_datetime(ts: i64, format: &str) -> String {
-    match Local.timestamp_opt(ts, 0).single() {
+    match local_time(ts) {
         Some(dt) => dt.format(format).to_string(),
         None => ts.to_string(),
     }
@@ -404,7 +405,7 @@ pub fn format_discount_stats(
     sticky_assigned_users: i64,
     sticky_by_code: &[(String, i64)],
 ) -> String {
-    let now_label = Local::now().format("%Y-%m-%d %H:%M").to_string();
+    let now_label = local_now().format("%Y-%m-%d %H:%M").to_string();
     let total = stats.total;
     if total == 0 {
         return tr("admin_discounts.stats_empty", &[("now", &now_label)]);

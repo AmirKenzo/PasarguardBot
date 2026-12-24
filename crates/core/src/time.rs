@@ -1,4 +1,27 @@
+use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use chrono::{DateTime, Utc};
+use chrono_tz::Tz;
+
+pub const DEFAULT_ZONE: Tz = Tz::Asia__Tehran;
+static ZONE: OnceLock<Tz> = OnceLock::new();
+
+pub fn set_zone(zone: Tz) {
+    let _ = ZONE.set(zone);
+}
+
+pub fn zone() -> Tz {
+    ZONE.get().copied().unwrap_or(DEFAULT_ZONE)
+}
+
+pub fn local_now() -> DateTime<Tz> {
+    Utc::now().with_timezone(&zone())
+}
+
+pub fn local_time(timestamp: i64) -> Option<DateTime<Tz>> {
+    DateTime::from_timestamp(timestamp, 0).map(|at| at.with_timezone(&zone()))
+}
 
 pub fn now_f64() -> f64 {
     SystemTime::now()

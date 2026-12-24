@@ -1,8 +1,8 @@
 use chrono::{
     DateTime, Datelike, FixedOffset, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Timelike, Utc,
 };
-use chrono_tz::Tz;
 use pgb_core::i18n::{fa, fa_with};
+use pgb_core::time::zone;
 
 use super::jalali::{format_date, gregorian_to_jalali};
 
@@ -92,11 +92,7 @@ fn timedelta_parts(delta: chrono::TimeDelta) -> (i64, i64, i64) {
     (days, rest / 1_000_000, micros)
 }
 
-fn local_zone() -> Tz {
-    Tz::Asia__Tehran
-}
-
-fn jalali_date(dt: &impl Datelike) -> String {
+pub fn jalali_date(dt: &impl Datelike) -> String {
     let (year, month, day) =
         gregorian_to_jalali(i64::from(dt.year()), i64::from(dt.month()), i64::from(dt.day()));
     format_date(year, month, day)
@@ -123,7 +119,7 @@ pub fn timestamp_to_persian_expiry_at(value: DateInput<'_>, now: DateTime<Utc>) 
             }
         },
     };
-    let date = jalali_date(&expiry.with_timezone(&local_zone()));
+    let date = jalali_date(&expiry.with_timezone(&zone()));
     let (days, seconds, total_micros) = timedelta_parts(expiry - now);
     if total_micros <= 0 {
         return Ok(fa_with("format.expiry_over", &[("date", &date)]));
@@ -193,7 +189,7 @@ pub fn time_date(value: Option<DateInput<'_>>) -> Result<TimeDate, TimeDateError
 
 pub fn time_date_at(value: Option<DateInput<'_>>, now: DateTime<Utc>) -> Result<TimeDate, TimeDateError> {
     let dt = to_utc_assuming_utc(value, now)?;
-    let local = dt.with_timezone(&local_zone());
+    let local = dt.with_timezone(&zone());
     let clock = format!("{:02}:{:02}:{:02}", local.hour(), local.minute(), local.second());
     let miladi = local.format("%Y/%m/%d").to_string();
     let jalali = jalali_date(&local);
@@ -252,9 +248,7 @@ pub fn relative_time_at(value: Option<DateInput<'_>>, now: DateTime<Utc>) -> Str
     if days < 30 {
         return fa_with("format.ago_days", &[("count", &days)]);
     }
-    dt.with_timezone(&local_zone())
-        .format("%Y/%m/%d %H:%M")
-        .to_string()
+    dt.with_timezone(&zone()).format("%Y/%m/%d %H:%M").to_string()
 }
 
 #[cfg(test)]

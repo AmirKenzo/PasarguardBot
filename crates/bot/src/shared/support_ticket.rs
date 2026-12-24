@@ -3,6 +3,7 @@ use pgb_core::i18n::{DEFAULT_LANGUAGE, tr, with_language};
 use pgb_core::time::now_secs;
 use pgb_domain::format::dates::{DateInput, relative_time, time_date, timestamp_to_persian_expiry};
 use pgb_domain::format::jalali::jalali_to_gregorian;
+use pgb_domain::format::periods::local_ts;
 use pgb_domain::format::traffic::{PyNum, format_size};
 use pgb_domain::models::Service;
 use pgb_domain::repo::panels::get_all_panels;
@@ -34,7 +35,6 @@ const LIST_TTL_SECONDS: i64 = 24 * 3600;
 const SERVICES_PER_PAGE: usize = 5;
 /// Above this many services the list shows the stored states instead of reading every panel.
 const LIVE_STATE_LIMIT: usize = 20;
-const TEHRAN_OFFSET_SECONDS: i32 = 12_600;
 
 /// Cached in Redis with the same JSON the Python bot writes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -611,8 +611,7 @@ fn parse_jalali_stamp(raw: &str) -> Option<i64> {
         u32::try_from(minute).ok()?,
         u32::try_from(second).ok()?,
     )?;
-    let offset = chrono::FixedOffset::east_opt(TEHRAN_OFFSET_SECONDS)?;
-    Some(local.and_local_timezone(offset).single()?.timestamp())
+    Some(local_ts(local))
 }
 
 pub fn ticket_from_message(

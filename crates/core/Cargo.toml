@@ -25,6 +25,7 @@ hex.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["registry"] }
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+chrono-tz = "0.10.4"
 
 [dev-dependencies]
 tempfile.workspace = true
