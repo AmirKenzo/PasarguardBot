@@ -642,6 +642,7 @@ pub async fn confirm_discounted_renewal(ctx: &Ctx, event: &CallbackEvent) -> Han
                 failure.error
             })?;
         let Some((renewed, new_amount)) = charged else {
+            claimed = false;
             discount_codes::release_discount_use(db, &code, sender).await;
             alert(event, static_text("services.wallet_short")).await?;
             return Ok(());
