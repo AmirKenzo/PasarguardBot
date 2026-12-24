@@ -1,7 +1,7 @@
 use chrono::{
     DateTime, Datelike, FixedOffset, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Timelike, Utc,
 };
-use chrono_tz::Asia::Tehran;
+use chrono_tz::Tz;
 use pgb_core::i18n::{fa, fa_with};
 
 use super::jalali::{format_date, gregorian_to_jalali};
@@ -92,6 +92,10 @@ fn timedelta_parts(delta: chrono::TimeDelta) -> (i64, i64, i64) {
     (days, rest / 1_000_000, micros)
 }
 
+fn local_zone() -> Tz {
+    Tz::Asia__Tehran
+}
+
 fn jalali_date(dt: &impl Datelike) -> String {
     let (year, month, day) =
         gregorian_to_jalali(i64::from(dt.year()), i64::from(dt.month()), i64::from(dt.day()));
@@ -119,7 +123,7 @@ pub fn timestamp_to_persian_expiry_at(value: DateInput<'_>, now: DateTime<Utc>) 
             }
         },
     };
-    let date = jalali_date(&expiry);
+    let date = jalali_date(&expiry.with_timezone(&local_zone()));
     let (days, seconds, total_micros) = timedelta_parts(expiry - now);
     if total_micros <= 0 {
         return Ok(fa_with("format.expiry_over", &[("date", &date)]));
@@ -189,10 +193,10 @@ pub fn time_date(value: Option<DateInput<'_>>) -> Result<TimeDate, TimeDateError
 
 pub fn time_date_at(value: Option<DateInput<'_>>, now: DateTime<Utc>) -> Result<TimeDate, TimeDateError> {
     let dt = to_utc_assuming_utc(value, now)?;
-    let iran = dt.with_timezone(&Tehran);
-    let clock = format!("{:02}:{:02}:{:02}", iran.hour(), iran.minute(), iran.second());
-    let miladi = iran.format("%Y/%m/%d").to_string();
-    let jalali = jalali_date(&iran);
+    let local = dt.with_timezone(&local_zone());
+    let clock = format!("{:02}:{:02}:{:02}", local.hour(), local.minute(), local.second());
+    let miladi = local.format("%Y/%m/%d").to_string();
+    let jalali = jalali_date(&local);
     let value_stamp = py_int_timestamp(&dt);
     let diff = value_stamp - py_int_timestamp(&now);
     let abs = diff.abs();
@@ -248,5 +252,24 @@ pub fn relative_time_at(value: Option<DateInput<'_>>, now: DateTime<Utc>) -> Str
     if days < 30 {
         return fa_with("format.ago_days", &[("count", &days)]);
     }
-    dt.with_timezone(&Tehran).format("%Y/%m/%d %H:%M").to_string()
+    dt.with_timezone(&local_zone())
+        .format("%Y/%m/%d %H:%M")
+        .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dates_follow_the_tehran_day() {
+        let before_midnight = Utc.with_ymd_and_hms(2026, 3, 20, 20, 29, 59).unwrap();
+        let after_midnight = Utc.with_ymd_and_hms(2026, 3, 20, 20, 30, 0).unwrap();
+        for (at, day) in [(before_midnight, "1404/12/29"), (after_midnight, "1405/01/01")] {
+            let input = DateInput::Timestamp(at.timestamp() as f64);
+            assert_eq!(time_date_at(Some(input), at).unwrap().j, day);
+            let expiry = timestamp_to_persian_expiry_at(input, at).unwrap();
+            assert!(expiry.contains(day), "{expiry}");
+        }
+    }
 }
