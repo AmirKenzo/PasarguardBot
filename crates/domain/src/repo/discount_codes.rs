@@ -37,6 +37,7 @@ pub async fn create_discount_code(
     expiration_days: i64,
     expiration_seconds: Option<i64>,
     usage_limit: Option<i64>,
+    per_user_limit: Option<i64>,
 ) -> DbResult<Option<bool>> {
     let code = code.trim().to_uppercase();
     tracing::debug!("Creating discount code: {code} with percentage: {discount_percentage}");
@@ -64,6 +65,7 @@ pub async fn create_discount_code(
                 ("user_id", user_id.into()),
                 ("expiration_date", expiration_date.into()),
                 ("usage_limit", usage_limit.unwrap_or(1).into()),
+                ("per_user_limit", per_user_limit.into()),
                 ("times_used", 0i64.into()),
                 ("created_at", now_secs().into()),
             ],

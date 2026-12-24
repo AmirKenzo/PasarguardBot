@@ -5,10 +5,12 @@ use pgb_domain::repo::discount_codes::{
 };
 use pgb_services::billing::sticky_discount::clear_sticky_for_code;
 
-use super::keyboards::{self, CREATE_BACK_DAYS, CREATE_BACK_LIMIT, CREATE_BACK_PERCENT, back_row};
+use super::keyboards::{
+    self, CREATE_BACK_DAYS, CREATE_BACK_LIMIT, CREATE_BACK_PERCENT, CREATE_BACK_USER_LIMIT, back_row,
+};
 use super::service::{
-    Target, create_discount_from_state, format_duration, parse_duration_input, show_discount_info,
-    show_main_menu,
+    Target, ask_percent, ask_user_limit, create_discount_from_state, format_duration, is_public_draft,
+    parse_duration_input, show_discount_info, show_main_menu,
 };
 use super::states::DISCOUNT_ADMIN_STEPS;
 use crate::framework::{EventCommon, HandlerResult, MessageEvent, MessageFilter, stop_propagation};
@@ -115,16 +117,32 @@ async fn message_handler_discount_admin(event: MessageEvent) -> HandlerResult {
         match uses_from_text(&msg) {
             Some(limit) => {
                 state::set_data(ctx, user_id, "discount_limit", limit).await;
-                event
-                    .respond(tr("admin_discounts.choose_percent", &[]))
-                    .buttons(keyboards::percent_buttons())
-                    .await?;
-                state::set_step(ctx, user_id, "discount_percent").await;
+                if is_public_draft(ctx, user_id).await {
+                    ask_user_limit(Target::Respond(&event), user_id).await?;
+                } else {
+                    ask_percent(Target::Respond(&event), user_id).await?;
+                }
             }
             None => {
                 event
                     .respond(uses_range_text())
                     .buttons(vec![back_row(CREATE_BACK_LIMIT)])
+                    .await?;
+            }
+        }
+        return stop_propagation();
+    }
+
+    if step == "discount_user_limit_custom" {
+        match uses_from_text(&msg) {
+            Some(limit) => {
+                state::set_data(ctx, user_id, "discount_user_limit", limit).await;
+                ask_percent(Target::Respond(&event), user_id).await?;
+            }
+            None => {
+                event
+                    .respond(uses_range_text())
+                    .buttons(vec![back_row(CREATE_BACK_USER_LIMIT)])
                     .await?;
             }
         }

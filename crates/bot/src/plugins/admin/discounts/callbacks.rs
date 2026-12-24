@@ -7,12 +7,13 @@ use pgb_services::billing::sticky_discount::clear_sticky_for_code;
 
 use super::keyboards::{
     self, BACK_TO_ADMIN_PANEL, BACK_TO_DISCOUNT_LIST, BACK_TO_DISCOUNT_MENU, CREATE_BACK_DAYS,
-    CREATE_BACK_FROM_DAYS, CREATE_BACK_LIMIT, CREATE_BACK_PERCENT, DISCOUNT_CREATE, DISCOUNT_LIST,
-    DISCOUNT_STATS, back_row,
+    CREATE_BACK_FROM_DAYS, CREATE_BACK_FROM_PERCENT, CREATE_BACK_LIMIT, CREATE_BACK_PERCENT,
+    CREATE_BACK_USER_LIMIT, DISCOUNT_CREATE, DISCOUNT_LIST, DISCOUNT_STATS, back_row,
 };
 use super::service::{
-    Target, clear_discount_creation_data, create_discount_from_state, format_deleted_discount,
-    not_found_buttons, show_discount_codes, show_discount_info, show_discount_stats, show_main_menu,
+    Target, ask_percent, ask_user_limit, clear_discount_creation_data, create_discount_from_state,
+    format_deleted_discount, is_public_draft, not_found_buttons, show_discount_codes, show_discount_info,
+    show_discount_stats, show_main_menu,
 };
 use super::states::{DISCOUNT_INFO_STEPS, DISCOUNT_PER_PAGE};
 use crate::framework::{CallbackEvent, CallbackFilter, EventCommon, HandlerResult, stop_propagation};
@@ -22,7 +23,7 @@ use crate::plugins::admin::admin_home::edit_to_admin_home;
 use crate::shared::utils::pytext::{py_int_text, state_value_text};
 use crate::state;
 
-const STATIC_CALLBACKS: [&str; 15] = [
+const STATIC_CALLBACKS: [&str; 17] = [
     BACK_TO_DISCOUNT_MENU,
     BACK_TO_DISCOUNT_LIST,
     DISCOUNT_LIST,
@@ -32,6 +33,8 @@ const STATIC_CALLBACKS: [&str; 15] = [
     CREATE_BACK_FROM_DAYS,
     CREATE_BACK_DAYS,
     CREATE_BACK_LIMIT,
+    CREATE_BACK_USER_LIMIT,
+    CREATE_BACK_FROM_PERCENT,
     CREATE_BACK_PERCENT,
     "discount_info_back",
     "discount_create_back_type_from_user",
@@ -40,10 +43,11 @@ const STATIC_CALLBACKS: [&str; 15] = [
     "discount_custom_start",
 ];
 
-const PREFIX_CALLBACKS: [&str; 24] = [
+const PREFIX_CALLBACKS: [&str; 25] = [
     "discount_hours_",
     "discount_days_",
     "discount_limit_",
+    "discount_userlimit_",
     "discount_percent_",
     "edit_discount_percent_",
     "edit_discount_limit_",
@@ -117,15 +121,6 @@ async fn show_limit_menu(event: &CallbackEvent) -> HandlerResult {
         .buttons(keyboards::limit_buttons())
         .await?;
     state::set_step(event.ctx(), event.sender_id(), "discount_limit").await;
-    Ok(())
-}
-
-async fn show_percent_menu(event: &CallbackEvent) -> HandlerResult {
-    event
-        .edit(tr("admin_discounts.choose_percent", &[]))
-        .buttons(keyboards::percent_buttons())
-        .await?;
-    state::set_step(event.ctx(), event.sender_id(), "discount_percent").await;
     Ok(())
 }
 
@@ -211,8 +206,22 @@ async fn callback_discount_admin(event: CallbackEvent) -> HandlerResult {
         return stop_propagation();
     }
 
+    if data == CREATE_BACK_USER_LIMIT {
+        ask_user_limit(Target::Edit(&event), user_id).await?;
+        return stop_propagation();
+    }
+
     if data == CREATE_BACK_PERCENT {
-        show_percent_menu(&event).await?;
+        ask_percent(Target::Edit(&event), user_id).await?;
+        return stop_propagation();
+    }
+
+    if data == CREATE_BACK_FROM_PERCENT {
+        if is_public_draft(ctx, user_id).await {
+            ask_user_limit(Target::Edit(&event), user_id).await?;
+        } else {
+            show_limit_menu(&event).await?;
+        }
         return stop_propagation();
     }
 
@@ -280,7 +289,26 @@ async fn callback_discount_admin(event: CallbackEvent) -> HandlerResult {
         }
         let limit = split_int(&data, '_', 2)?;
         state::set_data(ctx, user_id, "discount_limit", limit).await;
-        show_percent_menu(&event).await?;
+        if is_public_draft(ctx, user_id).await {
+            ask_user_limit(Target::Edit(&event), user_id).await?;
+        } else {
+            ask_percent(Target::Edit(&event), user_id).await?;
+        }
+        return stop_propagation();
+    }
+
+    if data.starts_with("discount_userlimit_") && step == "discount_user_limit" {
+        if data == "discount_userlimit_custom" {
+            event
+                .edit(tr("admin_discounts.new_user_limit_prompt", &[]))
+                .buttons(vec![back_row(CREATE_BACK_USER_LIMIT)])
+                .await?;
+            state::set_step(ctx, user_id, "discount_user_limit_custom").await;
+            return stop_propagation();
+        }
+        let limit = split_int(&data, '_', 2)?;
+        state::set_data(ctx, user_id, "discount_user_limit", limit).await;
+        ask_percent(Target::Edit(&event), user_id).await?;
         return stop_propagation();
     }
 

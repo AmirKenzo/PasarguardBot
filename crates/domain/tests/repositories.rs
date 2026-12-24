@@ -272,7 +272,7 @@ async fn discount_code_stops_at_its_limit() {
         return;
     };
     let db = &test.db;
-    discount_codes::create_discount_code(db, "OFF", 10, Some("public"), None, 1, None, None)
+    discount_codes::create_discount_code(db, "OFF", 10, Some("public"), None, 1, None, None, None)
         .await
         .unwrap();
     let code = &discount_codes::get_all_discount_codes(db).await[0];
@@ -315,10 +315,9 @@ async fn discount_code_stops_at_its_limit_for_each_user() {
         return;
     };
     let db = &test.db;
-    discount_codes::create_discount_code(db, "ONCE", 10, Some("public"), None, 1, None, Some(10))
+    discount_codes::create_discount_code(db, "ONCE", 10, Some("public"), None, 1, None, Some(10), Some(1))
         .await
         .unwrap();
-    set_per_user_limit(db, "ONCE", Some(1)).await;
 
     let (a, b, other) = tokio::join!(
         claim(db, "ONCE", USER),
@@ -366,7 +365,7 @@ async fn per_user_limit_counts_earlier_uses() {
         return;
     };
     let db = &test.db;
-    discount_codes::create_discount_code(db, "FREE", 10, Some("public"), None, 1, None, Some(10))
+    discount_codes::create_discount_code(db, "FREE", 10, Some("public"), None, 1, None, Some(10), None)
         .await
         .unwrap();
     assert!(claim(db, "FREE", USER).await);
