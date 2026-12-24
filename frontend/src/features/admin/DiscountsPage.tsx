@@ -3,7 +3,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { Badge, Button, ErrorState, Input, Pagination } from "../../components/ui";
-import { formatNumber, formatUnixDate } from "../../lib/format";
+import { formatNumber, formatUnixDate, toLatinDigits } from "../../lib/format";
 import { panelDiscountsApi } from "../../api/panel";
 import { DISCOUNT_CODE_PATTERN } from "../../types/panel";
 import type { PanelDiscountRow } from "../../types/panel";
@@ -12,11 +12,16 @@ import { ConfirmButton, DataTable, FormModal, SectionCard, Toggle } from "./comp
 import type { Column } from "./components";
 import { useTranslation } from "react-i18next";
 
+function digitsOnly(value: string): string {
+  return toLatinDigits(value).replace(/\D/g, "");
+}
+
 interface Draft {
   code_id: number | null;
   code: string;
   discount_percentage: string;
   usage_limit: string;
+  per_user_limit: string;
   expires_days: string;
   user_id: string;
   is_public: boolean;
@@ -27,6 +32,7 @@ const EMPTY_DRAFT: Draft = {
   code: "",
   discount_percentage: "10",
   usage_limit: "1",
+  per_user_limit: "",
   expires_days: "",
   user_id: "",
   is_public: true,
@@ -53,6 +59,12 @@ export default function AdminDiscountsPage() {
       key: "usage",
       header: t("panel.discounts.used"),
       cell: (row) => `${formatNumber(row.times_used)} / ${formatNumber(row.usage_limit)}`,
+    },
+    {
+      key: "per_user",
+      header: t("panel.discounts.perUserCap"),
+      secondary: true,
+      cell: (row) => (row.per_user_limit ? formatNumber(row.per_user_limit) : t("panel.discounts.noUserCap")),
     },
     {
       key: "expires",
@@ -94,6 +106,7 @@ export default function AdminDiscountsPage() {
                 code: row.code,
                 discount_percentage: String(row.discount_percentage),
                 usage_limit: String(row.usage_limit),
+                per_user_limit: row.per_user_limit ? String(row.per_user_limit) : "",
                 expires_days: row.expiration_date
                   ? String(Math.max(0, Math.ceil((row.expiration_date - Date.now() / 1000) / 86400)))
                   : "",
@@ -166,20 +179,27 @@ export default function AdminDiscountsPage() {
               label={t("panel.discounts.discountPercent")}
               inputMode="numeric"
               value={draft.discount_percentage}
-              onChange={(event) => setDraft({ ...draft, discount_percentage: event.target.value })}
+              onChange={(event) => setDraft({ ...draft, discount_percentage: digitsOnly(event.target.value) })}
             />
             <Input
               label={t("panel.discounts.usageCap")}
               inputMode="numeric"
               value={draft.usage_limit}
-              onChange={(event) => setDraft({ ...draft, usage_limit: event.target.value })}
+              onChange={(event) => setDraft({ ...draft, usage_limit: digitsOnly(event.target.value) })}
+            />
+            <Input
+              label={t("panel.discounts.perUserCap")}
+              inputMode="numeric"
+              placeholder={t("panel.discounts.emptyMeansNoUserCap")}
+              value={draft.per_user_limit}
+              onChange={(event) => setDraft({ ...draft, per_user_limit: digitsOnly(event.target.value) })}
             />
             <Input
               label={t("panel.discounts.validityDays")}
               inputMode="numeric"
               placeholder={t("panel.discounts.emptyMeansNoExpiry")}
               value={draft.expires_days}
-              onChange={(event) => setDraft({ ...draft, expires_days: event.target.value })}
+              onChange={(event) => setDraft({ ...draft, expires_days: digitsOnly(event.target.value) })}
             />
             <Input
               label={t("panel.discounts.assignToUser")}
@@ -187,7 +207,7 @@ export default function AdminDiscountsPage() {
               inputMode="numeric"
               placeholder={t("panel.discounts.telegramId")}
               value={draft.user_id}
-              onChange={(event) => setDraft({ ...draft, user_id: event.target.value })}
+              onChange={(event) => setDraft({ ...draft, user_id: digitsOnly(event.target.value) })}
             />
             <Toggle
               checked={draft.is_public}
@@ -209,6 +229,7 @@ export default function AdminDiscountsPage() {
                       code: draft.code.trim(),
                       discount_percentage: Number(draft.discount_percentage) || 0,
                       usage_limit: Number(draft.usage_limit) || 1,
+                      per_user_limit: Number(draft.per_user_limit) || 0,
                       expires_days: draft.expires_days.trim() ? Number(draft.expires_days) : null,
                       user_id: draft.user_id.trim() ? Number(draft.user_id) : null,
                       is_public: draft.is_public,

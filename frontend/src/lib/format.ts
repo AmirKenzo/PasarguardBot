@@ -18,6 +18,10 @@ export function formatToman(amount: number): string {
   return `${value} ${i18n.t("common.toman")}`;
 }
 
+export function toLatinDigits(value: string): string {
+  return value.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) & 0xf));
+}
+
 export function formatNumber(value: number): string {
   return numberFormatter().format(value);
 }

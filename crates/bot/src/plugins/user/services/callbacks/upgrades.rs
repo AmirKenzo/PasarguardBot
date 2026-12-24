@@ -251,7 +251,11 @@ pub async fn apply_volume_upgrade(ctx: &Ctx, event: &CallbackEvent, data: &str) 
             ],
         )
     };
-    log_other(ctx, LogText::new(render(DEFAULT_LANGUAGE), render("en"))).await;
+    log_other(
+        ctx,
+        LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(sender),
+    )
+    .await;
     Ok(())
 }
 

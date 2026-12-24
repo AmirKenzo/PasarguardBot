@@ -471,7 +471,7 @@
     "bulk_failed_panel": "**❌ Failed in the panel:**\n{lines}\n",
     "log_shortened": "_(log shortened)_",
     "config_created_by_admin": "📢 ** Config created by an admin**\n\n👤 User ID: `{user_id}`\n📅 Date: `{mf}`\n📅 Date (Persian calendar): `{jf}`\n🎫 Service code: `{code}`\n**🔷 Config name:** `{username}`\n⏳ Config length: {days} days\n📦 Config data: {volume} GB\n🎫 Panel code: `{panel_code}`\n🌐 Panel name `{panel_name}`\n🔗 Config link: `{subscription_url}`",
-    "service_deleted": "🗑️ **Service deleted**\n\n📍 Service ID: `{user_id}`\n🔷 Username: `{username}`\n🕒 Deleted on: `{mf}`\n🕒 Deleted on (Persian calendar): `{jf}`\n💬 Reason: {reason}",
+    "service_deleted": "🗑️ **Service deleted**\n\n👤 User ID: `{user_id}`\n🔷 Config name: `{username}`\n🕒 Deleted on: `{mf}`\n🕒 Deleted on (Persian calendar): `{jf}`\n💬 Reason: {reason}",
     "config_removed_from_db": "Config [{name}] deleted from the database by [{user_id}]",
     "config_deleted": "Config [{name}] deleted by [{user_id}]",
     "link_changed": "🔗 **Connection link changed**\n\n👻 User ID: `{user_id}`\n📅 Change date: `{date}`\n📅 Change date (Persian calendar): `{jalali_date}`\n🔖 Panel code: `{panel_code}`\n🎫 Service code: `{code}`\n🔗 New link: `{link}`",

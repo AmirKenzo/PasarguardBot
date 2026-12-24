@@ -469,7 +469,7 @@ pub async fn confirm_renewal(ctx: &Ctx, event: &CallbackEvent, data: &str) -> Ha
             ],
         )
     };
-    let log_text = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+    let log_text = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(sender);
 
     let back = back_to_service(ctx, sender, &config_id).await;
     let inline_rows = renewal_result_rows(new_hajm, &back);
@@ -626,13 +626,13 @@ pub async fn confirm_discounted_renewal(ctx: &Ctx, event: &CallbackEvent) -> Han
     let mut delivered = false;
     let mut refunded = false;
     let outcome: anyhow::Result<()> = async {
-        claimed = claim_discount_use(ctx, &code, sender).await;
-        if !claimed {
-            alert(event, static_text("services.discount_used_up")).await?;
+        if let Err(message) = claim_discount_use(ctx, &code, sender).await {
+            alert(event, message).await?;
             return Ok(());
         }
+        claimed = true;
         let Some(panel) = find_panel(ctx, service.in_panel.unwrap_or_default()).await else {
-            discount_codes::release_discount_use(db, &code).await;
+            discount_codes::release_discount_use(db, &code, sender).await;
             return Ok(());
         };
         let charged = charge_and_renew(ctx, sender, &panel, &service, &plan, new_price)
@@ -642,7 +642,8 @@ pub async fn confirm_discounted_renewal(ctx: &Ctx, event: &CallbackEvent) -> Han
                 failure.error
             })?;
         let Some((renewed, new_amount)) = charged else {
-            discount_codes::release_discount_use(db, &code).await;
+            claimed = false;
+            discount_codes::release_discount_use(db, &code, sender).await;
             alert(event, static_text("services.wallet_short")).await?;
             return Ok(());
         };
@@ -695,7 +696,7 @@ pub async fn confirm_discounted_renewal(ctx: &Ctx, event: &CallbackEvent) -> Han
                 ],
             )
         };
-        let log_text = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+        let log_text = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(sender);
 
         let back = back_to_service(ctx, sender, &config_id).await;
         event
@@ -711,7 +712,7 @@ pub async fn confirm_discounted_renewal(ctx: &Ctx, event: &CallbackEvent) -> Han
 
     if let Err(err) = outcome {
         if claimed && !delivered {
-            discount_codes::release_discount_use(db, &code).await;
+            discount_codes::release_discount_use(db, &code, sender).await;
         }
         tracing::error!("discounted renewal failed user={sender} refunded={refunded}: {err:#}");
         if refunded {

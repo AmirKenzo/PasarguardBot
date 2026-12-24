@@ -188,6 +188,15 @@ CREATE TABLE `cryptopayments` (
   KEY `ix_crypto_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `discount_code_uses` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `code_id` int(11) NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  `times_used` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_discount_code_uses_code_user` (`code_id`,`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `discount_codes` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `code` varchar(100) NOT NULL,
@@ -198,6 +207,7 @@ CREATE TABLE `discount_codes` (
   `usage_limit` int(11) DEFAULT NULL,
   `times_used` int(11) DEFAULT NULL,
   `created_at` bigint(20) DEFAULT NULL,
+  `per_user_limit` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `code` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

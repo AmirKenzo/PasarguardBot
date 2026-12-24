@@ -1,12 +1,16 @@
 use pgb_core::i18n::{is_text, tr};
 use pgb_domain::pyfmt::py_strip;
-use pgb_domain::repo::discount_codes::{extend_discount, rename_discount_code, update_discount_fields};
+use pgb_domain::repo::discount_codes::{
+    MAX_USES, extend_discount, rename_discount_code, update_discount_fields,
+};
 use pgb_services::billing::sticky_discount::clear_sticky_for_code;
 
-use super::keyboards::{self, CREATE_BACK_DAYS, CREATE_BACK_LIMIT, CREATE_BACK_PERCENT, back_row};
+use super::keyboards::{
+    self, CREATE_BACK_DAYS, CREATE_BACK_LIMIT, CREATE_BACK_PERCENT, CREATE_BACK_USER_LIMIT, back_row,
+};
 use super::service::{
-    Target, create_discount_from_state, format_duration, parse_duration_input, show_discount_info,
-    show_main_menu,
+    Target, ask_percent, ask_user_limit, create_discount_from_state, format_duration, is_public_draft,
+    parse_duration_input, show_discount_info, show_main_menu,
 };
 use super::states::DISCOUNT_ADMIN_STEPS;
 use crate::framework::{EventCommon, HandlerResult, MessageEvent, MessageFilter, stop_propagation};
@@ -29,6 +33,14 @@ async fn discount_admin_message_filter(event: MessageEvent) -> bool {
 
 async fn edit_code(event: &MessageEvent) -> Option<String> {
     state_value_text(&state::get_data(event.ctx(), event.sender_id(), "discount_edit_code").await)
+}
+
+fn uses_from_text(text: &str) -> Option<i64> {
+    digits_to_i64(text).filter(|uses| (1..=MAX_USES).contains(uses))
+}
+
+fn uses_range_text() -> String {
+    tr("admin_discounts.uses_range", &[("max", &MAX_USES)])
 }
 
 async fn message_handler_discount_admin(event: MessageEvent) -> HandlerResult {
@@ -102,19 +114,35 @@ async fn message_handler_discount_admin(event: MessageEvent) -> HandlerResult {
     }
 
     if step == "discount_limit_custom" {
-        match digits_to_i64(&msg) {
-            Some(limit) if is_digit => {
+        match uses_from_text(&msg) {
+            Some(limit) => {
                 state::set_data(ctx, user_id, "discount_limit", limit).await;
-                event
-                    .respond(tr("admin_discounts.choose_percent", &[]))
-                    .buttons(keyboards::percent_buttons())
-                    .await?;
-                state::set_step(ctx, user_id, "discount_percent").await;
+                if is_public_draft(ctx, user_id).await {
+                    ask_user_limit(Target::Respond(&event), user_id).await?;
+                } else {
+                    ask_percent(Target::Respond(&event), user_id).await?;
+                }
             }
-            _ => {
+            None => {
                 event
-                    .respond(tr("admin_discounts.digits_only", &[]))
+                    .respond(uses_range_text())
                     .buttons(vec![back_row(CREATE_BACK_LIMIT)])
+                    .await?;
+            }
+        }
+        return stop_propagation();
+    }
+
+    if step == "discount_user_limit_custom" {
+        match uses_from_text(&msg) {
+            Some(limit) => {
+                state::set_data(ctx, user_id, "discount_user_limit", limit).await;
+                ask_percent(Target::Respond(&event), user_id).await?;
+            }
+            None => {
+                event
+                    .respond(uses_range_text())
+                    .buttons(vec![back_row(CREATE_BACK_USER_LIMIT)])
                     .await?;
             }
         }
@@ -209,21 +237,30 @@ async fn message_handler_discount_admin(event: MessageEvent) -> HandlerResult {
         return stop_propagation();
     }
 
-    if step == "discount_edit_limit_custom" && is_digit {
-        let code = edit_code(&event).await;
-        let limit = digits_to_i64(&msg).unwrap_or(0);
-        let Some(code) = code.filter(|_| limit >= 1) else {
-            event
-                .respond(tr("admin_discounts.limit_not_positive", &[]))
-                .await?;
+    let edited_limit = match step.as_str() {
+        "discount_edit_limit_custom" => Some(("usage_limit", "admin_discounts.limit_changed")),
+        "discount_edit_user_limit_custom" => Some(("per_user_limit", "admin_discounts.user_limit_changed")),
+        _ => None,
+    };
+    if let Some((column, changed_key)) = edited_limit
+        && is_digit
+    {
+        let Some(code) = edit_code(&event).await else {
             return stop_propagation();
         };
-        update_discount_fields(&ctx.app.db, &code, vec![("usage_limit", limit.into())]).await;
-        state::set_step(ctx, user_id, "discount_info_view").await;
-        event
-            .respond(tr("admin_discounts.limit_changed", &[("limit", &limit)]))
-            .await?;
-        show_discount_info(Target::Respond(&event), &code).await?;
+        let Some(limit) = uses_from_text(&msg) else {
+            event.respond(uses_range_text()).await?;
+            return stop_propagation();
+        };
+        if update_discount_fields(&ctx.app.db, &code, vec![(column, limit.into())]).await {
+            state::set_step(ctx, user_id, "discount_info_view").await;
+            event.respond(tr(changed_key, &[("limit", &limit)])).await?;
+            show_discount_info(Target::Respond(&event), &code).await?;
+        } else {
+            event
+                .respond(tr("admin_discounts.limit_change_failed", &[]))
+                .await?;
+        }
         return stop_propagation();
     }
 

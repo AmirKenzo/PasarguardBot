@@ -80,7 +80,7 @@ pub use bot_text::BotText;
 pub use broadcast::BroadcastJob;
 pub use channels::Channel;
 pub use cryptopayments::CryptoPayments;
-pub use discount_codes::DiscountCode;
+pub use discount_codes::{DiscountCode, DiscountCodeUse};
 pub use help_buttons::HelpButton;
 pub use ir_gateway_payment::IrGatewayPayment;
 pub use keyboards::KeyboardButton;

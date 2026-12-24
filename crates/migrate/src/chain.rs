@@ -205,6 +205,12 @@ pub const CHAIN: &[Revision] = &[
         steps: &[Step::Sql(include_sql!("a6d3f1b8c470_add_pending_configs_table"))],
     },
     Revision {
+        id: "b7e2d9c4a1f8",
+        steps: &[Step::Sql(include_sql!(
+            "b7e2d9c4a1f8_add_discount_per_user_limit"
+        ))],
+    },
+    Revision {
         id: "c3f8a1d6e9b2",
         steps: &[Step::Sql(include_sql!("c3f8a1d6e9b2_add_service_period_start"))],
     },

@@ -9,6 +9,7 @@ export interface PanelDiscountRow {
   discount_percentage: number;
   usage_limit: number;
   times_used: number;
+  per_user_limit?: number | null;
   expiration_date?: number | null;
   user_id?: number | null;
   is_public: boolean;
@@ -28,6 +29,7 @@ export interface PanelDiscountSaveRequest extends PanelAuthRequest {
   code: string;
   discount_percentage: number;
   usage_limit?: number;
+  per_user_limit?: number;
   /** Null means no expiry. */
   expires_days?: number | null;
   /** Null means the code is public. */

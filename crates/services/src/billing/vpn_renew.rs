@@ -16,6 +16,7 @@ use super::renewal::{
 };
 use super::sticky_discount::claim_discount_use;
 use super::user_state::clear_user;
+use super::vpn_purchase::refuse;
 use crate::payments::support::{log_type, py_int, py_str, send_text, truthy};
 use crate::users::locks::with_service_lock;
 use crate::{Ctx, LogText};
@@ -71,11 +72,11 @@ pub async fn create_vpn_renew_for_user(ctx: &Ctx, order: VpnRenew) -> anyhow::Re
         return fail("panel_not_found");
     };
 
-    let mut discount_code = order.discount_code.clone();
+    let discount_code = order.discount_code.clone();
     if let Some(code) = &discount_code
-        && !claim_discount_use(ctx, code, user_id).await
+        && let Err(message) = claim_discount_use(ctx, code, user_id).await
     {
-        discount_code = None;
+        return refuse(ctx, user_id, "discount_unavailable", message).await;
     }
 
     let renewed = async {
@@ -102,7 +103,7 @@ pub async fn create_vpn_renew_for_user(ctx: &Ctx, order: VpnRenew) -> anyhow::Re
         Ok(result) => result,
         Err(err) => {
             if let Some(code) = &discount_code {
-                discount_codes::release_discount_use(db, code).await;
+                discount_codes::release_discount_use(db, code, user_id).await;
             }
             if err.downcast_ref::<PaidRenewalError>().is_some() {
                 tracing::warn!("direct_pay renew PaidRenewalError user={user_id}: {err}");
@@ -180,7 +181,7 @@ pub async fn create_vpn_renew_for_user(ctx: &Ctx, order: VpnRenew) -> anyhow::Re
         values.push(("name", &config_name));
         I18n::global().t(key, Some(lang), &values)
     };
-    let log = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+    let log = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(user_id);
 
     if let Err(err) = send_text(ctx, user_id, &text, ParseMode::CustomMarkdown, None).await {
         tracing::warn!("direct_pay renew notify user={user_id}: {err}");

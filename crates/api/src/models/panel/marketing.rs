@@ -10,6 +10,7 @@ pub struct PanelDiscountRow {
     pub discount_percentage: i64,
     pub usage_limit: i64,
     pub times_used: i64,
+    pub per_user_limit: Option<i64>,
     pub expiration_date: Option<i64>,
     pub user_id: Option<i64>,
     pub is_public: bool,
@@ -45,8 +46,10 @@ pub struct PanelDiscountSaveRequest {
     pub code: String,
     #[field(ge = 1, le = 100)]
     pub discount_percentage: i64,
-    #[field(default = 1, ge = 1)]
+    #[field(default = 1, ge = 1, le = 2_147_483_647)]
     pub usage_limit: i64,
+    #[field(ge = 0, le = 2_147_483_647)]
+    pub per_user_limit: Option<i64>,
     #[field(ge = 0)]
     pub expires_days: Option<i64>,
     pub user_id: Option<i64>,

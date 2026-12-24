@@ -34,6 +34,7 @@ fn row(item: &DiscountCode, now: i64) -> PanelDiscountRow {
         discount_percentage: item.discount_percentage,
         usage_limit,
         times_used,
+        per_user_limit: item.per_user_limit,
         expiration_date: item.expiration_date,
         user_id: item.user_id,
         is_public: item.is_public.unwrap_or(false),
@@ -76,6 +77,9 @@ async fn save_discount(
         values.insert("code".into(), code.clone().into());
         values.insert("discount_percentage".into(), payload.discount_percentage.into());
         values.insert("usage_limit".into(), payload.usage_limit.into());
+        if let Some(limit) = payload.per_user_limit {
+            values.insert("per_user_limit".into(), (limit > 0).then_some(limit).into());
+        }
         let expiration = payload
             .expires_days
             .filter(|days| *days != 0)

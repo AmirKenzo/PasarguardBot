@@ -2,10 +2,13 @@ use chrono::{Duration as ChronoDuration, Local, TimeZone};
 use pgb_core::Db;
 use pgb_core::i18n::{fa, fa_with};
 use pgb_core::time::now_secs;
+use sqlx::AnyConnection;
 
-use crate::db::{self, DbResult, SqlValue, fetch_model, fetch_models, get_opt_i64};
+use crate::db::{self, DbResult, SqlValue, fetch_model, fetch_models};
 use crate::models::DiscountCode;
 use crate::repo::cryptopayments::shared::{column_values, is_integrity_error};
+
+pub const MAX_USES: i64 = i32::MAX as i64;
 
 fn local_days_from_now(days: i64) -> i64 {
     let target = Local::now().naive_local() + ChronoDuration::days(days);
@@ -34,6 +37,7 @@ pub async fn create_discount_code(
     expiration_days: i64,
     expiration_seconds: Option<i64>,
     usage_limit: Option<i64>,
+    per_user_limit: Option<i64>,
 ) -> DbResult<Option<bool>> {
     let code = code.trim().to_uppercase();
     tracing::debug!("Creating discount code: {code} with percentage: {discount_percentage}");
@@ -61,6 +65,7 @@ pub async fn create_discount_code(
                 ("user_id", user_id.into()),
                 ("expiration_date", expiration_date.into()),
                 ("usage_limit", usage_limit.unwrap_or(1).into()),
+                ("per_user_limit", per_user_limit.into()),
                 ("times_used", 0i64.into()),
                 ("created_at", now_secs().into()),
             ],
@@ -127,6 +132,45 @@ pub struct DiscountClaim {
     pub exhausted: bool,
 }
 
+async fn user_limit_reached(
+    db: &Db,
+    conn: &mut AnyConnection,
+    code: &DiscountCode,
+    user_id: i64,
+) -> DbResult<bool> {
+    let Some(limit) = code.per_user_limit else {
+        return Ok(false);
+    };
+    let used: Option<i64> = sqlx::query_scalar(
+        &db.sql("SELECT times_used FROM discount_code_uses WHERE code_id = ? AND user_id = ?"),
+    )
+    .bind(code.id)
+    .bind(user_id)
+    .fetch_optional(conn)
+    .await?;
+    Ok(used.unwrap_or(0) >= limit)
+}
+
+async fn record_user_use(db: &Db, conn: &mut AnyConnection, code_id: i64, user_id: i64) -> DbResult<()> {
+    sqlx::query(&db.sql(
+        "INSERT INTO discount_code_uses (code_id, user_id, times_used) VALUES (?, ?, 1) \
+         ON DUPLICATE KEY UPDATE times_used = times_used + 1",
+    ))
+    .bind(code_id)
+    .bind(user_id)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+pub async fn clear_user_uses(db: &Db, conn: &mut AnyConnection, code_id: i64) -> DbResult<()> {
+    sqlx::query(&db.sql("DELETE FROM discount_code_uses WHERE code_id = ?"))
+        .bind(code_id)
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
 pub async fn claim_discount_use(db: &Db, code: &str, user_id: Option<i64>) -> DiscountClaim {
     let now = now_secs();
     let result = async {
@@ -152,17 +196,15 @@ pub async fn claim_discount_use(db: &Db, code: &str, user_id: Option<i64>) -> Di
             tx.rollback().await?;
             return DbResult::Ok(None);
         }
-        let row = sqlx::query(&db.sql("SELECT times_used, usage_limit FROM discount_codes WHERE code = ?"))
-            .bind(code)
-            .fetch_optional(&mut *tx)
-            .await?;
-        let usage = match row {
-            Some(row) => Some((
-                get_opt_i64(&row, "times_used")?,
-                get_opt_i64(&row, "usage_limit")?,
-            )),
-            None => None,
-        };
+        let row = fetch_model::<DiscountCode>(db, &mut tx, "WHERE code = ?", vec![code.into()]).await?;
+        if let (Some(row), Some(user_id)) = (&row, user_id) {
+            if user_limit_reached(db, &mut tx, row, user_id).await? {
+                tx.rollback().await?;
+                return Ok(None);
+            }
+            record_user_use(db, &mut tx, row.id, user_id).await?;
+        }
+        let usage = row.map(|row| (row.times_used, row.usage_limit));
         tx.commit().await?;
         Ok(Some(usage))
     };
@@ -185,13 +227,21 @@ pub async fn claim_discount_use(db: &Db, code: &str, user_id: Option<i64>) -> Di
     }
 }
 
-pub async fn release_discount_use(db: &Db, code: &str) {
+pub async fn release_discount_use(db: &Db, code: &str, user_id: i64) {
     let result = async {
         let mut tx = db.pool().begin().await?;
         sqlx::query(&db.sql(
             "UPDATE discount_codes SET times_used = (COALESCE(times_used, 0) - 1) \
              WHERE code = ? AND COALESCE(times_used, 0) > 0",
         ))
+        .bind(code)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(&db.sql(
+            "UPDATE discount_code_uses SET times_used = times_used - 1 WHERE user_id = ? AND times_used > 0 \
+             AND code_id = (SELECT id FROM discount_codes WHERE code = ?)",
+        ))
+        .bind(user_id)
         .bind(code)
         .execute(&mut *tx)
         .await?;
@@ -246,6 +296,20 @@ pub async fn validate_discount_code(
     if !row.is_public.unwrap_or(false) && row.user_id != user_id {
         return Err(fa("errors.discount_not_for_user"));
     }
+    if let Some(user_id) = user_id {
+        let reached = async {
+            let mut conn = db.pool().acquire().await?;
+            user_limit_reached(db, &mut conn, &row, user_id).await
+        };
+        match reached.await {
+            Ok(true) => return Err(fa("errors.discount_used_by_user")),
+            Ok(false) => {}
+            Err(err) => {
+                tracing::warn!("Discount use lookup failed: {err}");
+                return Err(fa("errors.discount_check_failed"));
+            }
+        }
+    }
     Ok(row)
 }
 
@@ -267,6 +331,7 @@ pub async fn delete_discount_code(db: &Db, code: &str) -> Result<DiscountCode, S
             return DbResult::Ok(None);
         };
         db::delete::<DiscountCode>(db, &mut tx, "WHERE id = ?", vec![row.id.into()]).await?;
+        clear_user_uses(db, &mut tx, row.id).await?;
         tx.commit().await?;
         Ok(Some(row))
     };
@@ -404,6 +469,7 @@ pub async fn reset_times_used(db: &Db, code: &str) -> bool {
             vec![row.id.into()],
         )
         .await?;
+        clear_user_uses(db, &mut tx, row.id).await?;
         tx.commit().await?;
         Ok(true)
     };

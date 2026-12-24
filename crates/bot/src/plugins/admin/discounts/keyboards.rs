@@ -11,6 +11,8 @@ pub const BACK_TO_ADMIN_PANEL: &str = "discount_back_admin";
 pub const CREATE_BACK_FROM_DAYS: &str = "discount_create_back_from_days";
 pub const CREATE_BACK_DAYS: &str = "discount_create_back_days";
 pub const CREATE_BACK_LIMIT: &str = "discount_create_back_limit";
+pub const CREATE_BACK_USER_LIMIT: &str = "discount_create_back_user_limit";
+pub const CREATE_BACK_FROM_PERCENT: &str = "discount_create_back_from_percent";
 pub const CREATE_BACK_PERCENT: &str = "discount_create_back_percent";
 
 fn b(text: impl Into<String>, data: impl Into<Vec<u8>>) -> InlineButton {
@@ -129,7 +131,7 @@ pub fn percent_buttons() -> InlineRows {
         ]),
         row(&[("100%", "discount_percent_100")]),
         custom_row("discount_percent_custom"),
-        back_row(CREATE_BACK_LIMIT),
+        back_row(CREATE_BACK_FROM_PERCENT),
     ]
 }
 
@@ -164,6 +166,29 @@ pub fn edit_limit_buttons() -> InlineRows {
         custom_row("edit_discount_limit_custom"),
         back_row("discount_info_back"),
     ]
+}
+
+fn user_limit_rows(prefix: &str, back: &str) -> InlineRows {
+    vec![
+        [1, 2, 3, 5]
+            .iter()
+            .map(|limit| b(limit.to_string(), format!("{prefix}{limit}")))
+            .collect(),
+        vec![b(
+            tr("admin_discounts.no_user_limit_button", &[]),
+            format!("{prefix}0"),
+        )],
+        custom_row(&format!("{prefix}custom")),
+        back_row(back),
+    ]
+}
+
+pub fn user_limit_buttons() -> InlineRows {
+    user_limit_rows("discount_userlimit_", CREATE_BACK_LIMIT)
+}
+
+pub fn edit_user_limit_buttons() -> InlineRows {
+    user_limit_rows("edit_discount_userlimit_", "discount_info_back")
 }
 
 pub fn extend_buttons(code: &str) -> InlineRows {
@@ -219,10 +244,16 @@ pub fn discount_info_buttons(code: &str) -> InlineRows {
                 format!("SetDiscPrivate:{code}"),
             ),
         ],
-        vec![b(
-            tr("admin_discounts.edit_user_button", &[]),
-            format!("EditDiscUser:{code}"),
-        )],
+        vec![
+            b(
+                tr("admin_discounts.edit_user_limit_button", &[]),
+                format!("EditDiscUserLimit:{code}"),
+            ),
+            b(
+                tr("admin_discounts.edit_user_button", &[]),
+                format!("EditDiscUser:{code}"),
+            ),
+        ],
         vec![b(
             tr("admin_discounts.extend_button", &[]),
             format!("ExtendDiscountMenu:{code}"),

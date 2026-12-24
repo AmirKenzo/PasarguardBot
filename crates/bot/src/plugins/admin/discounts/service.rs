@@ -116,6 +116,7 @@ pub struct CreatedSuccess<'a> {
     pub target_id: Option<&'a str>,
     pub expiration_seconds: i64,
     pub limit: i64,
+    pub per_user_limit: Option<i64>,
     pub percent: i64,
 }
 
@@ -139,6 +140,7 @@ pub fn format_created_success_message(info: &CreatedSuccess<'_>) -> String {
             ("user_label", &user_label),
             ("percent", &info.percent),
             ("limit", &info.limit),
+            ("user_limit", &user_limit_label(info.per_user_limit)),
             ("duration_label", &duration_label),
             ("expires_at", &local_datetime(exp_ts, "%Y-%m-%d %H:%M")),
         ],
@@ -169,6 +171,13 @@ pub fn opt_text(value: Option<i64>) -> String {
     value.map_or_else(|| "None".to_string(), |value| value.to_string())
 }
 
+fn user_limit_label(limit: Option<i64>) -> String {
+    limit.map_or_else(
+        || tr("admin_discounts.no_user_limit", &[]),
+        |limit| limit.to_string(),
+    )
+}
+
 pub fn format_discount_info(discount: &DiscountCode) -> String {
     let kind = if discount.is_public.unwrap_or(false) {
         tr("admin_discounts.info_public", &[])
@@ -183,6 +192,7 @@ pub fn format_discount_info(discount: &DiscountCode) -> String {
             ("percent", &discount.discount_percentage),
             ("used", &opt_text(discount.times_used)),
             ("limit", &opt_text(discount.usage_limit)),
+            ("user_limit", &user_limit_label(discount.per_user_limit)),
             ("kind", &kind),
             ("expires_at", &fromtimestamp(discount.expiration_date)),
             ("remaining", &remaining_days_label(discount.expiration_date)),
@@ -526,6 +536,32 @@ fn int_text(text: &str) -> anyhow::Result<i64> {
         .ok_or_else(|| anyhow::anyhow!("invalid literal for int() with base 10: {text:?}"))
 }
 
+pub async fn is_public_draft(ctx: &Ctx, user_id: i64) -> bool {
+    state_text(ctx, user_id, "discount_is_public").await.as_deref() == Some("True")
+}
+
+pub async fn ask_user_limit(target: Target<'_>, user_id: i64) -> anyhow::Result<()> {
+    target
+        .send(
+            tr("admin_discounts.choose_new_user_limit", &[]),
+            keyboards::user_limit_buttons(),
+        )
+        .await?;
+    state::set_step(target.ctx(), user_id, "discount_user_limit").await;
+    Ok(())
+}
+
+pub async fn ask_percent(target: Target<'_>, user_id: i64) -> anyhow::Result<()> {
+    target
+        .send(
+            tr("admin_discounts.choose_percent", &[]),
+            keyboards::percent_buttons(),
+        )
+        .await?;
+    state::set_step(target.ctx(), user_id, "discount_percent").await;
+    Ok(())
+}
+
 pub async fn create_discount_from_state(
     target: Target<'_>,
     user_id: i64,
@@ -550,6 +586,12 @@ pub async fn create_discount_from_state(
             "int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
         ),
     };
+    let per_user_limit = match state_text(ctx, user_id, "discount_user_limit").await {
+        Some(limit) if is_public.as_deref() == Some("True") => {
+            Some(int_text(&limit)?).filter(|limit| *limit > 0)
+        }
+        _ => None,
+    };
     let custom_code = state_text(ctx, user_id, "discount_manual_code").await;
     let code = custom_code
         .unwrap_or_else(|| generate_discount_code(8))
@@ -567,6 +609,7 @@ pub async fn create_discount_from_state(
         30,
         Some(expiration_seconds),
         Some(limit),
+        per_user_limit,
     )
     .await?;
     clear_discount_creation_data(ctx, user_id).await;
@@ -578,6 +621,7 @@ pub async fn create_discount_from_state(
             target_id: target_id.as_deref(),
             expiration_seconds,
             limit,
+            per_user_limit,
             percent,
         });
         let bot_username = get_bot_username(ctx).await;
