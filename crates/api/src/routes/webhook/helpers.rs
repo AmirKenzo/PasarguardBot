@@ -28,10 +28,6 @@ pub async fn update_service(ctx: &Ctx, code: i64, values: Vec<(&str, SqlValue)>)
     services::update_service(&ctx.app.db, code, values).await;
 }
 
-pub async fn delete_service(ctx: &Ctx, code: i64) {
-    services::delete_service(&ctx.app.db, code).await;
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Html,

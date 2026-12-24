@@ -10,10 +10,10 @@ use pgb_panel::PanelClient;
 use pgb_panel::client::GetUsersParams;
 use pgb_telegram::ParseMode;
 
-use super::{LOG_OTHER, notify_user, panel_api, panel_webhook_notifications_enabled, py_opt};
+use super::trial_end::{TrialEnd, notify_trial_ended};
+use super::{notify_user, panel_api, panel_webhook_notifications_enabled};
 use crate::Ctx;
 use crate::billing::direct_pay::bot_text;
-use crate::log_language::LogText;
 
 const JOB: &str = "low_volume";
 const LOW_VOLUME_BYTES: i64 = 1024 * 1024 * 1024;
@@ -53,7 +53,6 @@ async fn load_panel_username_map(ctx: &Ctx, panel_code: i64) -> UsernameMap {
 struct Stats {
     api_calls: u64,
     notifications: u64,
-    tests_deleted: u64,
     fetched: usize,
 }
 
@@ -102,12 +101,11 @@ pub async fn check_low_volume(ctx: &Ctx) -> anyhow::Result<()> {
     }
 
     tracing::info!(
-        "[JOB] check_low_volume | duration={:.2}s, services={}, api={}, notify={}, test_deleted={}",
+        "[JOB] check_low_volume | duration={:.2}s, services={}, api={}, notify={}",
         started.elapsed().as_secs_f64(),
         stats.fetched,
         stats.api_calls,
-        stats.notifications,
-        stats.tests_deleted
+        stats.notifications
     );
     Ok(())
 }
@@ -146,7 +144,8 @@ impl PanelRun<'_> {
                     _ => UNLIMITED_REMAINING,
                 };
                 for service in services.iter_mut() {
-                    self.check_service(service, remaining, stats).await;
+                    self.check_service(service, remaining, user.used_traffic, stats)
+                        .await;
                 }
             }
             if remaining_usernames.is_empty() || (response.users.len() as i64) < PAGE_SIZE {
@@ -156,12 +155,22 @@ impl PanelRun<'_> {
         }
     }
 
-    async fn check_service(&self, service: &mut ServiceVolumeRow, remaining: i64, stats: &mut Stats) {
+    async fn check_service(
+        &self,
+        service: &mut ServiceVolumeRow,
+        remaining: i64,
+        used: i64,
+        stats: &mut Stats,
+    ) {
         if service.is_test == Some(true) {
-            if remaining > 0 {
-                return;
+            // Ended trials stay listed as expired; handle_service_expiration removes them later.
+            if remaining <= 0 && service.warning == 0 {
+                let owner = (service.code, service.username.as_str(), service.id);
+                let told =
+                    notify_trial_ended(self.ctx, owner, Some(self.panel), TrialEnd::Data, Some(used)).await;
+                stats.notifications += u64::from(told);
             }
-            return self.delete_exhausted_test(service, stats).await;
+            return;
         }
 
         if remaining <= 0 {
@@ -196,44 +205,6 @@ impl PanelRun<'_> {
         } else if service.low_volume_notified {
             self.set_notified(service, false).await;
         }
-    }
-
-    async fn delete_exhausted_test(&self, service: &ServiceVolumeRow, stats: &mut Stats) {
-        let ctx = self.ctx;
-        if let Some(panel_userid) = service.panel_userid.filter(|id| *id != 0)
-            && let Err(err) = self.api.remove_user_by_id(panel_userid).await
-            && !err.is_not_found()
-        {
-            tracing::warn!(
-                "[JOB] check_low_volume: test service {} kept, could not remove {} from panel: {err}",
-                service.code,
-                service.username
-            );
-            return;
-        }
-        if !services::delete_service(&ctx.app.db, service.code).await.0 {
-            return;
-        }
-        stats.tests_deleted += 1;
-        tracing::info!(
-            "[JOB] check_low_volume: deleted test service {} (volume_exhausted=True)",
-            service.code
-        );
-        let text = fa_with(
-            "service_notices.trial_used_up",
-            &[("username", &service.username)],
-        );
-        notify_user(ctx, JOB, service.id, &text, ParseMode::CustomMarkdown).await;
-        let log = LogText::t(
-            "admin_logs.trial_deleted_used_up",
-            &[
-                ("code", &service.code),
-                ("username", &service.username),
-                ("user_id", &py_opt(service.id)),
-                ("panel", &self.panel.name),
-            ],
-        );
-        ctx.enqueue_log_text(LOG_OTHER, log).await;
     }
 
     async fn set_notified(&self, service: &mut ServiceVolumeRow, notified: bool) {

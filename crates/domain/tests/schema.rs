@@ -199,6 +199,7 @@ async fn models_match_the_schema() {
             ThemePackImport,
             TonPaysInvoice,
             Transaction,
+            TrialRecord,
             User,
             Wallet,
             WalletLedgerEntry,

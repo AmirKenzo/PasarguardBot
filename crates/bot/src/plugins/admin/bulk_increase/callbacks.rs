@@ -175,7 +175,7 @@ async fn bulk_increase_callback_handler(event: CallbackEvent) -> HandlerResult {
             ))
             .await?;
         let jobs = load_panel_jobs(ctx, &panels).await;
-        let strategies = get_panel_strategies(&panels).await;
+        let strategies = get_panel_strategies(&jobs).await;
         let preflight_message = texts::build_preflight_message(
             &panels,
             &jobs,

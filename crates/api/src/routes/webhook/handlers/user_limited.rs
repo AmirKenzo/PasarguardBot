@@ -2,11 +2,11 @@ use pgb_domain::models::{Panels, Service};
 use pgb_services::Ctx;
 use pgb_services::billing::direct_pay::bot_text;
 use pgb_services::lifecycle::panel_webhook_notifications_enabled;
+use pgb_services::lifecycle::trial_end::{TrialEnd, notify_trial_ended};
 
 use super::super::helpers::{
     Mode, Notified, find_service_by_username, notify_webhook_user, service_owner, update_service,
 };
-use super::user_expired::{TestEnd, remove_test_service};
 use crate::models::router_models::WebhookEvent;
 
 pub async fn handle_user_limited(ctx: &Ctx, event: &WebhookEvent) -> anyhow::Result<()> {
@@ -28,7 +28,9 @@ pub async fn handle_user_limited(ctx: &Ctx, event: &WebhookEvent) -> anyhow::Res
     }
 
     if service.is_test == Some(true) {
-        return remove_test_service(ctx, &service, &panel, TestEnd::Volume).await;
+        let owner = (service.code, service.username.as_str(), service.id);
+        notify_trial_ended(ctx, owner, Some(&panel), TrialEnd::Data, Some(user.used_traffic)).await;
+        return Ok(());
     }
 
     let Some(limit) = user.data_limit.filter(|limit| *limit != 0) else {
@@ -46,7 +48,9 @@ pub async fn handle_user_limited(ctx: &Ctx, event: &WebhookEvent) -> anyhow::Res
 
 pub async fn notify_used_up(ctx: &Ctx, service: &Service, panel: &Panels) -> anyhow::Result<()> {
     if service.is_test == Some(true) {
-        return remove_test_service(ctx, service, panel, TestEnd::Volume).await;
+        let owner = (service.code, service.username.as_str(), service.id);
+        notify_trial_ended(ctx, owner, Some(panel), TrialEnd::Data, None).await;
+        return Ok(());
     }
     let owner = service_owner(service)?;
 
