@@ -626,11 +626,11 @@ pub async fn confirm_discounted_renewal(ctx: &Ctx, event: &CallbackEvent) -> Han
     let mut delivered = false;
     let mut refunded = false;
     let outcome: anyhow::Result<()> = async {
-        claimed = claim_discount_use(ctx, &code, sender).await;
-        if !claimed {
-            alert(event, static_text("services.discount_used_up")).await?;
+        if let Err(message) = claim_discount_use(ctx, &code, sender).await {
+            alert(event, message).await?;
             return Ok(());
         }
+        claimed = true;
         let Some(panel) = find_panel(ctx, service.in_panel.unwrap_or_default()).await else {
             discount_codes::release_discount_use(db, &code, sender).await;
             return Ok(());

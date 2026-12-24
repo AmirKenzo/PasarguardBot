@@ -16,6 +16,7 @@ use super::renewal::{
 };
 use super::sticky_discount::claim_discount_use;
 use super::user_state::clear_user;
+use super::vpn_purchase::refuse;
 use crate::payments::support::{log_type, py_int, py_str, send_text, truthy};
 use crate::users::locks::with_service_lock;
 use crate::{Ctx, LogText};
@@ -73,9 +74,9 @@ pub async fn create_vpn_renew_for_user(ctx: &Ctx, order: VpnRenew) -> anyhow::Re
 
     let discount_code = order.discount_code.clone();
     if let Some(code) = &discount_code
-        && !claim_discount_use(ctx, code, user_id).await
+        && let Err(message) = claim_discount_use(ctx, code, user_id).await
     {
-        return fail("discount_unavailable");
+        return refuse(ctx, user_id, "discount_unavailable", message).await;
     }
 
     let renewed = async {

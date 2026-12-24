@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use futures_util::future::join_all;
+use pgb_core::i18n::fa;
 use pgb_core::time::now_secs;
 use pgb_domain::models::{CryptoPayments, Wallet};
 use pgb_domain::repo::services::{ServiceLookup, get_service};
@@ -270,7 +271,11 @@ fn renewal_with_a_used_up_discount_is_not_charged() {
             "UPDATE discount_codes SET per_user_limit = 1 WHERE code = '{discount}'"
         ))
         .await;
-        assert!(claim_discount_use(&w.ctx, &discount, user).await);
+        assert!(claim_discount_use(&w.ctx, &discount, user).await.is_ok());
+        assert_eq!(
+            claim_discount_use(&w.ctx, &discount, user).await,
+            Err(fa("errors.discount_used_by_user"))
+        );
         let mut order = renewal(user, w.plan(PRICE, 5, 60).await, code);
         order.discount_code = Some(discount.clone());
         let (ok, error) = create_vpn_renew_for_user(&w.ctx, order).await.unwrap();

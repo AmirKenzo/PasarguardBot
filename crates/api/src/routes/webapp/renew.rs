@@ -186,8 +186,10 @@ async fn confirm_renew_locked(
         return Err(Rejection::user(fa("api_services.panel_unreachable")));
     };
 
-    if !discount_code.is_empty() && !claim_discount_use(state.ctx(), &discount_code, user_id).await {
-        return Err(Rejection::user(fa("api_services.discount_used_up")));
+    if !discount_code.is_empty() {
+        claim_discount_use(state.ctx(), &discount_code, user_id)
+            .await
+            .map_err(Rejection::user)?;
     }
 
     let usage = PanelUsage::from(&panel_user);

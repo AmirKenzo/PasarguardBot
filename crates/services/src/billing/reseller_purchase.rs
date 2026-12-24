@@ -300,9 +300,12 @@ pub async fn purchase_reseller_account(
 
     let discount_code = order.discount_code.as_deref();
     if let Some(code) = discount_code
-        && !claim_discount_use(ctx, code, user_id).await
+        && let Err(message) = claim_discount_use(ctx, code, user_id).await
     {
-        return Ok(PurchaseOutcome::failed("discount_unavailable"));
+        return Ok(PurchaseOutcome {
+            message: message.to_string(),
+            ..PurchaseOutcome::failed("discount_unavailable")
+        });
     }
     let change = Change::new(Reason::ResellerPurchase).about("reseller_admin", username);
     let debited = user_repo::debit_money_if_sufficient(db, user_id, amount, &change).await;

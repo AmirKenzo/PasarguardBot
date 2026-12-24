@@ -186,7 +186,12 @@ where
     }
 }
 
-async fn refuse(ctx: &Ctx, user_id: i64, reason: &str, text: &str) -> anyhow::Result<(bool, String)> {
+pub(super) async fn refuse(
+    ctx: &Ctx,
+    user_id: i64,
+    reason: &str,
+    text: &str,
+) -> anyhow::Result<(bool, String)> {
     if let Err(err) = send_with_home_keyboard(ctx, user_id, text).await {
         tracing::warn!("purchase refusal {reason} not sent user={user_id}: {err}");
     }
@@ -254,15 +259,9 @@ pub async fn create_vpn_purchase_for_user(ctx: &Ctx, order: VpnPurchase) -> anyh
 
     let discount_code = order.discount_code.clone();
     if let Some(code) = &discount_code
-        && !claim_discount_use(ctx, code, user_id).await
+        && let Err(message) = claim_discount_use(ctx, code, user_id).await
     {
-        return refuse(
-            ctx,
-            user_id,
-            "discount_unavailable",
-            fa("api_services.discount_used_up"),
-        )
-        .await;
+        return refuse(ctx, user_id, "discount_unavailable", message).await;
     }
     let change = Change::new(Reason::Purchase).about("service", &new_user.username);
     let debited = user_repo::debit_money_if_sufficient(db, user_id, amount, &change).await;

@@ -117,9 +117,9 @@ async fn renew_locked(
     };
 
     if let Some(code) = discount_code
-        && !claim_discount_use(ctx, code, telegram_id).await
+        && let Err(message) = claim_discount_use(ctx, code, telegram_id).await
     {
-        return Ok((false, fa("api_services.discount_used_up").into()));
+        return Ok((false, message.into()));
     }
     let change = Change {
         ref_type: Some("reseller_account".into()),
