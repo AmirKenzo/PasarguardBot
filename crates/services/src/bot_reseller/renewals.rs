@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 
-use chrono::{DateTime, Timelike, Utc};
-use chrono_tz::Asia::Tehran;
-use pgb_core::time::now_secs;
+use chrono::Timelike;
+use pgb_core::time::{local_time, now_secs};
 use pgb_domain::language::user_language;
 use pgb_domain::models::consts::bot_reseller::RESELLER_ACTIVE;
 use pgb_domain::models::{BotReseller, BotResellerUser};
@@ -231,7 +230,7 @@ async fn check(ctx: &Ctx, reseller: &BotReseller, today: &str, hour: u32, now: i
 
 pub async fn run_bot_reseller_renewal_alert(ctx: &Ctx) -> anyhow::Result<()> {
     let now = now_secs();
-    let Some(local) = DateTime::<Utc>::from_timestamp(now, 0).map(|at| at.with_timezone(&Tehran)) else {
+    let Some(local) = local_time(now) else {
         return Ok(());
     };
     let hour = local.hour();

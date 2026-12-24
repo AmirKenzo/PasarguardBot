@@ -1,4 +1,3 @@
-use chrono::{Local, TimeZone};
 use pgb_core::i18n::{fa, tr};
 use pgb_core::send_queue::Button;
 use pgb_domain::pyfmt::fmt_int_commas as format_number;
@@ -145,7 +144,7 @@ pub async fn display_user_info_admin(
     let join_date = user
         .time_s
         .filter(|time| *time != 0)
-        .and_then(|time| Local.timestamp_opt(time, 0).single())
+        .and_then(pgb_core::time::local_time)
         .map_or_else(
             || fa("format.unknown").to_string(),
             |time| time.format("%Y/%m/%d %H:%M").to_string(),

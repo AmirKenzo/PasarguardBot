@@ -1,7 +1,7 @@
 use std::cmp::Reverse;
 
 use axum::extract::State;
-use chrono::{Local, NaiveDate};
+use chrono::NaiveDate;
 use pgb_domain::pyfmt::py_round;
 use pgb_services::webapp::usage_chart::{
     CHART_SERIES_COLORS, PERIOD_OPTIONS, compute_usage_trend, fetch_day_node_usage, fetch_usage_chart_series,
@@ -127,7 +127,7 @@ async fn get_webapp_usage_chart(
                 Some((_, best_value)) if best_value >= *value => best,
                 _ => Some((*day, *value)),
             })
-            .unwrap_or_else(|| (Local::now().date_naive(), 0));
+            .unwrap_or_else(|| (pgb_core::time::local_now().date_naive(), 0));
         let (trend_percent, trend) = compute_usage_trend(&daily);
         Ok(WebAppUsageChartResponse {
             ok: true,

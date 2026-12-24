@@ -6,7 +6,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use grammers_tl_types as tl;
 use pgb_core::encoding::py_json_dumps;
 use pgb_domain::format::dates::{DateInput, parse_iso, time_date};
-use pgb_domain::format::periods::{period_bounds, tehran_day_start};
+use pgb_domain::format::periods::{day_start, period_bounds};
 use pgb_domain::pyfmt::{float_repr, fmt_fixed, fmt_fixed_commas, fmt_int_commas};
 use pgb_domain::repo::{cryptopayments, referral, services, settings as settings_repo};
 use pgb_domain::repo::{transactions, user as user_repo};
@@ -250,7 +250,7 @@ pub async fn main_payload(ctx: &Ctx, force: bool) -> anyhow::Result<Value> {
         "stats:main",
         || async {
             let db = &ctx.app.db;
-            let today = tehran_day_start(Utc::now());
+            let today = day_start(Utc::now());
             let now = Utc::now().timestamp();
             let (users, sales, pending, referral) = tokio::join!(
                 user_repo::get_user_stats(

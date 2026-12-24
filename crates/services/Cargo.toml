@@ -39,7 +39,6 @@ hmac = "0.12"
 subtle = "2"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 regex = "1"
-chrono-tz = "0.10.4"
 indexmap = "2"
 zip = { version = "9.5.1", default-features = false, features = ["deflate-flate2"] }
 tempfile.workspace = true

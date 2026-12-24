@@ -32,6 +32,9 @@ export function TrendChart({ points, format, tone = "primary", total }: TrendCha
     day: "numeric",
   });
 
+  const HALF_DAY = 12 * 3600;
+  const dayLabel = (dayStart: number) => dayFormatter.format(new Date((dayStart + HALF_DAY) * 1000));
+
   // A row of stub bars under a made-up peak reads as a broken chart, so a
   // period with nothing in it says so instead.
   if (!points.length || highest <= 0) {
@@ -58,7 +61,7 @@ export function TrendChart({ points, format, tone = "primary", total }: TrendCha
               <div className="pointer-events-none absolute inset-x-0 bottom-full mb-1.5 flex justify-center">
                 <div className="whitespace-nowrap rounded-md border border-border bg-surface px-2 py-1 text-center shadow-lg">
                   <p className="text-2xs font-semibold text-text">{format(active.value)}</p>
-                  <p className="text-3xs text-muted">{dayFormatter.format(new Date(active.ts * 1000))}</p>
+                  <p className="text-3xs text-muted">{dayLabel(active.ts)}</p>
                 </div>
               </div>
             )}
@@ -71,14 +74,14 @@ export function TrendChart({ points, format, tone = "primary", total }: TrendCha
                 point.value > 0 ? BAR_TONE[tone] : "bg-border/60"
               } ${hover === index ? "outline outline-2 outline-offset-1 outline-primary/50" : ""}`}
               style={{ height: `${point.value > 0 ? Math.max(6, (point.value / highest) * 100) : 3}%` }}
-              aria-label={`${dayFormatter.format(new Date(point.ts * 1000))}: ${format(point.value)}`}
+              aria-label={`${dayLabel(point.ts)}: ${format(point.value)}`}
             />
           </div>
         ))}
       </div>
       <div className="mt-2 flex items-center justify-between text-xs text-muted">
-        <span>{first ? dayFormatter.format(new Date(first.ts * 1000)) : ""}</span>
-        <span>{last ? dayFormatter.format(new Date(last.ts * 1000)) : ""}</span>
+        <span>{first ? dayLabel(first.ts) : ""}</span>
+        <span>{last ? dayLabel(last.ts) : ""}</span>
       </div>
     </div>
   );

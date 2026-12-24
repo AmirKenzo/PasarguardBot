@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use axum::extract::State;
 use pgb_domain::db::{SqlValue, json_truthy};
-use pgb_domain::format::periods::tehran_day_start;
+use pgb_domain::format::periods::day_start;
 use pgb_domain::models::Settings;
 use pgb_domain::models::consts::secrets::SECRET_SMS_WEBHOOK;
 use pgb_domain::repo::{
@@ -432,7 +432,7 @@ async fn ir_gateways_overview(
         let Some(settings) = settings_repo::get_settings(db).await else {
             return Ok(PanelIrGatewaysResponse::failure(fa("api_payments.no_settings")));
         };
-        let since = tehran_day_start(chrono::Utc::now());
+        let since = day_start(chrono::Utc::now());
         let stats = ir_gateway_payments::ir_gateway_stats_since(db, since).await?;
         let mut rows = Vec::new();
         for provider in ALL_PROVIDERS {
@@ -625,7 +625,7 @@ async fn auto_card_overview(
         let Some(settings) = settings_repo::get_settings(db).await else {
             return Ok(PanelAutoCardResponse::failure(fa("api_payments.no_settings")));
         };
-        let since = tehran_day_start(chrono::Utc::now());
+        let since = day_start(chrono::Utc::now());
         let (pending, breakdown) = tokio::try_join!(
             auto_card::count_pending(db),
             transactions::get_breakdown(db, since, None),
@@ -762,7 +762,7 @@ async fn tonpays_overview(
         let api_key = tonpays::api_key_for(&settings, "standard");
         let custom_key = tonpays::api_key_for(&settings, "custom");
         let (deposit_min, deposit_max) = tonpays::deposit_limits(&settings);
-        let stats = finance::tonpays_stats(db, tehran_day_start(chrono::Utc::now())).await?;
+        let stats = finance::tonpays_stats(db, day_start(chrono::Utc::now())).await?;
         Ok(PanelTonPaysResponse {
             enabled: settings.flag("tonpays_enabled"),
             mode: tonpays::gateway_mode(&settings).to_string(),

@@ -1,7 +1,6 @@
-use chrono::DateTime;
-use chrono_tz::Asia::Tehran;
 use grammers_tl_types as tl;
 use pgb_core::i18n::tr;
+use pgb_core::time::local_time;
 use pgb_domain::format::periods::day_start_ts;
 use pgb_domain::pyfmt::fmt_int_commas;
 use pgb_domain::repo::services::{self as services_repo, TodayConfigStats};
@@ -35,8 +34,8 @@ fn medal(rank: usize) -> String {
 }
 
 fn fmt_ts(ts: i64) -> String {
-    match DateTime::from_timestamp(ts, 0) {
-        Some(dt) => dt.with_timezone(&Tehran).format("%Y-%m-%d %H:%M").to_string(),
+    match local_time(ts) {
+        Some(dt) => dt.format("%Y-%m-%d %H:%M").to_string(),
         None => ts.to_string(),
     }
 }

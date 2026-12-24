@@ -1,35 +1,35 @@
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Offset, TimeDelta, TimeZone, Utc};
-use chrono_tz::Asia::Tehran;
+use pgb_core::time::zone;
 
-pub fn tehran_local_ts(naive: NaiveDateTime) -> i64 {
-    match Tehran.from_local_datetime(&naive) {
+pub fn local_ts(naive: NaiveDateTime) -> i64 {
+    match zone().from_local_datetime(&naive) {
         chrono::LocalResult::Single(dt) => dt.timestamp(),
         chrono::LocalResult::Ambiguous(first, _) => first.timestamp(),
         chrono::LocalResult::None => {
-            let before = Tehran
+            let before = zone()
                 .from_local_datetime(&(naive - TimeDelta::hours(3)))
                 .earliest()
                 .map(|dt| dt.offset().fix().local_minus_utc())
-                .unwrap_or(12_600);
+                .unwrap_or(0);
             naive.and_utc().timestamp() - i64::from(before)
         }
     }
 }
 
-fn tehran_today(now: DateTime<Utc>) -> NaiveDate {
-    now.with_timezone(&Tehran).date_naive()
+fn today_at(now: DateTime<Utc>) -> NaiveDate {
+    now.with_timezone(&zone()).date_naive()
 }
 
-fn midnight(date: NaiveDate) -> i64 {
-    tehran_local_ts(date.and_time(chrono::NaiveTime::MIN))
+pub fn midnight(date: NaiveDate) -> i64 {
+    local_ts(date.and_time(chrono::NaiveTime::MIN))
 }
 
-pub fn tehran_day_start(now: DateTime<Utc>) -> i64 {
-    midnight(tehran_today(now))
+pub fn day_start(now: DateTime<Utc>) -> i64 {
+    midnight(today_at(now))
 }
 
-pub fn tehran_day_boundaries(days: i64, now: DateTime<Utc>) -> Vec<i64> {
-    let tomorrow = tehran_today(now) + TimeDelta::days(1);
+pub fn day_boundaries(days: i64, now: DateTime<Utc>) -> Vec<i64> {
+    let tomorrow = today_at(now) + TimeDelta::days(1);
     (0..=days)
         .rev()
         .map(|offset| midnight(tomorrow - TimeDelta::days(offset)))
@@ -37,7 +37,7 @@ pub fn tehran_day_boundaries(days: i64, now: DateTime<Utc>) -> Vec<i64> {
 }
 
 pub fn day_start_ts(days_ago: i64) -> i64 {
-    midnight(tehran_today(Utc::now()) - TimeDelta::days(days_ago))
+    midnight(today_at(Utc::now()) - TimeDelta::days(days_ago))
 }
 
 pub fn last_days_start_ts(days: i64) -> i64 {
@@ -49,7 +49,7 @@ pub fn period_bounds(period: &str) -> (Option<i64>, Option<i64>) {
 }
 
 pub fn period_bounds_at(period: &str, now: DateTime<Utc>) -> (Option<i64>, Option<i64>) {
-    let today = tehran_today(now);
+    let today = today_at(now);
     let tomorrow = today + TimeDelta::days(1);
     let numeric = |suffix: char| {
         period

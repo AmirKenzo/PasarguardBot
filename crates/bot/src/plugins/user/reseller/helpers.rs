@@ -659,10 +659,8 @@ pub async fn build_my_reseller_account_buttons(ctx: &Ctx, account: &ResellerAcco
 }
 
 pub fn format_billing_datetime(ts: i64) -> String {
-    use chrono::{FixedOffset, TimeZone, Utc};
-    let tehran = FixedOffset::east_opt(3 * 3600 + 1800).expect("valid offset");
-    match Utc.timestamp_opt(ts, 0).single() {
-        Some(dt) => dt.with_timezone(&tehran).format("%Y-%m-%d %H:%M").to_string(),
+    match pgb_core::time::local_time(ts) {
+        Some(dt) => dt.format("%Y-%m-%d %H:%M").to_string(),
         None => String::new(),
     }
 }

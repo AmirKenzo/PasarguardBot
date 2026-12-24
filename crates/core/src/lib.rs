@@ -32,6 +32,7 @@ pub struct AppContext {
 
 impl AppContext {
     pub async fn init(config: Config) -> anyhow::Result<Self> {
+        time::set_zone(config.timezone);
         let db = Db::connect(&config).await?;
         let redis = RedisClient::new(&config);
         let send_queue = SendQueue::new(&config, redis.clone());

@@ -1,6 +1,6 @@
-use chrono::DateTime;
 use pgb_core::Db;
 use pgb_core::i18n::{DEFAULT_LANGUAGE, I18n};
+use pgb_core::time::local_time;
 use pgb_domain::db::DbResult;
 use pgb_domain::models::ManualAutoApproveRule;
 use pgb_domain::pyfmt::fmt_int_commas;
@@ -30,12 +30,8 @@ pub struct ManualCardCaption<'a> {
     pub from_webapp: bool,
 }
 
-fn tehran_time(timestamp: i64) -> String {
-    DateTime::from_timestamp(timestamp, 0).map_or_else(String::new, |time| {
-        time.with_timezone(&chrono_tz::Asia::Tehran)
-            .format("%Y-%m-%d %H:%M")
-            .to_string()
-    })
+fn time_text(timestamp: i64) -> String {
+    local_time(timestamp).map_or_else(String::new, |time| time.format("%Y-%m-%d %H:%M").to_string())
 }
 
 fn review_duration(seconds: i64, lang: &str) -> String {
@@ -75,7 +71,7 @@ pub fn format_status_line(
             "admin_logs.auto_approve_at",
             &[
                 ("minutes", &rule.auto_approve_delay_minutes),
-                ("time", &tehran_time(at)),
+                ("time", &time_text(at)),
                 ("count", &successful_count),
                 ("rule", &rule_range(rule)),
             ],

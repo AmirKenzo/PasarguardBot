@@ -1,4 +1,3 @@
-use chrono::TimeZone;
 use grammers_tl_types as tl;
 use pgb_core::i18n::tr;
 use pgb_domain::pyfmt::fmt_int_commas;
@@ -213,7 +212,7 @@ async fn handle_info_command(
         let join_date = user
             .time_s
             .filter(|ts| *ts != 0)
-            .and_then(|ts| chrono::Local.timestamp_opt(ts, 0).single())
+            .and_then(pgb_core::time::local_time)
             .map_or(tr("format.unknown", &[]), |dt| {
                 dt.format("%Y/%m/%d %H:%M").to_string()
             });

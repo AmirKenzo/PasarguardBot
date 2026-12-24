@@ -869,7 +869,7 @@ pub fn pack_file_name(name: &str) -> String {
     } else {
         slug
     };
-    let date = chrono::Local::now().format("%Y%m%d");
+    let date = pgb_core::time::local_now().format("%Y%m%d");
     format!("{slug}-{date}{PACK_FILE_SUFFIX}")
 }
 

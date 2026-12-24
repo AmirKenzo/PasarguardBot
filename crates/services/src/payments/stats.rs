@@ -261,7 +261,7 @@ impl Buckets {
 
 pub async fn daily_totals(db: &Db, days: i64) -> Result<Vec<DayTotal>, sqlx::Error> {
     let dialect = db.dialect();
-    let boundaries = pgb_domain::format::periods::tehran_day_boundaries(days.max(1), chrono::Utc::now());
+    let boundaries = pgb_domain::format::periods::day_boundaries(days.max(1), chrono::Utc::now());
     let end_ts = boundaries.last().copied().unwrap_or(0);
     let starts = boundaries[..boundaries.len().saturating_sub(1)].to_vec();
     let window = PaidWindow {

@@ -1,5 +1,5 @@
-use chrono::Local;
 use pgb_core::i18n::{DEFAULT_LANGUAGE, I18n, fa, fa_with};
+use pgb_core::time::local_now;
 use pgb_domain::models::ReferralSettings;
 use pgb_domain::pyfmt::fmt_int_commas;
 use pgb_domain::repo::referral::{self, RewardOverrides};
@@ -131,7 +131,7 @@ async fn payout(ctx: &Ctx, referrer_id: i64, referred_id: i64, paid_amount: i64)
         send_text(ctx, referrer_id, &message, ParseMode::CustomMarkdown, None).await?;
     }
 
-    let time = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    let time = local_now().format("%Y-%m-%d %H:%M:%S").to_string();
     let render = |lang: &str| {
         I18n::global().t(
             "admin_logs.referral_reward",

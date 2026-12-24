@@ -29,7 +29,9 @@ const START_STEP: &str = "start";
 const HOME_STEP: &str = "home";
 
 fn now_text() -> String {
-    chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string()
+    pgb_core::time::local_now()
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string()
 }
 
 async fn start_command_filter(event: MessageEvent) -> bool {

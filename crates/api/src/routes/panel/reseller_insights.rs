@@ -118,8 +118,7 @@ async fn reseller_overview(
         response.by_status = by_status;
         response.by_mode = by_mode;
 
-        let boundaries =
-            pgb_domain::format::periods::tehran_day_boundaries(REVENUE_DAYS as i64, chrono::Utc::now());
+        let boundaries = pgb_domain::format::periods::day_boundaries(REVENUE_DAYS as i64, chrono::Utc::now());
         let payg = queries::reseller_billed_buckets(db, &boundaries).await?;
         let mut sales = vec![0i64; REVENUE_DAYS];
         let (first, last) = (boundaries[0], boundaries[boundaries.len() - 1]);

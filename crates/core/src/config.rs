@@ -3,7 +3,10 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+use chrono_tz::Tz;
+
 use crate::dotenv;
+use crate::time::DEFAULT_ZONE;
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Secret(String);
@@ -93,6 +96,7 @@ pub struct Config {
     pub callback_ttl_seconds: i64,
     pub webapp_url: String,
     pub api_docs_enabled: bool,
+    pub timezone: Tz,
 
     pub tg_session: PathBuf,
 }
@@ -168,6 +172,7 @@ impl Config {
             callback_ttl_seconds: vars.number("CALLBACK_TTL_SECONDS", 3_600)?,
             webapp_url: vars.string("WEBAPP_URL", ""),
             api_docs_enabled: vars.boolean("API_DOCS_ENABLED", false)?,
+            timezone: vars.timezone("TIMEZONE")?,
 
             tg_session: project_root.join("sessions").join(session_file(&bot_token)),
 
@@ -259,6 +264,16 @@ impl Vars {
         Ok(if value == 0.0 { default } else { value })
     }
 
+    fn timezone(&self, key: &'static str) -> Result<Tz, ConfigError> {
+        let Some(raw) = self.not_blank(key) else {
+            return Ok(DEFAULT_ZONE);
+        };
+        raw.trim().parse().map_err(|_| ConfigError::Invalid {
+            key,
+            reason: format!("not a time zone name like Asia/Tehran: {raw:?}"),
+        })
+    }
+
     fn boolean(&self, key: &'static str, default: bool) -> Result<bool, ConfigError> {
         let Some(raw) = self.get(key) else {
             return Ok(default);
@@ -317,6 +332,18 @@ mod tests {
 
     fn load(extra: &str) -> Result<Config, ConfigError> {
         load_with(extra, &[])
+    }
+
+    #[test]
+    fn timezone_is_tehran_unless_set() {
+        assert_eq!(load("").unwrap().timezone, DEFAULT_ZONE);
+        assert_eq!(load("TIMEZONE=\n").unwrap().timezone, DEFAULT_ZONE);
+        let istanbul = load("TIMEZONE=Europe/Istanbul\n").unwrap();
+        assert_eq!(istanbul.timezone, Tz::Europe__Istanbul);
+        assert!(matches!(
+            load("TIMEZONE=Tehran\n"),
+            Err(ConfigError::Invalid { key: "TIMEZONE", .. })
+        ));
     }
 
     #[test]
