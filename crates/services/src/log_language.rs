@@ -28,7 +28,6 @@ impl LogText {
         }
     }
 
-    /// Names this user next to their ID when the text is sent.
     pub fn about(mut self, user_id: i64) -> Self {
         self.user_id = Some(user_id);
         self
@@ -81,7 +80,6 @@ impl LogText {
     }
 }
 
-/// Only an ID set in code style is a user line; plain IDs sit inside sentences.
 fn find_user_id(text: &str, user_id: i64) -> Option<(usize, String)> {
     [format!("`{user_id}`"), format!("<code>{user_id}</code>")]
         .into_iter()
