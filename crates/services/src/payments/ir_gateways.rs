@@ -584,7 +584,7 @@ async fn credit_payment(
                 ],
             )
         };
-        let log = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+        let log = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(payment.user_id);
         ctx.enqueue_log_with_buttons(log_type::CRYPTO, log, balance_btn.clone())
             .await;
         anyhow::Ok(())
@@ -636,7 +636,7 @@ async fn close_payment(
             ],
         )
     };
-    let log = LogText::new(render(DEFAULT_LANGUAGE, &label), render("en", status));
+    let log = LogText::new(render(DEFAULT_LANGUAGE, &label), render("en", status)).about(payment.user_id);
     ctx.enqueue_log_text(log_type::CRYPTO, log).await;
     Ok(payment)
 }
@@ -1048,7 +1048,7 @@ pub async fn create_deposit(
             ],
         )
     };
-    let message = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+    let message = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(user_id);
     ctx.enqueue_log_text(log, message).await;
     Ok(payment)
 }

@@ -181,7 +181,7 @@ pub async fn create_vpn_renew_for_user(ctx: &Ctx, order: VpnRenew) -> anyhow::Re
         values.push(("name", &config_name));
         I18n::global().t(key, Some(lang), &values)
     };
-    let log = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+    let log = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(user_id);
 
     if let Err(err) = send_text(ctx, user_id, &text, ParseMode::CustomMarkdown, None).await {
         tracing::warn!("direct_pay renew notify user={user_id}: {err}");

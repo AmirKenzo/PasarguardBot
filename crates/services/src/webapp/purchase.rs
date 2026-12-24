@@ -490,7 +490,7 @@ pub async fn confirm_purchase(ctx: &Ctx, request: &PurchaseRequest<'_>) -> anyho
             ],
         )
     };
-    let mut log = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+    let mut log = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(user_id);
     if let Some(discount) = &price.discount_code {
         log.append(&LogText::t(
             "admin_logs.webapp_bought_discount",

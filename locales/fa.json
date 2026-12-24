@@ -2628,7 +2628,7 @@
     "receipt_manual_counts": "\n📊 **دستی:** تایید `{approved}` | رد `{rejected}`",
     "manual_card_auto_approved": "✅ تراکنش خودکار تایید شد.",
     "config_created_by_admin": "📢 ** کانفیگ ساخته شده توسط ادمین**\n\n👤 شناسه کاربر: `{user_id}`\n📅 تاریخ (میلادی): `{mf}`\n📅 تاریخ (شمسی): `{jf}`\n🎫 کد سرویس: `{code}`\n**🔷 اسم کانفیگ:** `{username}`\n⏳ زمان کانفیگ: {days} روز\n📦 حجم کانفیگ: {volume} گیگ\n🎫 کد پنل: `{panel_code}`\n🌐 نام پنل `{panel_name}`\n🔗 لینک کانفیگ: `{subscription_url}`",
-    "service_deleted": "🗑️ **حذف سرویس**\n\n📍 شناسه سرویس: `{user_id}`\n🔷 نام کاربری: `{username}`\n🕒 تاریخ حذف (میلادی): `{mf}`\n🕒 تاریخ حذف (شمسی): `{jf}`\n💬 دلیل: {reason}",
+    "service_deleted": "🗑️ **حذف سرویس**\n\n👤 شناسه کاربر: `{user_id}`\n🔷 اسم کانفیگ: `{username}`\n🕒 تاریخ حذف (میلادی): `{mf}`\n🕒 تاریخ حذف (شمسی): `{jf}`\n💬 دلیل: {reason}",
     "bulk_delete": "🗑️ **حذف گروهی کانفیگ**\n\n👤 کاربر هدف: `{user_id}`\n📋 حالت: {mode}\n🕒 تاریخ (میلادی): `{mf}`\n🕒 تاریخ (شمسی): `{jf}`\n\n",
     "bulk_deleted_db": "**✅ حذف موفق از دیتابیس ({count}):**\n`{names}`\n\n",
     "bulk_failed_db": "**❌ ناموفق از دیتابیس ({count}):**\n`{names}`\n\n",

@@ -4,7 +4,6 @@ use std::sync::LazyLock;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::HeaderMap;
-use pgb_core::send_queue::{Outgoing, Target};
 use pgb_domain::format::{DateInput, time_date};
 use pgb_domain::models::enums::TransactionStatus;
 use pgb_domain::models::{AutoCard, Settings};
@@ -421,14 +420,10 @@ async fn log_payment(
             if bonus > 0 { " #bonus" } else { "" }
         )
     };
-    let log = ctx
-        .render_log_text(LogText::new(text(DEFAULT_LANGUAGE), text("en")))
+    let log = LogText::new(text(DEFAULT_LANGUAGE), text("en"));
+    let buttons = inline_row(balance_button(new_balance));
+    ctx.enqueue_log_with_buttons(log_type::AUTO_CARD, log, buttons)
         .await;
-    ctx.enqueue(
-        Target::LogType(log_type::AUTO_CARD.to_string()),
-        Outgoing::html(log).with_buttons(inline_row(balance_button(new_balance))),
-    )
-    .await;
 }
 
 fn grouped_form(text: &str) -> Map<String, Value> {

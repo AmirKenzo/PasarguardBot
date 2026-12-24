@@ -469,7 +469,7 @@ pub async fn confirm_renewal(ctx: &Ctx, event: &CallbackEvent, data: &str) -> Ha
             ],
         )
     };
-    let log_text = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+    let log_text = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(sender);
 
     let back = back_to_service(ctx, sender, &config_id).await;
     let inline_rows = renewal_result_rows(new_hajm, &back);
@@ -696,7 +696,7 @@ pub async fn confirm_discounted_renewal(ctx: &Ctx, event: &CallbackEvent) -> Han
                 ],
             )
         };
-        let log_text = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+        let log_text = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(sender);
 
         let back = back_to_service(ctx, sender, &config_id).await;
         event

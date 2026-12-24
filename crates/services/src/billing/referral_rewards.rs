@@ -147,7 +147,7 @@ async fn payout(ctx: &Ctx, referrer_id: i64, referred_id: i64, paid_amount: i64)
             ],
         )
     };
-    let log = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+    let log = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(referred_id);
     ctx.enqueue_log_markdown(log_type::REFERRAL, log).await;
 
     if bonus.amount > 0 {

@@ -379,7 +379,7 @@ fn format_admin_log_message<C: CryptoChain>(
             ],
         )
     };
-    LogText::new(render(DEFAULT_LANGUAGE), render("en"))
+    LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(payment.user_id)
 }
 
 async fn confirm_payment<C: CryptoChain>(
@@ -512,7 +512,7 @@ async fn expire_payment<C: CryptoChain>(
                 ],
             )
         };
-        let log = LogText::new(render(DEFAULT_LANGUAGE), render("en"));
+        let log = LogText::new(render(DEFAULT_LANGUAGE), render("en")).about(payment.user_id);
         ctx.enqueue_log_text(log_type::CRYPTO, log).await;
         anyhow::Ok(())
     };
