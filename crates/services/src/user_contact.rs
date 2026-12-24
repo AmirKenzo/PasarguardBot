@@ -10,6 +10,8 @@ use crate::Ctx;
 
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
 const CACHE_TTL: Duration = Duration::from_secs(300);
+const PHONE_START: usize = 5;
+const PHONE_END: usize = 4;
 static LOOKUPS: Semaphore = Semaphore::const_new(4);
 
 type ContactCache = Mutex<HashMap<i64, (Instant, Option<String>)>>;
@@ -42,7 +44,11 @@ fn phone_label(phone: &str) -> Option<String> {
         .map(ascii_digit)
         .filter(char::is_ascii_digit)
         .collect();
-    (!digits.is_empty()).then(|| format!("+{digits}"))
+    if digits.len() <= PHONE_START + PHONE_END {
+        return None;
+    }
+    let (start, end) = (&digits[..PHONE_START], &digits[digits.len() - PHONE_END..]);
+    Some(format!("+{start}•••{end}"))
 }
 
 impl Ctx {
@@ -82,9 +88,10 @@ mod tests {
     }
 
     #[test]
-    fn phone_is_written_in_latin_digits() {
-        assert_eq!(phone_label("+98 912 000 0000").as_deref(), Some("+989120000000"));
-        assert_eq!(phone_label("+۹۸۹۱۲۰۰۰۰۰۰۰").as_deref(), Some("+989120000000"));
+    fn only_the_ends_of_a_phone_are_shown() {
+        assert_eq!(phone_label("+98 912 345 6789").as_deref(), Some("+98912•••6789"));
+        assert_eq!(phone_label("+۹۸۹۱۲۳۴۵۶۷۸۹").as_deref(), Some("+98912•••6789"));
+        assert_eq!(phone_label("123456789"), None);
         assert_eq!(phone_label("-"), None);
     }
 

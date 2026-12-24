@@ -26,7 +26,7 @@ fn a_log_names_the_user_only_when_it_has_a_channel() {
         let user_id = world.user(0).await;
         world
             .sql(&format!(
-                "UPDATE user SET number = '+989120000000' WHERE id = {user_id}"
+                "UPDATE user SET number = '+989123456789' WHERE id = {user_id}"
             ))
             .await;
         world
@@ -57,7 +57,7 @@ fn a_log_names_the_user_only_when_it_has_a_channel() {
         assert_eq!(jobs.len(), 2);
         assert_eq!(
             message("test_named"),
-            format!("User: +989120000000 (`{user_id}`)")
+            format!("User: +98912•••6789 (`{user_id}`)")
         );
         assert_eq!(message("test_silent"), line);
     });
