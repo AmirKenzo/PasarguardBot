@@ -1,10 +1,10 @@
 use pgb_core::i18n::tr;
 use std::collections::BTreeMap;
 
-use pgb_domain::models::{Panels, Service};
+use pgb_domain::models::Panels;
 use pgb_services::panels::bulk_increase::{
-    BulkState, Strategy, format_signed_days_delta, format_signed_size_delta, job_valid_count, panel_label,
-    shorten,
+    BulkState, PanelJob, Strategy, format_signed_days_delta, format_signed_size_delta, job_valid_count,
+    panel_label, shorten,
 };
 
 use super::states::MAX_ERROR_DETAILS;
@@ -70,21 +70,21 @@ fn can_bulk(strategies: &BTreeMap<i64, Strategy>, code: i64) -> bool {
     strategies.get(&code).is_some_and(|s| s.can_bulk)
 }
 
-pub fn target_services(jobs: &[(Panels, Vec<Service>)], strategies: &BTreeMap<i64, Strategy>) -> i64 {
+pub fn target_services(jobs: &[PanelJob], strategies: &BTreeMap<i64, Strategy>) -> i64 {
     jobs.iter()
-        .map(|(panel, services)| job_valid_count(services, can_bulk(strategies, panel.code)))
+        .map(|job| job_valid_count(&job.services, can_bulk(strategies, job.panel.code)))
         .sum()
 }
 
 pub fn build_preflight_message(
     panels: &[Panels],
-    jobs: &[(Panels, Vec<Service>)],
+    jobs: &[PanelJob],
     strategies: &BTreeMap<i64, Strategy>,
     volume_text: &str,
     time_text: &str,
     panel_text: &str,
 ) -> String {
-    let total_services: i64 = jobs.iter().map(|(_, services)| services.len() as i64).sum();
+    let total_services: i64 = jobs.iter().map(|job| job.services.len() as i64).sum();
     let target = target_services(jobs, strategies);
     let skipped_services = total_services - target;
     let bulk_panels = strategies.values().filter(|s| s.can_bulk).count();
@@ -119,7 +119,7 @@ pub fn build_preflight_message(
 
     lines.push(String::new());
     lines.push(tr("admin_bulk.panels_header", &[]));
-    for (panel, _) in jobs.iter().take(10) {
+    for PanelJob { panel, .. } in jobs.iter().take(10) {
         let strategy = strategies.get(&panel.code);
         let mode = if strategy.is_some_and(|s| s.can_bulk) {
             "bulk".to_string()

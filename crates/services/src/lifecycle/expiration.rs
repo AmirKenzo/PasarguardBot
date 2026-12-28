@@ -5,11 +5,12 @@ use pgb_core::i18n::{DEFAULT_LANGUAGE, I18n, fa, fa_with};
 use pgb_core::time::now_secs;
 use pgb_domain::format::{DateInput, PyNum, format_size, timestamp_to_persian_expiry};
 use pgb_domain::models::{Panels, Service};
-use pgb_domain::repo::{panels, services};
+use pgb_domain::repo::{panels, services, trial_records};
 use pgb_panel::models::{UserResponse, UserStatus};
 use pgb_panel::{DateTimeOrInt, PanelError};
 use pgb_telegram::ParseMode;
 
+use super::trial_end::{TrialEnd, notify_trial_ended, trial_ended};
 use super::{
     LOG_OTHER, notify_user, panel_api, panel_expired_auto_delete_enabled, panel_expired_grace_days,
     panel_webhook_notifications_enabled, persian_expiry, py_opt,
@@ -32,77 +33,28 @@ fn panel_for<'a>(service: &Service, by_code: &HashMap<i64, &'a Panels>) -> Optio
     truthy(service.in_panel).and_then(|code| by_code.get(&code).copied())
 }
 
-pub async fn cleanup_expired_test_services(ctx: &Ctx, down: &mut HashSet<i64>) -> anyhow::Result<u64> {
-    let db = &ctx.app.db;
-    let all_panels = panels::get_all_panels(db).await?;
-    if all_panels.is_empty() {
-        return Ok(0);
-    }
+/// Runs for panels with the webhook on too, in case its call was missed.
+pub async fn notify_ended_trials(ctx: &Ctx, all_panels: &[Panels], current_time: i64) -> u64 {
     let by_code: HashMap<i64, &Panels> = all_panels.iter().map(|p| (p.code, p)).collect();
-    let panel_codes: Vec<i64> = all_panels.iter().map(|p| p.code).collect();
-    let current_time = now_secs();
-    let mut total_deleted = 0;
-    let mut cursor: Cursor = (None, None);
+    let mut sent = 0;
+    let mut after_code = 0;
     loop {
-        let batch = services::get_expired_test_services_batch(
-            db,
-            &panel_codes,
-            current_time,
-            BATCH_SIZE,
-            cursor.0,
-            cursor.1,
-        )
-        .await;
-        if batch.is_empty() {
-            break;
-        }
-        let mut codes = Vec::with_capacity(batch.len());
-        let mut deleted = Vec::with_capacity(batch.len());
+        let batch =
+            services::get_ended_trials_without_notice(&ctx.app.db, current_time, BATCH_SIZE, after_code)
+                .await;
         for service in &batch {
+            let owner = (service.code, service.username.as_str(), service.id);
             let panel = panel_for(service, &by_code);
-            if remove_expired_user(ctx, service, panel, current_time, down)
-                .await
-                .is_none()
-            {
-                continue;
-            }
-            codes.push(service.code);
-            deleted.push((service, panel));
-        }
-
-        total_deleted += services::bulk_delete_services(db, &codes).await;
-        for (service, panel) in deleted {
-            let text = fa_with(
-                "service_notices.trial_expired",
-                &[("username", &service.username)],
-            );
-            notify_user(ctx, JOB, service.id, &text, ParseMode::CustomMarkdown).await;
-            let panel_name = panel.map_or("—", |p| p.name.as_str());
-            let log = LogText::t(
-                "admin_logs.trial_deleted_expired",
-                &[
-                    ("code", &service.code),
-                    ("username", &service.username),
-                    ("user_id", &py_opt(service.id)),
-                    ("panel", &panel_name),
-                ],
-            );
-            ctx.enqueue_log_text(LOG_OTHER, log).await;
+            sent += u64::from(notify_trial_ended(ctx, owner, panel, TrialEnd::Time, None).await);
+            after_code = service.code;
         }
         if (batch.len() as i64) < BATCH_SIZE {
-            break;
-        }
-        if let Some(last) = batch.last() {
-            cursor = (last.expiration_time, Some(last.code));
+            return sent;
         }
     }
-    if total_deleted > 0 {
-        tracing::info!("[JOB] cleanup_expired_test_services | deleted={total_deleted}");
-    }
-    Ok(total_deleted)
 }
 
-pub async fn cleanup_expired_paid_services(
+pub async fn cleanup_expired_services(
     ctx: &Ctx,
     panel_codes: &[i64],
     current_time: i64,
@@ -129,15 +81,15 @@ pub async fn cleanup_expired_paid_services(
     }
     let mut deletions = 0;
     for (grace_days, members) in &groups {
-        deletions += cleanup_paid_for_grace(ctx, members, current_time, *grace_days, down).await?;
+        deletions += cleanup_for_grace(ctx, members, current_time, *grace_days, down).await?;
     }
     if deletions > 0 {
-        tracing::info!("[JOB] cleanup_expired_paid_services | deleted={deletions}");
+        tracing::info!("[JOB] cleanup_expired_services | deleted={deletions}");
     }
     Ok(deletions)
 }
 
-async fn cleanup_paid_for_grace(
+async fn cleanup_for_grace(
     ctx: &Ctx,
     members: &[&Panels],
     current_time: i64,
@@ -176,8 +128,21 @@ async fn cleanup_paid_for_grace(
 
         deletions += services::bulk_delete_services(db, &codes).await;
         for (service, panel, user_info) in notify {
+            let is_trial = service.is_test == Some(true);
+            if let Some(user) = user_info.as_ref().filter(|_| is_trial)
+                && let Err(err) = trial_records::set_used(db, service.code, user.used_traffic).await
+            {
+                tracing::error!(
+                    "could not update the trial record of service {}: {err}",
+                    service.code
+                );
+            }
             let text = fa_with(
-                "service_notices.deleted",
+                if is_trial {
+                    "service_notices.trial_removed"
+                } else {
+                    "service_notices.deleted"
+                },
                 &[
                     ("code", &service.code),
                     ("username", &service.username),
@@ -185,7 +150,7 @@ async fn cleanup_paid_for_grace(
                 ],
             );
             notify_user(ctx, JOB, service.id, &text, ParseMode::Html).await;
-            let log = paid_deletion_log(service, panel, user_info.as_ref(), current_time, grace_days)?;
+            let log = deletion_log(service, panel, user_info.as_ref(), current_time, grace_days)?;
             ctx.enqueue_log_text(LOG_OTHER, log).await;
         }
         if (batch.len() as i64) < BATCH_SIZE {
@@ -286,7 +251,7 @@ fn line(log: &mut LogText, key: &str, value: &str) {
     log.append(&LogText::t(key, &[("value", &value)]));
 }
 
-fn paid_deletion_log(
+fn deletion_log(
     service: &Service,
     panel: Option<&Panels>,
     user_info: Option<&UserResponse>,
@@ -420,13 +385,13 @@ pub async fn handle_service_expiration(ctx: &Ctx) -> anyhow::Result<()> {
     let all_codes: Vec<i64> = all_panels.iter().map(|p| p.code).collect();
 
     let mut down = HashSet::new();
-    cleanup_expired_test_services(ctx, &mut down).await?;
-    let cleanup_deletions = cleanup_expired_paid_services(ctx, &all_codes, current_time, &mut down).await?;
+    notify_ended_trials(ctx, &all_panels, current_time).await;
+    let cleanup_deletions = cleanup_expired_services(ctx, &all_codes, current_time, &mut down).await?;
 
     if without_webhook.is_empty() {
         tracing::debug!(
             "[JOB] handle_service_expiration: All panels have webhooks enabled, skipping notifications. \
-             Cleanup deleted {cleanup_deletions} paid services. Elapsed: {:.2}s",
+             Cleanup deleted {cleanup_deletions} services. Elapsed: {:.2}s",
             started.elapsed().as_secs_f64()
         );
         return Ok(());
@@ -521,6 +486,10 @@ async fn process_service(
 ) -> anyhow::Result<()> {
     let is_test = service.is_test == Some(true);
     counters.checked += 1;
+    if trial_ended(service, current_time) {
+        // Its owner was told that it ended: no "expires soon, renew it" on top.
+        return Ok(());
+    }
     if let Some(expiration) = truthy(service.expiration_time)
         && current_time < expiration
         && expiration <= expiring_time

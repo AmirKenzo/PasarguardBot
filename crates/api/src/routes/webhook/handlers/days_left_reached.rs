@@ -1,10 +1,12 @@
 use chrono::{Local, Utc};
 use pgb_core::i18n::{fa, fa_with};
+use pgb_core::time::now_secs;
 use pgb_domain::format::dates::{from_timestamp, parse_iso};
 use pgb_domain::models::Service;
 use pgb_services::Ctx;
 use pgb_services::billing::direct_pay::bot_text;
 use pgb_services::lifecycle::panel_webhook_notifications_enabled;
+use pgb_services::lifecycle::trial_end::trial_ended;
 
 use super::super::helpers::{
     Mode, Notified, find_service_by_username, notify_webhook_user, service_owner, update_service,
@@ -82,6 +84,9 @@ pub async fn handle_days_left_reached(ctx: &Ctx, event: &WebhookEvent) -> anyhow
 }
 
 pub async fn notify_days_left(ctx: &Ctx, service: &Service, seconds: i64) -> anyhow::Result<()> {
+    if trial_ended(service, now_secs()) {
+        return Ok(());
+    }
     let owner = service_owner(service)?;
     let message = bot_text(ctx, owner, "webhook_notification_expiration_warning")
         .await

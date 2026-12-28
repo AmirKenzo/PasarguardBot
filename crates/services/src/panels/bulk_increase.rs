@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
 use pgb_core::i18n::{DEFAULT_LANGUAGE, I18n, Placeholder, fa, tr};
+use pgb_core::time::now_secs;
 use pgb_domain::db::SqlValue;
 use pgb_domain::format::conversions::gigabytes_to_bytes;
 use pgb_domain::format::traffic::{PyNum, format_size_in};
@@ -16,6 +17,7 @@ use serde_json::Value;
 
 use crate::Ctx;
 use crate::billing::panel_tools::{panel_client, require_panel_userid};
+use crate::lifecycle::trial_end::trial_ended;
 use crate::log_language::LogText;
 use crate::payments::support::{log_type, py_str};
 
@@ -334,21 +336,40 @@ async fn panel_strategy(panel: &Panels) -> Strategy {
     }
 }
 
-pub async fn get_panel_strategies(panels: &[Panels]) -> BTreeMap<i64, Strategy> {
+#[derive(Debug, Clone)]
+pub struct PanelJob {
+    pub panel: Panels,
+    pub services: Vec<Service>,
+    pub has_ended_trials: bool,
+}
+
+/// The panel's own bulk call reaches every user, so a panel with ended trials is done one by one.
+pub async fn get_panel_strategies(jobs: &[PanelJob]) -> BTreeMap<i64, Strategy> {
     let mut strategies = BTreeMap::new();
-    for panel in panels {
-        strategies.insert(panel.code, panel_strategy(panel).await);
+    for job in jobs {
+        let mut strategy = panel_strategy(&job.panel).await;
+        if strategy.can_bulk && job.has_ended_trials {
+            strategy.can_bulk = false;
+            strategy.reason = tr("bulk_increase.ended_trials", &[]);
+        }
+        strategies.insert(job.panel.code, strategy);
     }
     strategies
 }
 
-pub async fn load_panel_jobs(ctx: &Ctx, panels: &[Panels]) -> Vec<(Panels, Vec<Service>)> {
+/// Ended trials are left out: extra days or data must not bring them back to life.
+pub async fn load_panel_jobs(ctx: &Ctx, panels: &[Panels]) -> Vec<PanelJob> {
+    let now = now_secs();
     let mut jobs = Vec::with_capacity(panels.len());
     for panel in panels {
-        jobs.push((
-            panel.clone(),
-            services_repo::get_panel_active_services(&ctx.app.db, panel.code).await,
-        ));
+        let mut services = services_repo::get_panel_active_services(&ctx.app.db, panel.code).await;
+        let found = services.len();
+        services.retain(|service| !trial_ended(service, now));
+        jobs.push(PanelJob {
+            panel: panel.clone(),
+            has_ended_trials: services.len() < found,
+            services,
+        });
     }
     jobs
 }
@@ -691,7 +712,7 @@ pub async fn run_bulk_increase_with_progress(
     let time_days = days_value.unwrap_or(0);
 
     let jobs = load_panel_jobs(ctx, panels).await;
-    let strategies = get_panel_strategies(panels).await;
+    let strategies = get_panel_strategies(&jobs).await;
     let bulk_panels = strategies.values().filter(|s| s.can_bulk).count();
     let manual_panels = panels.len().saturating_sub(bulk_panels);
     let operation = Operation {
@@ -702,9 +723,9 @@ pub async fn run_bulk_increase_with_progress(
     };
     let total = jobs
         .iter()
-        .map(|(panel, services)| {
-            let bulk = strategies.get(&panel.code).is_some_and(|s| s.can_bulk);
-            job_valid_count(services, bulk)
+        .map(|job| {
+            let bulk = strategies.get(&job.panel.code).is_some_and(|s| s.can_bulk);
+            job_valid_count(&job.services, bulk)
         })
         .sum();
     let mut run = BulkRun {
@@ -724,7 +745,7 @@ pub async fn run_bulk_increase_with_progress(
         last_report: None,
     };
     run.report(true).await;
-    for (panel, services) in &jobs {
+    for PanelJob { panel, services, .. } in &jobs {
         let strategy = strategies.get(&panel.code).cloned().unwrap_or(Strategy {
             can_bulk: false,
             admin_id: None,

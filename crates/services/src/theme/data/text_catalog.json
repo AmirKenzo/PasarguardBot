@@ -553,6 +553,22 @@
     "key": "webhook_notification_data_exhausted",
     "title": "اطلاع‌رسانی اتمام حجم",
     "placeholders": {}
+   },
+   {
+    "key": "webhook_notification_trial_expired",
+    "title": "پایان زمان تست رایگان",
+    "placeholders": {
+     "service_code": "کد سرویس",
+     "config_name": "اسم کانفیگ"
+    }
+   },
+   {
+    "key": "webhook_notification_trial_data_exhausted",
+    "title": "اتمام حجم تست رایگان",
+    "placeholders": {
+     "service_code": "کد سرویس",
+     "config_name": "اسم کانفیگ"
+    }
    }
   ],
   "renewal": [

@@ -7,7 +7,7 @@ use pgb_domain::format::conversions::{day_to_timestamp, gigabytes_to_bytes};
 use pgb_domain::models::{Panels, Settings, User};
 use pgb_domain::repo::services::{self, ServiceLookup};
 use pgb_domain::repo::user::{claim_trial, read_user, release_trial};
-use pgb_domain::repo::{panels, settings};
+use pgb_domain::repo::{panels, settings, trial_records};
 use pgb_panel::models::{DataLimitResetStrategy, UserCreate, UserResponse};
 use pgb_panel::{PanelError, PanelResult};
 use rand::Rng;
@@ -374,6 +374,18 @@ async fn save(
             ("period_start", now_secs().into()),
             ("expiration_time", expiration.into()),
             ("is_test", true.into()),
+        ],
+    )
+    .await?;
+    trial_records::insert(
+        db,
+        &mut tx,
+        vec![
+            ("service_code", account.code.into()),
+            ("user_id", user_id.into()),
+            ("panel_code", account.panel.code.into()),
+            ("data_limit", package_size.into()),
+            ("started_at", now_secs().into()),
         ],
     )
     .await?;

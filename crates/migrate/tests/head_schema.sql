@@ -624,6 +624,20 @@ CREATE TABLE `transactions` (
   KEY `ix_tx_user_method_status` (`user_id`,`method`,`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `trial_records` (
+  `service_code` bigint(20) NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  `panel_code` bigint(20) DEFAULT NULL,
+  `data_limit` bigint(20) DEFAULT NULL,
+  `started_at` bigint(20) NOT NULL,
+  `ended_at` bigint(20) DEFAULT NULL,
+  `ended_by` varchar(8) DEFAULT NULL,
+  `used_bytes` bigint(20) DEFAULT NULL,
+  PRIMARY KEY (`service_code`),
+  KEY `ix_trial_records_user_id` (`user_id`),
+  KEY `ix_trial_records_started_at` (`started_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `user` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `status` varchar(50) DEFAULT NULL,

@@ -28,6 +28,7 @@ pub mod settings;
 pub mod stars_transactions;
 pub mod tonpays_invoices;
 pub mod transactions;
+pub mod trial_records;
 pub mod user;
 pub mod wallet_ledger;
 pub mod wallets;

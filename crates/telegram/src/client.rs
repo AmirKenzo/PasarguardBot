@@ -236,6 +236,8 @@ struct Inner {
     options: ClientOptions,
     me: OnceCell<UserInfo>,
     tasks: std::sync::Mutex<Vec<JoinHandle<()>>>,
+    #[cfg(feature = "offline")]
+    outbox: std::sync::Mutex<Option<Vec<(i64, String)>>>,
     updates: std::sync::Mutex<Option<UpdatesStream>>,
 }
 
@@ -285,6 +287,8 @@ impl TelegramClient {
             me: OnceCell::new(),
             updates: std::sync::Mutex::new(Some(updates)),
             tasks: std::sync::Mutex::new(vec![runner_task]),
+            #[cfg(feature = "offline")]
+            outbox: std::sync::Mutex::new(None),
         }));
         if let Err(e) = this.authorize(api_id, api_hash, bot_token).await {
             this.shutdown().await;
@@ -307,7 +311,16 @@ impl TelegramClient {
             me: OnceCell::new(),
             updates: std::sync::Mutex::new(Some(updates)),
             tasks: std::sync::Mutex::new(Vec::new()),
+            outbox: std::sync::Mutex::new(None),
         })))
+    }
+
+    /// While on, `send_message` keeps `(chat, text)` here and succeeds. Returns what was kept so far.
+    #[cfg(feature = "offline")]
+    pub fn keep_sent(&self, on: bool) -> Vec<(i64, String)> {
+        let next = on.then(Vec::new);
+        let mut outbox = self.0.outbox.lock().expect("outbox");
+        std::mem::replace(&mut *outbox, next).unwrap_or_default()
     }
 
     fn spawn_flusher(&self) {
@@ -669,6 +682,11 @@ impl TelegramClient {
     }
 
     pub async fn send_message(&self, chat: i64, message: &TextMessage) -> Result<Option<i32>, TgError> {
+        #[cfg(feature = "offline")]
+        if let Some(outbox) = self.0.outbox.lock().expect("outbox").as_mut() {
+            outbox.push((chat, message.text.clone()));
+            return Ok(Some(1));
+        }
         let markup = message.buttons.as_ref().map(InlineKeyboard::to_reply_markup);
         self.send_message_with(chat, message, markup).await
     }

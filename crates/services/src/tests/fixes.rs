@@ -7,6 +7,7 @@ use pgb_domain::repo::bot_reseller::{self as bot_resellers, GB, UsageReading};
 use pgb_domain::repo::services::{ServiceLookup, get_service};
 use pgb_domain::repo::{
     auto_card, ir_gateway_payments, panels, plans, reseller_accounts, stars_transactions, tonpays_invoices,
+    trial_records,
 };
 use serde_json::{Value, json};
 
@@ -14,9 +15,10 @@ use super::{Fault, World, entry, run};
 use crate::billing::renewal::{PanelUsage, execute_paid_service_renewal};
 use crate::billing::upgrade::{Upgrade, add_volume, extend_time};
 use crate::billing::vpn_purchase::{VpnPurchase, create_vpn_purchase_for_user};
-use crate::lifecycle::expiration::{cleanup_expired_paid_services, cleanup_expired_test_services};
+use crate::lifecycle::expiration::{cleanup_expired_services, handle_service_expiration};
 use crate::lifecycle::low_volume::check_low_volume;
 use crate::panels::bulk_increase::run_bulk_increase;
+use crate::panels::free_trial;
 use crate::panels::load_panel;
 use crate::payments::ir_gateways::check_payments;
 use crate::payments::tonpays::refresh_invoice;
@@ -76,7 +78,7 @@ fn is_near(value: i64, expected: i64) -> bool {
 }
 
 async fn clean_up(w: &World) -> u64 {
-    cleanup_expired_paid_services(&w.ctx, &[1], now_secs(), &mut HashSet::new())
+    cleanup_expired_services(&w.ctx, &[1], now_secs(), &mut HashSet::new())
         .await
         .unwrap()
 }
@@ -117,43 +119,167 @@ fn cleanup_deletes_only_what_really_expired() {
     });
 }
 
+/// A free trial with its record; `expiry` is saved in the bot and on the panel.
+async fn trial(w: &World, user: i64, expiry: i64, limit: i64) -> (i64, i64) {
+    let (code, panel_id) = delivered(w, user, expiry, expiry, limit).await;
+    w.sql(&format!(
+        "UPDATE services SET is_test = 1, warning = 0, expire_notified = 0 WHERE code = {code}"
+    ))
+    .await;
+    w.sql(&format!(
+        "INSERT INTO trial_records (service_code, user_id, panel_code, data_limit, started_at) \
+         VALUES ({code}, {user}, 1, {limit}, {})",
+        now_secs() - DAY
+    ))
+    .await;
+    (code, panel_id)
+}
+
+async fn trial_end(w: &World, code: i64) -> (Option<String>, Option<i64>) {
+    let record = trial_records::get(w.db(), code).await.unwrap().unwrap();
+    assert_eq!(record.ended_at.is_some(), record.ended_by.is_some());
+    (record.ended_by, record.used_bytes)
+}
+
 #[test]
-fn used_up_trial_stays_until_the_panel_removes_it() {
+fn a_new_trial_gets_a_record() {
     run(|w| async move {
         w.sql("DELETE FROM services").await;
+        w.sql(
+            "UPDATE panels SET test_settings = '{\"enabled\": true, \"volume_gb\": 1, \"duration_days\": 1}' \
+             WHERE code = 1",
+        )
+        .await;
+        w.set(json!({"bot_mode": true, "test_mode": true, "test_phone_verify": false}))
+            .await;
         let user = w.user(0).await;
-        let (code, panel_id) = delivered(w, user, 0, 0, GB).await;
-        w.sql("UPDATE services SET is_test = 1").await;
-        w.panel.fail("DELETE /api/user/", Fault::Status(500));
-        check_low_volume(&w.ctx).await.unwrap();
-        assert!(service(w, code).await.is_some());
-        w.panel.reset_faults();
-        check_low_volume(&w.ctx).await.unwrap();
-        assert!(service(w, code).await.is_none());
-        assert!(on_panel(w, panel_id).is_none());
+        let trial = free_trial::claim(&w.ctx, user, 1).await;
+        let trial = trial.map_err(|_| "the trial was refused").unwrap();
+        let record = trial_records::get(w.db(), trial.code).await.unwrap().unwrap();
+        assert_eq!(
+            (record.user_id, record.panel_code, record.data_limit),
+            (user, Some(1), Some(GB))
+        );
+        assert!(is_near(record.started_at, now_secs()));
+        assert_eq!((record.ended_at, record.used_bytes), (None, None));
+        w.sql("UPDATE panels SET test_settings = '{}' WHERE code = 1")
+            .await;
+        w.sql("DELETE FROM services").await;
     });
 }
 
 #[test]
-fn trial_cleanup_follows_the_same_rule() {
+fn trial_out_of_data_stays_listed_and_tells_its_owner_once() {
     run(|w| async move {
         w.sql("DELETE FROM services").await;
         let user = w.user(0).await;
+        let (code, panel_id) = trial(w, user, now_secs() + DAY, GB).await;
+        w.ctx.tg.keep_sent(true);
+        check_low_volume(&w.ctx).await.unwrap();
+        check_low_volume(&w.ctx).await.unwrap();
+        handle_service_expiration(&w.ctx).await.unwrap();
+
+        let sent = w.ctx.tg.keep_sent(false);
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert_eq!(sent[0].0, user);
+        assert!(sent[0].1.contains("حجم تست رایگان شما تمام شد"));
+        assert!(sent[0].1.contains(&format!("svc{code}")));
+        assert!(service(w, code).await.is_some());
+        assert!(on_panel(w, panel_id).is_some());
+        assert_eq!(trial_end(w, code).await, (Some("data".into()), Some(GB)));
+        w.sql("DELETE FROM services").await;
+    });
+}
+
+#[test]
+fn trial_out_of_time_tells_its_owner_and_goes_after_the_grace_days() {
+    run(|w| async move {
+        w.sql("DELETE FROM services").await;
+        let user = w.user(0).await;
+        let (code, panel_id) = trial(w, user, now_secs() - 60, 5 * GB).await;
+        let (running, _) = trial(w, user, now_secs() + 9 * DAY, 5 * GB).await;
+        w.ctx.tg.keep_sent(true);
+        handle_service_expiration(&w.ctx).await.unwrap();
+        handle_service_expiration(&w.ctx).await.unwrap();
+
+        let sent = w.ctx.tg.keep_sent(true);
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert_eq!(sent[0].0, user);
+        assert!(sent[0].1.contains("زمان تست رایگان شما تمام شد"));
+        assert!(service(w, code).await.is_some());
+        assert!(on_panel(w, panel_id).is_some());
+        assert_eq!(trial_end(w, code).await, (Some("time".into()), None));
+
         let long_ago = now_secs() - 60 * DAY;
-        let (endless, _) = delivered(w, user, long_ago, 0, GB).await;
-        let (expired, _) = delivered(w, user, long_ago, long_ago, GB).await;
-        w.sql("UPDATE services SET is_test = 1").await;
-        let clean_up = || async {
-            cleanup_expired_test_services(&w.ctx, &mut HashSet::new())
-                .await
-                .unwrap()
-        };
-        w.panel.fail("GET /api/user/", Fault::Unreached);
-        assert_eq!(clean_up().await, 0);
-        w.panel.reset_faults();
-        assert_eq!(clean_up().await, 1);
-        assert!(service(w, expired).await.is_none());
-        assert_eq!(service(w, endless).await.unwrap().expiration_time, None);
+        w.sql(&format!(
+            "UPDATE services SET expiration_time = {long_ago} WHERE code = {code}"
+        ))
+        .await;
+        w.panel.state().users.get_mut(&panel_id).unwrap()["expire"] = json!(long_ago);
+        handle_service_expiration(&w.ctx).await.unwrap();
+        let sent = w.ctx.tg.keep_sent(false);
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(sent[0].1.contains("از لیست سرویس‌ها حذف شد"));
+        assert!(service(w, code).await.is_none());
+        assert!(on_panel(w, panel_id).is_none());
+        assert_eq!(trial_end(w, code).await, (Some("time".into()), Some(GB)));
+
+        assert!(service(w, running).await.is_some());
+        assert_eq!(trial_end(w, running).await, (None, None));
+        w.sql("DELETE FROM services").await;
+    });
+}
+
+#[test]
+fn trial_notice_that_was_not_sent_is_tried_again() {
+    run(|w| async move {
+        w.sql("DELETE FROM services").await;
+        let user = w.user(0).await;
+        let (code, _) = trial(w, user, now_secs() - 60, 5 * GB).await;
+        handle_service_expiration(&w.ctx).await.unwrap();
+        assert_eq!(service(w, code).await.unwrap().warning, 0);
+        assert_eq!(trial_end(w, code).await, (None, None));
+
+        w.ctx.tg.keep_sent(true);
+        handle_service_expiration(&w.ctx).await.unwrap();
+        assert_eq!(w.ctx.tg.keep_sent(false).len(), 1);
+        assert_eq!(service(w, code).await.unwrap().warning, 1);
+        w.sql("DELETE FROM services").await;
+    });
+}
+
+#[test]
+fn bulk_increase_leaves_ended_trials_alone() {
+    run(|w| async move {
+        w.sql("DELETE FROM services").await;
+        w.panel.state().bulk_owner = true;
+        let (past, later) = (now_secs() - 60, now_secs() + 9 * DAY);
+        let user = w.user(0).await;
+        let (by_time, by_time_id) = trial(w, user, past, 5 * GB).await;
+        let (by_data, by_data_id) = trial(w, user, later, GB).await;
+        w.sql(&format!("UPDATE services SET warning = 1 WHERE code = {by_data}"))
+            .await;
+        let (running, running_id) = trial(w, user, later, 5 * GB).await;
+        let (paid, _) = delivered(w, user, later, later, 5 * GB).await;
+        let (state, _) = run_bulk_increase(&w.ctx, &[panel(w).await], Some("1"), Some("2"), "main", None)
+            .await
+            .unwrap();
+        assert_eq!((state.success, state.processed), (2, 2));
+        for (code, expiry) in [
+            (by_time, past),
+            (by_data, later),
+            (running, later + 2 * DAY),
+            (paid, later + 2 * DAY),
+        ] {
+            assert_eq!(service(w, code).await.unwrap().expiration_time, Some(expiry));
+        }
+        for (panel_id, expiry) in [
+            (by_time_id, past),
+            (by_data_id, later),
+            (running_id, later + 2 * DAY),
+        ] {
+            assert_eq!(on_panel(w, panel_id).unwrap()["expire"], json!(expiry));
+        }
         w.sql("DELETE FROM services").await;
     });
 }

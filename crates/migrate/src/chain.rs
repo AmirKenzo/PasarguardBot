@@ -214,6 +214,10 @@ pub const CHAIN: &[Revision] = &[
         id: "c3f8a1d6e9b2",
         steps: &[Step::Sql(include_sql!("c3f8a1d6e9b2_add_service_period_start"))],
     },
+    Revision {
+        id: "f1c6b9d3e7a4",
+        steps: &[Step::Sql(include_sql!("f1c6b9d3e7a4_add_trial_records"))],
+    },
 ];
 
 #[cfg(test)]

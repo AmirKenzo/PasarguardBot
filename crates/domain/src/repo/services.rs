@@ -890,35 +890,41 @@ pub async fn get_services_for_expiration_check_batch(
     .await
 }
 
-pub async fn get_expired_test_services_batch(
+/// Trials whose time ran out and whose owner has not been told yet.
+pub async fn get_ended_trials_without_notice(
     db: &Db,
-    panel_codes: &[i64],
     current_time: i64,
     limit: i64,
-    after_expiration_time: Option<i64>,
-    after_code: Option<i64>,
+    after_code: i64,
 ) -> Vec<Service> {
-    if panel_codes.is_empty() {
-        return Vec::new();
-    }
-    let mut filters = vec![
-        in_list("services.in_panel", panel_codes.len()),
+    let filters = vec![
         "services.is_test = TRUE".into(),
         "services.expiration_time IS NOT NULL".into(),
         "services.expiration_time <= ?".into(),
+        "(services.warning IS NULL OR services.warning = 0)".into(),
+        "services.code > ?".into(),
     ];
-    let mut binds = int_binds(panel_codes);
-    binds.push(current_time.into());
-    keyset_after(after_expiration_time, after_code, &mut filters, &mut binds);
     batch(
         db,
         filters,
-        binds,
-        "services.expiration_time ASC, services.code ASC",
+        vec![current_time.into(), after_code.into()],
+        "services.code ASC",
         limit,
-        "DB Error getting expired test services",
+        "DB Error getting ended trials",
     )
     .await
+}
+
+/// Marks a service as told that it ended. True for one caller only, so the message goes out once.
+pub async fn claim_ended_notice(db: &Db, code: i64, now: i64) -> DbResult<bool> {
+    let sql = "UPDATE services SET warning = 1, warning_time = ? \
+               WHERE code = ? AND (warning IS NULL OR warning = 0)";
+    let result = sqlx::query(&db.sql(sql))
+        .bind(now)
+        .bind(code)
+        .execute(db.pool())
+        .await?;
+    Ok(result.rows_affected() == 1)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -938,7 +944,6 @@ pub async fn get_services_expired_grace_period_batch(
         in_list("services.in_panel", panel_codes.len()),
         "services.expiration_time IS NOT NULL".into(),
         "services.expiration_time <= ?".into(),
-        "(services.is_test IS NULL OR services.is_test = FALSE)".into(),
     ];
     let mut binds = int_binds(panel_codes);
     binds.push((current_time - grace_seconds).into());
@@ -962,6 +967,7 @@ pub struct ServiceVolumeRow {
     pub is_test: Option<bool>,
     pub expiration_time: Option<i64>,
     pub panel_userid: Option<i64>,
+    pub warning: i64,
     pub low_volume_notified: bool,
     pub in_panel: Option<i64>,
 }
@@ -980,6 +986,7 @@ pub async fn get_all_services_by_panels_batch(
         "is_test",
         "expiration_time",
         "panel_userid",
+        "warning",
         "low_volume_notified",
         "in_panel",
     ];
@@ -1016,6 +1023,7 @@ pub async fn get_all_services_by_panels_batch(
                     is_test: db::get_opt_bool(row, "is_test")?,
                     expiration_time: get_opt_i64(row, "expiration_time")?,
                     panel_userid: get_opt_i64(row, "panel_userid")?,
+                    warning: db::get_i64(row, "warning")?,
                     low_volume_notified: db::get_bool(row, "low_volume_notified")?,
                     in_panel: get_opt_i64(row, "in_panel")?,
                 })
